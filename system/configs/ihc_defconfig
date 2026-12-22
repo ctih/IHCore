@@ -1,0 +1,71 @@
+# Linux 6.18 LTS, mainline U-Boot and a RAM root file system for the LK IHC
+# Visual Controller V3. See ../README.md.
+
+# Target: AT91SAM9G20 = ARM926EJ-S, ARMv5TE, no FPU
+BR2_arm=y
+BR2_arm926t=y
+BR2_ARM_EABI=y
+
+# Toolchain
+BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+# Headers from the (hash-verified) kernel tarball itself: one kernel download
+BR2_KERNEL_HEADERS_AS_KERNEL=y
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_18=y
+
+# System
+BR2_TARGET_GENERIC_HOSTNAME="ihcore"
+BR2_TARGET_GENERIC_ISSUE="IHCore"
+BR2_INIT_NONE=y
+BR2_SYSTEM_BIN_SH_BUSYBOX=y
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/overlay"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/busybox.fragment"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/post-image.sh"
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/patches"
+
+# Kernel: 6.18 LTS, at91_dt_defconfig + our fragment, DTB appended (U-Boot 2009 has no DT)
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.69"
+BR2_LINUX_KERNEL_DEFCONFIG="at91_dt"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/linux.fragment"
+BR2_LINUX_KERNEL_APPENDED_UIMAGE=y
+# Load the zImage high, NOT at 0x20008000: U-Boot leaves the initramfs at
+# 0x21000000 and its boot script at 0x22000000 (128K). Run from 0x22200000,
+# the decompressor (AUTO_ZRELADDR) writes the ~12 MB kernel to 0x20008000
+# without relocating itself, so it never touches the initramfs.
+BR2_LINUX_KERNEL_UIMAGE_LOADADDR="0x22200000"
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_CUSTOM_DTS_PATH="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/at91-ihc-firefox.dts"
+
+# Mainline U-Boot (chain-loaded by the stock U-Boot, from the USB stick or
+# from the internal flash). Board port in board/ihc/uboot/, hooked in by
+# external.mk (board lk/ihc-firefox, defconfig ihc_firefox).
+BR2_TARGET_UBOOT=y
+BR2_TARGET_UBOOT_BUILD_SYSTEM_KCONFIG=y
+BR2_TARGET_UBOOT_LATEST_VERSION=y
+BR2_TARGET_UBOOT_BOARD_DEFCONFIG="ihc_firefox"
+BR2_TARGET_UBOOT_NEEDS_DTC=y
+BR2_TARGET_UBOOT_FORMAT_BIN=y
+
+# Initramfs as a separate U-Boot ramdisk image (what the stock USB path loads)
+BR2_TARGET_ROOTFS_CPIO=y
+BR2_TARGET_ROOTFS_CPIO_GZIP=y
+BR2_TARGET_ROOTFS_CPIO_UIMAGE=y
+# BR2_TARGET_ROOTFS_TAR is not set
+# SSH (key-only, small build with bundled crypto)
+BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_DROPBEAR_SMALL=y
+BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y
+# WiFi (rtl8xxxu + rtl8188eufw.bin in the overlay), WPA3 via OpenSSL
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_IHC_PATH)/board/ihc/post-build.sh"
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_WPA_SUPPLICANT_WEXT=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
+BR2_PACKAGE_WIRELESS_TOOLS=y
+BR2_PACKAGE_WIRELESS_TOOLS_IWCONFIG=y
+BR2_PACKAGE_IW=y
+BR2_PACKAGE_WIRELESS_REGDB=y

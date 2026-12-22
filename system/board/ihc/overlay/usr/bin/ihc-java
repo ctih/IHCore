@@ -1,0 +1,81 @@
+#!/bin/sh
+# ihc-java run|umount|status -- the stock LK Java application in a chroot.
+#
+# Normally `ihcd -standby` calls this (see ihc-switch). `run` prepares the
+# chroot and becomes the java process; `umount` undoes the mounts.
+#
+# /mnt/fsuser-1/stock holds the stock system libraries, the Java runtime and the
+# application, all from this very box. Only the storage directory is the real
+# one, shared with ihcd: project, users, access rights.
+R=/mnt/fsuser-1/stock
+C=/mnt/fsuser-1/utcs/controller
+WD=/run/ihc-java.watchdog
+
+on() { grep -q " $1 " /proc/mounts; }
+bind() { on "$2" || mount --bind "$1" "$2"; }
+
+# Once per installation: the stock scripts that would fight with 6.18.
+prepare() {
+	[ -f $R/.ihc-prepared ] && return
+	mkdir -p $R/proc $R/dev $R/sys $R/tmp $R/run $R/mnt/mmcblk0p1 $R$C/storage
+	# Java "reboots" the box after some settings and when a part of it dies:
+	# ending Java is enough, the supervisor starts it again.
+	rm -f $R/sbin/reboot $R/sbin/halt
+	printf '#!/bin/sh\nkillall java\n' > $R/sbin/reboot
+	cp $R/sbin/reboot $R/sbin/halt
+	# 6.18 runs the network and the servers
+	for f in etc/rc.network etc/init.d/wlan etc/init.d/vsftpd etc/init.d/telnetd etc/init.d/dropbear etc/rc.d/init.d/dropbear; do
+		[ -e $R/$f ] || [ -L $R/$f ] || continue
+		rm -f $R/$f; printf '#!/bin/sh\nexit 0\n' > $R/$f; chmod 755 $R/$f
+	done
+	chmod 755 $R/sbin/reboot $R/sbin/halt
+	rm -f $R/etc/resolv.conf; ln -s ../run/resolv.conf $R/etc/resolv.conf
+	: > $R/.ihc-prepared; sync
+}
+
+mounts() {
+	bind /proc $R/proc; bind /dev $R/dev; bind /dev/pts $R/dev/pts; bind /run $R/run
+	bind $C/storage $R$C/storage
+	on /mnt/mmcblk0p1 && bind /mnt/mmcblk0p1 $R/mnt/mmcblk0p1
+	on $R/tmp || mount -t tmpfs -o size=4M none $R/tmp
+	# Java writes to /dev/watchdog as long as it is well; ihcd -standby reads that
+	[ -p $WD ] && { on $R/dev/watchdog || mount --bind $WD $R/dev/watchdog; }
+	# /sys with the stock GPIO names: stock counts the pins from 32, 6.18 from 0
+	on $R/sys && return
+	mount -t tmpfs -o size=64k none $R/sys
+	mkdir -p $R/sys/devices $R/sys/bus $R/sys/class/leds $R/sys/class/net $R/sys/class/gpio $R/sys/module
+	for d in devices bus class/leds class/net module; do mount --bind /sys/$d $R/sys/$d; done
+	: > $R/sys/class/gpio/export
+	for p in 36 104; do # reset of the wired I/O processor; PC8
+		n=$((p-32))
+		[ -e /sys/class/gpio/gpio$n ] || echo $n > /sys/class/gpio/export
+		ln -s "$(readlink -f /sys/class/gpio/gpio$n)" $R/sys/class/gpio/gpio$p
+		echo high > /sys/class/gpio/gpio$n/direction
+	done
+}
+
+case "${1:-status}" in
+run)
+	[ -x $R/mnt/fsuser-1/j8/bin/java ] || { echo "stock Java is not installed"; exit 1; }
+	prepare; mounts
+	# Java looks up its own host name and gives up on its web server without it
+	h=$(hostname); grep -q "[[:space:]]$h\$" $R/etc/hosts || echo "127.0.0.1 $h" >> $R/etc/hosts
+	for l in led-red led-blue power-green; do echo none > /sys/class/leds/$l/trigger; done
+	echo 255 > /sys/class/leds/power-green/brightness; echo 0 > /sys/class/leds/led-red/brightness
+	echo 500 > /proc/$$/oom_score_adj # short of memory: Java goes first, it is restarted
+	J="-Dfile.encoding=UTF8 -Djava.library.path=/mnt/fsuser-1/j8/lib/arm"
+	for x in p:gnu-crypto a:commons-net-1.4.1 p:activation p:javamail a:sax a:gnu-crypto-der a:jessie a:jsse a:libgcj-3.4.1; do
+		J="$J -Xbootclasspath/${x%%:*}:lib/${x#*:}.jar"
+	done
+	ulimit -s 1024
+	exec chroot $R /bin/sh -c "cd $C && exec /mnt/fsuser-1/j8/bin/java -Xms1M -Xmx16M $J -cp $C:controller.jar com.schneider.utcs.controller.ServerMainEntry" </dev/null >/dev/null 2>&1
+	;;
+umount)
+	# innermost first; /sys has its own mounts inside
+	rc=0
+	for m in $(awk -v r="$R/" 'index($2, r)==1 {print $2}' /proc/mounts | sort -r); do umount $m || rc=1; done
+	exit $rc
+	;;
+status) pidof java >/dev/null && echo "stock Java running ($(pidof java))" || echo "stock Java not running" ;;
+*) echo "usage: ihc-java run|umount|status"; exit 2 ;;
+esac

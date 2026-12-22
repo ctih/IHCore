@@ -1,0 +1,90 @@
+# IHCore — firmware for the LK IHC Visual Controller V3
+
+IHCore runs **on the controller itself** and takes over from the stock Java application. It
+reads the same IHC Visual project, drives the same wired and wireless products, and adds a
+modern web page and Home Assistant support.
+
+> IHCore is an independent project. It is not made by, connected to or supported by
+> LK or Schneider Electric. IHC and LK are names of their owners and are only used here to
+> say which hardware this is for.
+
+> [!WARNING]
+> This replaces the software that switches your lights and, if you have one, your alarm.
+> It is work in progress. Use it on a controller you can reach and can live without for an
+> evening, and keep a backup of your project.
+
+## What it does
+
+- **Runs your project**: links, function blocks, scenes, long presses, timers and the
+  state after a power cut, from the `.vis` project that is already on the controller.
+- **Wired inputs and outputs, IHC Wireless and the RS485 LED dimmer.**
+- **Web page** in English and Danish: status, outputs, wireless products and pairing,
+  network, drivers, logs, settings.
+- **Home Assistant** over MQTT, with automatic discovery. No add-on on the Home Assistant
+  side other than an MQTT broker.
+- **Network**: wired and several USB adapters, WiFi with a connect guide, WPA3 on the new
+  Linux system.
+- **Services**: time from the internet, public-holiday calendar, status LEDs.
+- **Way back**: the stock application can be started again from the web page.
+
+The daemon is one static program without Java or other dependencies, written in Go using
+only the standard library.
+
+## The two parts
+
+| Part | Where | What |
+|---|---|---|
+| `ihcd` | [`cmd/ihcd`](cmd/ihcd), [`internal/`](internal) | the control program. Runs on the stock Linux 2.6.38 **and** on the new system |
+| New Linux system | [`system/`](system) | Linux 6.18 and a new U-Boot, started from a USB stick |
+
+| Also here | |
+|---|---|
+| `cmd/` | besides `ihcd`: small test and diagnostic programs |
+| `configs/` | example settings |
+| `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
+| `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |
+
+## Status
+
+| | |
+|---|---|
+| `ihcd` with wired outputs, wireless, RS485 dimmer, Home Assistant | in daily use |
+| New Linux system from a USB stick | in daily use |
+| Installing the new system to the internal flash | built and rehearsed, **not yet done for real** |
+
+Not tested: other controller versions than V3.
+
+## Build
+
+```sh
+go test ./...
+
+GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 \
+  go build -trimpath -ldflags "-s -w" -o bin/ihcd ./cmd/ihcd
+```
+
+The Linux system has its own build: see [`system/README.md`](system/README.md).
+
+## Install
+
+- On the stock Linux system: [`deploy/README.md`](deploy/README.md)
+- With the new Linux system from a USB stick: [`system/README.md`](system/README.md)
+
+Settings are made on the web page and stored on the controller in `ihc.conf`.
+[`configs/ihc.conf.example`](configs/ihc.conf.example) describes them all. The first login
+is admin / admin: change it before the controller is on your network. Passwords belong on
+the controller, never in this repository.
+
+`ihcd` feeds the hardware watchdog: a program that crashes or was damaged in transfer
+restarts the controller. Check the md5 sum of a new binary before starting it; the install
+scripts do that.
+
+## Changing the name or logo
+
+Both live in [`internal/brand`](internal/brand). Its test names the few other files to edit.
+
+## Licence
+
+Not decided yet. Until there is a `LICENSE` file, no permission to use or copy the project's
+own code is given. Files that come from other projects keep their own licences, see
+[`THIRD-PARTY.md`](THIRD-PARTY.md).

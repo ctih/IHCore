@@ -1,0 +1,29 @@
+#!/bin/sh
+# ihc-switch java|ihcd -- choose what controls the house: the stock Java
+# application or ihcd. No restart of the box; the choice (a flag file) stays
+# after one. Called by the web interface and by the recovery page.
+S=/mnt/fsuser-1/utcs/controller/storage
+FLAG=$S/run-stock-java
+to=$1
+case "$to" in java|ihcd) ;; *) echo "usage: ihc-switch java|ihcd"; exit 2 ;; esac
+[ "$to" = java ] && [ ! -x /mnt/fsuser-1/stock/mnt/fsuser-1/j8/bin/java ] && { echo "stock Java is not installed"; exit 1; }
+mkdir /run/ihc-switch.lock 2>/dev/null || { echo "a switch is already running"; exit 1; }
+trap 'rmdir /run/ihc-switch.lock' EXIT
+exec >> /tmp/ihc-switch.log 2>&1
+echo "$(date) switching to $to"
+sleep 1 # let the web page get its answer
+/usr/bin/ihc-ihcd stop
+
+# Keep a copy of the project: the other one may change it.
+B=$S/project-backup
+if [ -s $S/ihcproject.gz ]; then
+	mkdir -p $B
+	last=$(ls $B/*.gz 2>/dev/null | tail -1)
+	if [ -z "$last" ] || ! cmp -s "$last" $S/ihcproject.gz; then
+		cp $S/ihcproject.gz $B/$(date +%Y%m%d-%H%M%S)-before-$to.gz
+	fi
+	ls $B/*.gz | head -n -8 | xargs -r rm -f # the newest 8 are enough
+fi
+if [ "$to" = java ]; then : > $FLAG; else rm -f $FLAG; fi
+sync
+/usr/bin/ihc-ihcd start

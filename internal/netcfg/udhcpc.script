@@ -1,0 +1,28 @@
+#!/bin/sh
+# udhcpc event script for the IHC firmware. busybox udhcpc runs this with the
+# lease details in the environment; we apply the address, default route and DNS.
+#
+# The default route is installed with a METRIC chosen by interface type so a wired
+# port and WiFi can be up at the same time without fighting over it: wired is the
+# preferred default (metric 0), WiFi is the fallback (metric 100). Each interface
+# only ever touches its own default route, so bringing one down leaves the other's
+# route intact and traffic fails over automatically.
+case "$1" in
+  deconfig)
+    busybox ifconfig $interface 0.0.0.0
+    ;;
+  renew|bound)
+    busybox ifconfig $interface $ip ${subnet:+netmask $subnet}
+    if [ -n "$router" ]; then
+      case "$interface" in
+        wlan*|wifi*|ra*) metric=100 ;;  # WiFi: fallback
+        *)               metric=0 ;;    # wired: preferred
+      esac
+      while busybox route del default gw 0.0.0.0 dev $interface 2>/dev/null; do :; done
+      while busybox route del default dev $interface 2>/dev/null; do :; done
+      for r in $router; do busybox route add default gw $r metric $metric dev $interface; done
+    fi
+    : > /etc/resolv.conf 2>/dev/null
+    for d in $dns; do echo "nameserver $d" >> /etc/resolv.conf 2>/dev/null; done
+    ;;
+esac

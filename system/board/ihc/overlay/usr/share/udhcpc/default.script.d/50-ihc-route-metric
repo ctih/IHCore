@@ -1,0 +1,14 @@
+#!/bin/sh
+# ihc: hook of Buildroot's udhcpc default.script (it runs every executable in
+# default.script.d with the event name; the lease is in the environment).
+# WiFi's default route gets metric 100, so when a wired adapter (metric 0) and
+# WiFi are both up, wired is preferred and the kernel fails over to WiFi when
+# the wired one goes away. Each interface only touches its own routes.
+case "$1" in renew|bound) ;; *) exit 0 ;; esac
+case "$interface" in wlan*|wifi*|ra*) ;; *) exit 0 ;; esac
+[ -n "$router" ] && [ -z "$staticroutes" ] || exit 0
+while route del default dev "$interface" 2>/dev/null; do :; done
+for r in $router; do
+	route add default gw "$r" metric 100 dev "$interface"
+done
+exit 0

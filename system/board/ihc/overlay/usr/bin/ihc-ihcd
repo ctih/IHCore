@@ -1,0 +1,50 @@
+#!/bin/sh
+# ihc-ihcd start|stop|restart|status|log -- run the ihcd daemon on 6.18.
+# Binary and storage come from the stick's ext4 partition (sda7), mounted at
+# /mnt/fsuser-1 so every path is the same as on the stock box.
+# When stock Java is chosen (ihc-switch), ihcd runs as `ihcd -standby`: it starts
+# and watches Java and looks after network, clock and watchdog.
+IHCD=${IHCD:-/mnt/fsuser-1/ihc/ihcd}
+STORAGE=/mnt/fsuser-1/utcs/controller/storage
+LOG=/tmp/ihcd.log
+
+# PIDs by process name. (pidof also matches the program file, and the recovery
+# page is the same file.)
+pids() { for d in /proc/[0-9]*; do read -r c < $d/comm && [ "$c" = "$1" ] && echo ${d#/proc/}; done 2>/dev/null; }
+running() { [ -n "$(pids ihcd)" ]; }
+
+case "${1:-status}" in
+start)
+	running && { echo "ihcd already running ($(pids ihcd))"; exit 0; }
+	grep -q ' /mnt/fsuser-1 ' /proc/mounts || { echo "/mnt/fsuser-1 not mounted"; exit 1; }
+	[ -x "$IHCD" ] || { echo "$IHCD missing"; exit 1; }
+	echo "IHC dev: starting ihcd ($IHCD)" > /dev/kmsg
+	# the recovery page (:8099) is the same program under another name
+	[ -n "$(pids ihcrecovery)" ] || { ln -sf "$IHCD" /run/ihcrecovery; setsid /run/ihcrecovery -storage "$STORAGE" </dev/null >>/tmp/ihcrecovery.log 2>&1 & }
+	ln -sf "$IHCD" /usr/bin/ihcflash # installer for the internal flash, command line
+	mode=
+	[ -f "$STORAGE/run-stock-java" ] && [ -x /mnt/fsuser-1/stock/mnt/fsuser-1/j8/bin/java ] && mode=-standby
+	setsid "$IHCD" $mode -storage "$STORAGE" </dev/null >>"$LOG" 2>&1 &
+	sleep 2
+	running && echo "ihcd started ($(pids ihcd))" || { echo "ihcd exited:"; tail -20 "$LOG"; exit 1; }
+	;;
+stop)
+	running || { echo "ihcd not running"; exit 0; }
+	kill $(pids ihcd)
+	n=0; while running && [ $n -lt 25 ]; do sleep 1; n=$((n+1)); done
+	if running; then
+		echo "ihcd did not stop after ${n}s, killing"
+		kill -9 $(pids ihcd) 2>/dev/null
+		# wait until it is really gone: until then it keeps /mnt/fsuser-1 busy
+		n=0; while running && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); done
+	fi
+	running && { echo "ihcd still running ($(pids ihcd))"; exit 1; }
+	# normally ended by `ihcd -standby`; never leave it running beside ihcd
+	pidof java >/dev/null && { kill -9 $(pidof java); sleep 1; /usr/bin/ihc-java umount; }
+	echo "ihcd stopped"
+	;;
+restart) "$0" stop; "$0" start ;;
+status) running && echo "ihcd running ($(pids ihcd))" || echo "ihcd not running"; /usr/bin/ihc-java status ;;
+log) tail -${2:-50} "$LOG" ;;
+*) echo "usage: ihc-ihcd start|stop|restart|status|log [n]"; exit 2 ;;
+esac

@@ -1,0 +1,2290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{BRAND}}</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<style>
+  :root{
+    --bg:#0f1419; --panel:#1a2029; --panel2:#222b36; --line:#2d3845;
+    --fg:#e6edf3; --muted:#8b98a8; --accent:#3ea6ff; --ok:#3fb950; --warn:#d29922; --err:#f85149;
+    --bar:#2d3845;
+  }
+  [data-theme="light"]{
+    --bg:#f5f7fa; --panel:#ffffff; --panel2:#eef2f7; --line:#d7dee8;
+    --fg:#1a2029; --muted:#5b6977; --accent:#1769c9; --ok:#1a7f37; --warn:#9a6700; --err:#cf222e;
+    --bar:#dbe3ec;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    transition:background .25s ease,color .25s ease}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:16px 24px;border-bottom:1px solid var(--line);background:var(--panel);transition:background .25s ease}
+  header h1{font-size:18px;margin:0;font-weight:650}
+  header .logo{display:flex;margin-right:-3px}
+  header .logo svg{width:30px;height:30px}
+  header .ver{color:var(--muted);font-size:13px}
+  header .spacer{flex:1}
+  header .clock{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+  main{max-width:900px;margin:0 auto;padding:24px;display:grid;gap:20px}
+  .tabbar{display:flex;flex-wrap:wrap;gap:6px}
+  .tabbtn{display:inline-flex;align-items:center;gap:7px;background:var(--panel);color:var(--muted);
+    border:1px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:500;
+    transition:background .15s ease,color .15s ease,transform .12s ease,border-color .15s ease}
+  .tabbtn svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  .tabbtn:hover{transform:translateY(-1px);color:var(--fg)}
+  .tabbtn.on{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;transition:background .25s ease,border-color .25s ease}
+  .card h2{margin:0;padding:14px 18px;font-size:14px;font-weight:600;
+    border-bottom:1px solid var(--line);background:var(--panel2);letter-spacing:.02em;transition:background .25s ease}
+  .card .body{padding:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .stat .v{font-size:20px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+  .meter{margin-top:8px;height:8px;border-radius:5px;background:var(--bar);overflow:hidden}
+  .meter > i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s ease}
+  .frow{display:grid;grid-template-columns:160px 1fr;gap:10px 14px;align-items:center;margin-bottom:12px}
+  .frow.wide{grid-template-columns:1fr}
+  label{color:var(--muted);font-size:13px}
+  input[type=text],input[type=password],input[type=number],select{
+    width:100%;font:inherit;border-radius:8px;border:1px solid var(--line);
+    background:var(--bg);color:var(--fg);padding:8px 10px;transition:border-color .15s ease,box-shadow .15s ease}
+  input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+  .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+  .switch input{position:absolute;opacity:0}
+  .switch .track{width:40px;height:22px;border-radius:999px;background:var(--bar);position:relative;transition:background .2s ease}
+  .switch .track::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+    background:#fff;transition:transform .2s ease;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .switch input:checked + .track{background:var(--accent)}
+  .switch input:checked + .track::after{transform:translateX(18px)}
+  button{font:inherit;border-radius:8px;border:1px solid var(--accent);
+    background:var(--accent);color:#04121f;padding:8px 14px;font-weight:600;cursor:pointer;
+    transition:transform .12s ease,filter .15s ease,background .15s ease}
+  button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  button:active{transform:translateY(0) scale(.97)}
+  button:disabled{opacity:.55;cursor:default;transform:none}
+  button.sec{background:var(--panel2);color:var(--fg);border-color:var(--line)}
+  .iconbtn{background:var(--panel2);border:1px solid var(--line);color:var(--fg);padding:6px 10px;border-radius:8px;cursor:pointer}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  .msg{font-size:13px;color:var(--muted);min-height:18px}
+  .msg.ok{color:var(--ok)} .msg.err{color:var(--err)} .msg.warn{color:var(--warn)}
+  .hint{color:var(--muted);font-size:12px;margin-top:-6px;margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  tr.today td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  td.date{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+  .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;
+    background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);margin-left:8px}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px}
+  .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+  .pill.low{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
+  .pill.unknown{background:var(--bar);color:var(--muted)}
+  .wl-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .wl-actions button{padding:4px 9px;font-size:12px}
+  .wl-actions input.mini{width:58px;padding:4px 6px}
+  input.wl-name{max-width:160px}
+  .wl-help{margin:4px 0 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+  .wl-help summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:13px;list-style-position:inside}
+  .wl-help-body{padding:2px 16px 12px}
+  .wl-help-h{font-weight:600;margin:12px 0 4px;font-size:13px}
+  .wl-help ol,.wl-help ul{margin:0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.65}
+  .wl-help li{margin:3px 0}
+  .wl-sub{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .wl-sub .chip{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-radius:999px;margin-right:5px;font-variant-numeric:tabular-nums}
+  tr.flash>td{animation:flashrow 2.2s ease-out}
+  @keyframes flashrow{from{background:rgba(90,170,255,.30)}to{background:transparent}}
+  .wl-live{margin-top:18px}
+  .wl-live h3{font-size:13px;margin:0 0 7px;font-weight:600}
+  #wl_feed{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  #wl_feed li{display:flex;gap:12px;align-items:baseline;padding:6px 12px;border-bottom:1px solid var(--line);font-size:13px}
+  #wl_feed li:last-child{border-bottom:none}
+  #wl_feed li.fresh{background:rgba(90,170,255,.12)}
+  #wl_feed .ftime{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+  #wl_feed .fname{font-weight:600}
+  #wl_feed .fch{color:var(--muted)}
+  #wl_feed .fph{margin-left:auto;font-size:11px;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  #wl_feed .fph-press,#wl_feed .fph-hold,#wl_feed .fph-on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+  #wl_feed .fph-hold{font-weight:600}
+  .wl-feed-empty{color:var(--muted);font-size:13px;padding:2px}
+  /* device cards + live SVG faceplate */
+  #wl_cards{display:flex;flex-wrap:wrap;gap:14px;margin-top:4px}
+  .wl-card{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:14px;flex:1 1 300px;min-width:280px}
+  /* a white LK-style wall transmitter: stacked rockers, split left/right.
+     The device is physically white, so its colours are fixed in both themes. */
+  .wl-face{flex:0 0 auto}
+  .wl-face-svg{width:120px;height:auto;display:block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.20))}
+  .face-body{fill:#fbfcfe;stroke:#c3ccd8;stroke-width:1.5}
+  .face-inset{fill:none;stroke:#e6ebf1;stroke-width:1.5}
+  .lamp{fill:#f5b301;stroke:#c3ccd8;stroke-width:1.5}
+.lamp-lv{fill:#5a6676;font:600 20px system-ui,sans-serif;text-anchor:middle}
+.rocker{fill:#eef2f7;stroke:#d4dbe4;stroke-width:1.2}
+  .rocker-hi{stroke:#ffffff;stroke-width:1.4;opacity:.8}
+  .btn .hit{fill:transparent;transition:fill .1s ease}
+  .btn .lb{fill:#5a6676;font:600 15px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .divider{stroke:#cdd5df;stroke-width:1.2}
+  .btn.held .hit,.btn.on .hit{fill:var(--accent)}
+  .btn.held .lb,.btn.on .lb{fill:#fff}
+  .btn.on{animation:btnpulse .7s ease-out}
+  @keyframes btnpulse{0%{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--accent) 95%,transparent))}100%{filter:drop-shadow(0 0 0 transparent)}}
+  .wl-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:7px}
+  .wl-info .wl-name{max-width:100%}
+  .wl-metaline{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);align-items:center}
+  .wl-metaline .mono{font-variant-numeric:tabular-nums}
+  .wl-card.flash{animation:cardflash 1.2s ease-out}
+  @keyframes cardflash{0%{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}100%{box-shadow:0 0 0 2px transparent}}
+  .wl-card .wl-actions{margin-top:2px}
+  /* project tree + editor */
+  .proj-tools{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+  #proj_filter{flex:1 1 220px;min-width:180px}
+  .proj-banner{margin:10px 0 4px;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:500;
+    background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--fg)}
+  .proj-tree{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  .proj-room{border:1px solid var(--line);border-radius:10px;background:var(--panel2);overflow:hidden}
+  .proj-room>summary{cursor:pointer;padding:11px 14px;font-weight:600;font-size:13.5px;
+    display:flex;align-items:center;gap:8px;list-style:none;user-select:none}
+  .proj-room>summary::-webkit-details-marker{display:none}
+  .proj-room>summary::before{content:"▸";color:var(--muted);font-size:11px;transition:transform .15s ease;flex:none}
+  .proj-room[open]>summary::before{transform:rotate(90deg)}
+  .proj-room>summary:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+  .proj-room .cnt{margin-left:auto;color:var(--muted);font-weight:500;font-size:11.5px;
+    background:var(--bar);border-radius:20px;padding:1px 9px}
+  .proj-prod{padding:2px 14px 10px}
+  .proj-prod-h{font-size:11px;color:var(--muted);margin:11px 0 3px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+  .proj-res{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+  .proj-res .rn{font-weight:500;cursor:text;border-radius:5px;padding:1px 5px;margin:-1px -5px;
+    border:1px solid transparent;transition:background .12s,border-color .12s;white-space:pre-wrap}
+  .proj-res .rn:hover{background:var(--bar);border-color:var(--line)}
+  .proj-res .rn.empty{color:var(--muted);font-style:italic;font-weight:400}
+  .proj-res .rk{color:var(--muted);font-size:11px;flex:none}
+  .proj-res .ra{margin-left:auto;color:var(--accent);font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap;flex:none}
+  .rn-input{font:inherit;font-weight:500;padding:1px 5px;margin:-2px 0;border:1px solid var(--accent);
+    border-radius:5px;background:var(--bg);color:var(--fg);min-width:140px;max-width:100%}
+  /* control (outputs) + HA exposure */
+  .ctl-res{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+  .ctl-res .rn{font-weight:500;font-size:13px}
+  .ctl-res .ra{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+  .ctl-res .sw{flex:none}
+  .ctl-res input[type=range]{width:110px;flex:none;accent-color:var(--accent)}
+  .ctl-res .lv{width:38px;flex:none;text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+  .ctl-res .flt{color:var(--err);font-size:12px}
+  .proj-room .cnt.lit{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--fg)}
+  .ha-list{display:flex;flex-direction:column;margin-top:8px;max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .ha-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+  .ha-row:first-child{border-top:none}
+  .ha-row .rn{font-weight:500;font-size:13px}
+  .ha-row .meta{color:var(--muted);font-size:11px}
+  .ha-row .comp{margin-left:auto;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
+  .ha-row .sw{flex:none}
+  .ha-row.off{opacity:.5}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{background:var(--panel2);color:var(--muted);border-color:var(--line);font-weight:500}
+  .tabs button.on{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
+  .logbox{background:var(--bg);border:1px solid var(--line);border-radius:8px;max-height:320px;overflow:auto;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:10px}
+  .logline{white-space:pre-wrap;word-break:break-word}
+  .logline.error{color:var(--err)} .logline.warn{color:var(--warn)}
+  .netline{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:middle}
+  .dot.on{background:var(--ok)} .dot.off{background:var(--err)} .dot.warn{background:var(--warn)}
+  button.danger{border-color:color-mix(in srgb,var(--err) 55%,var(--line));color:var(--err);background:var(--panel2)}
+  /* network adapters */
+  h3.subhead{font-size:14px;font-weight:600;margin:2px 0 12px;color:var(--fg)}
+  hr.sep{border:0;border-top:1px solid var(--line);margin:20px 0 14px}
+  .adapters{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .adapter{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+  .adapter.cfg{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+  .ad-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ad-name{font-weight:600;font-variant-numeric:tabular-nums}
+  .ad-type{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;
+    border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+  .ad-ip{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--fg)}
+  .ad-meta{font-size:12px;color:var(--muted);margin:4px 0 0}
+  .ad-cfg{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .ad-cfg .frow{margin:6px 0}
+  .wifi-ssid{display:flex;gap:8px;flex:1}
+  .wifi-ssid input{flex:1}
+  .wifi-ssid .ad-scan{padding:6px 14px;white-space:nowrap}
+  .ad-nets{display:flex;flex-direction:column;gap:4px;margin:2px 0 8px;max-height:200px;overflow:auto;
+    border:1px solid var(--line);border-radius:8px;padding:5px}
+  .wifi-net{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+    text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--fg);padding:7px 10px}
+  .wifi-net:hover{border-color:var(--accent)}
+  .wn-ssid{font-weight:500}
+  .wn-meta{color:var(--muted);font-size:12px;letter-spacing:1px;white-space:nowrap}
+  .ad-roam{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+  .ad-roam h4{margin:2px 0 6px;font-size:13px;font-weight:600}
+  .ad-roam input[type=number]{width:80px}
+  .ad-roam .unit{color:var(--muted);margin-left:6px}
+  .ad-roam .actions{flex-wrap:wrap}
+  .ad-aps{display:flex;flex-direction:column;gap:3px;margin:4px 0 8px;border:1px solid var(--line);border-radius:8px;padding:5px}
+  .ap-row{display:grid;grid-template-columns:max-content max-content 1fr max-content;gap:10px;align-items:center;padding:5px 8px;
+    border-radius:6px;background:var(--panel2);font-size:13px}
+  .ap-row.cur{outline:1px solid var(--accent)}
+  .ap-row.other{opacity:.55}
+  .ap-row .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .ap-row .muted{color:var(--muted)}
+  .ap-row .sig{white-space:nowrap}
+  .ap-row .ssid{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+  .roam-st{color:var(--muted);font-size:12px;margin:4px 0}
+  /* drivers */
+  .drivers{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+  .driver{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2)}
+  .drv-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .drv-name{font-weight:600;font-variant-numeric:tabular-nums}
+  .drv-badge{font-size:11px;border-radius:999px;padding:1px 8px;background:var(--bar);color:var(--muted)}
+  .drv-badge.loaded,.drv-badge.unmanaged{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+  .drv-badge.quarantined{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
+  .drv-badge.system{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+  .drv-badge.archived{background:var(--bar);color:var(--muted)}
+  .drv-badge.other{background:var(--bar);color:var(--muted)}
+  .drv-lib{margin-top:14px}
+  .drv-lib-body{padding:4px 14px 12px}
+  .drv-lib-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  .drv-lib-tools input{flex:1;min-width:160px;max-width:280px}
+  .drv-lib-g{font-size:11.5px;font-weight:600;color:var(--muted);margin:12px 0 2px;text-transform:none;word-break:break-all}
+  .drv-lib-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .drv-lib-row:last-child{border-bottom:0}
+  .drv-lib-t{flex:1;min-width:0}
+  .drv-lib-t .drv-meta,.drv-lib-t .drv-info{margin-top:1px}
+  .drv-lib-row button{padding:3px 10px;font-size:12px;flex:none}
+  .driver.st-archived{opacity:.85;border-style:dashed}
+  .drv-sec{margin-top:8px}
+  .drv-sec-h{font-weight:600;font-size:14px;margin-bottom:2px}
+  .drv-meta{font-size:12px;color:var(--muted);margin:4px 0 0}
+  .drv-info{font-size:12px;color:var(--fg);opacity:.85;margin:4px 0 0}
+  .drv-spec{font-size:11px;color:var(--muted);margin:3px 0 0;font-variant-numeric:tabular-nums;word-break:break-word}
+  .drv-err{font-size:12px;color:var(--err);margin:5px 0 0}
+  .drv-busy{font-size:12px;color:var(--warn,#b7791f);margin:5px 0 0}
+  .drv-busy::before{content:"🔒 "}
+  .drv-badge.stock{background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--fg)}
+  .drv-pending{font-size:12px;color:var(--accent);margin:5px 0 0}
+  .drv-pending::before{content:"⟳ "}
+  .drv-vers{margin:8px 0 0;border-top:1px dashed var(--line,var(--bar));padding-top:6px}
+  .drv-vers-h{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px}
+  .drv-ver{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;font-size:12px}
+  .drv-ver-t{flex:1;min-width:180px;color:var(--fg);font-variant-numeric:tabular-nums;word-break:break-word}
+  .drv-ver-t .drv-badge{margin-left:4px}
+  .drv-ver-s{color:var(--muted)}
+  .drv-ver-b{display:flex;gap:6px;flex-wrap:nowrap}
+  .drv-ver button{padding:3px 10px;font-size:12px}
+  .drv-act button:disabled{opacity:.45;cursor:not-allowed}
+  .drv-act .switch.locked{opacity:.45;cursor:not-allowed}
+  .drv-act .switch.locked input{cursor:not-allowed}
+  .drv-act{margin-top:9px;gap:8px;flex-wrap:wrap}
+  .drv-act button{padding:4px 11px;font-size:13px}
+  .drv-aln{font-size:12px;color:var(--muted);margin-right:4px}
+  .drv-result{margin:10px 0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:13px}
+  .drv-result.err{border-color:color-mix(in srgb,var(--err) 50%,var(--line))}
+  .drv-result-h{font-weight:600;margin-bottom:6px} .drv-result-h.ok{color:var(--ok)} .drv-result-h.err{color:var(--err)}
+  .drv-log{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;
+    background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px;max-height:220px;overflow:auto;margin:6px 0}
+  .foot{color:var(--muted);font-size:12px;text-align:center;padding:8px 0 24px}
+  /* ---- front-panel digital twin (borderless hero) ---- */
+  /* The photo has a free spot for a square code (Matter setup, later):
+     left 58.9%, top 44.4%, width 12.1% of .twin-img. Changing the photo needs a
+     new ?v= in its address, because browsers keep it for a week. */
+  .twin{display:flex;justify-content:center;padding:6px 0}
+  .twin-img{position:relative;width:100%;max-width:400px;line-height:0}
+  .twin-img img{width:100%;height:auto;display:block;border-radius:10px;
+    filter:drop-shadow(0 7px 18px rgba(0,0,0,.18))}
+  .twin .led{position:absolute;width:3.7%;aspect-ratio:1;border-radius:50%;
+    transform:translate(-50%,-50%);background:var(--lc);cursor:pointer;opacity:.16;
+    box-shadow:0 0 0 1px rgba(0,0,0,.35) inset;transition:opacity .2s ease}
+  .twin .led::after{content:"";position:absolute;inset:-85%;border-radius:50%;
+    background:radial-gradient(circle,var(--lc) 0%,transparent 68%);opacity:0;transition:opacity .25s ease;pointer-events:none}
+  .twin .led.lit::after{opacity:.85}
+  .twin .led.on{opacity:1}
+  .twin .led.green{--lc:#36e07a} .twin .led.red{--lc:#ff5a5a} .twin .led.blue{--lc:#49a6ff}
+  .twin .led.blink{animation:ledblink 1s steps(1,end) infinite}
+  .twin .led.fast{animation:ledblink .3s steps(1,end) infinite}
+  .twin .led.heartbeat{animation:ledhb 1.3s ease-in-out infinite}
+  .twin .led.flash{animation:ledflash .5s ease-out 1}
+  @keyframes ledblink{0%,49.9%{opacity:1}50%,100%{opacity:.16}}
+  @keyframes ledhb{0%,100%{opacity:.28}7%{opacity:1}15%{opacity:.4}23%{opacity:1}38%{opacity:.28}}
+  @keyframes ledflash{0%{opacity:1}100%{opacity:.16}}
+  /* hover helper tooltip (panel + header LEDs) */
+  .twin .led[data-tip]:hover::before,.minitwin .mled[data-tip]:hover::before{
+    content:attr(data-tip);position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;
+    background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:7px;
+    padding:5px 9px;font-size:12px;line-height:1.2;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none}
+  .twin .led[data-tip]:hover::before{bottom:calc(100% + 10px)}
+  .minitwin .mled[data-tip]:hover::before{top:calc(100% + 10px)}
+  /* header mini twin */
+  .minitwin{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--line);
+    border-radius:999px;background:var(--panel2);cursor:pointer;transition:border-color .15s ease}
+  .minitwin:hover{border-color:var(--accent)}
+  .minitwin .mled{position:relative;width:9px;height:9px;border-radius:50%;background:var(--lc);opacity:.22;transition:opacity .2s ease}
+  .minitwin .mled.lit{box-shadow:0 0 6px var(--lc)}
+  .minitwin .mled.on{opacity:1}
+  .minitwin .mled.green{--lc:#36e07a} .minitwin .mled.red{--lc:#ff5a5a} .minitwin .mled.blue{--lc:#49a6ff}
+  .minitwin .mled.blink{animation:ledblink 1s steps(1,end) infinite}
+  .minitwin .mled.fast{animation:ledblink .3s steps(1,end) infinite}
+  .minitwin .mled.heartbeat{animation:minihb 1.3s ease-in-out infinite}
+  .minitwin .mled.flash{animation:miniflash .5s ease-out 1}
+  @keyframes minihb{0%,100%{opacity:.3}7%{opacity:1}15%{opacity:.45}23%{opacity:1}38%{opacity:.3}}
+  @keyframes miniflash{0%{opacity:1}100%{opacity:.22}}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}
+    .twin .led.blink,.twin .led.fast,.twin .led.heartbeat,.twin .led.flash,
+    .minitwin .mled.blink,.minitwin .mled.fast,.minitwin .mled.heartbeat,.minitwin .mled.flash{animation:none}}
+  @media (max-width:560px){.frow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">{{LOGO}}</span>
+  <h1>{{BRAND}}</h1>
+  <span class="ver" id="ver">—</span>
+  <span class="minitwin" id="minitwin" title="Controller status">
+    <span class="mled green" id="mini-green"></span>
+    <span class="mled red" id="mini-red"></span>
+    <span class="mled blue" id="mini-blue"></span>
+  </span>
+  <span class="spacer"></span>
+  <span class="clock" id="clock">—</span>
+  <select id="lang" class="iconbtn" title="Language" style="width:auto">
+    <option value="en">English</option>
+    <option value="da">Dansk</option>
+  </select>
+  <button id="theme" class="iconbtn" title="Theme">🌙</button>
+</header>
+
+<main>
+  <nav class="tabbar" id="tabbar">
+    <button class="tabbtn" data-tabsel="dashboard">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span data-i18n="tab_dashboard">Dashboard</span></button>
+    <button class="tabbtn" data-tabsel="network">
+      <svg viewBox="0 0 24 24"><path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg>
+      <span data-i18n="tab_network">Network</span></button>
+    <button class="tabbtn" data-tabsel="wireless">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+      <span data-i18n="tab_wireless">IHC Wireless</span></button>
+    <button class="tabbtn" data-tabsel="control">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+      <span data-i18n="tab_control">Control</span></button>
+    <button class="tabbtn" data-tabsel="automation">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+      <span data-i18n="tab_automation">Automation</span></button>
+    <button class="tabbtn" data-tabsel="project">
+      <svg viewBox="0 0 24 24"><path d="M4 3h10l6 6v12H4z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h8"/></svg>
+      <span data-i18n="tab_project">Project</span></button>
+    <button class="tabbtn" data-tabsel="ha">
+      <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+      <span data-i18n="tab_ha">Home Assistant</span></button>
+    <button class="tabbtn" data-tabsel="logs">
+      <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span data-i18n="tab_logs">Logs</span></button>
+    <button class="tabbtn" data-tabsel="drivers">
+      <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M9 2v3M12 2v3M15 2v3M9 19v3M12 19v3M15 19v3M2 9h3M2 12h3M2 15h3M19 9h3M19 12h3M19 15h3"/></svg>
+      <span data-i18n="tab_drivers">Drivers</span></button>
+    <button class="tabbtn" data-tabsel="system">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+      <span data-i18n="tab_system">System</span></button>
+  </nav>
+
+  <!-- STATUS -->
+  <!-- FRONT-PANEL DIGITAL TWIN (borderless hero; hover a LED for its status) -->
+  <section data-tab="dashboard" style="margin:2px 0">
+    <div class="twin">
+      <div class="twin-img">
+        <img src="assets/box.webp?v=3" alt="IHC Visual Controller" loading="lazy">
+        <span class="led green" id="led-green" style="left:21.3%;top:41.9%"></span>
+        <span class="led red"   id="led-red"   style="left:21.3%;top:52.8%"></span>
+        <span class="led blue"  id="led-blue"  style="left:21.3%;top:63.5%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" data-tab="dashboard">
+    <h2 data-i18n="status">Status</h2>
+    <div class="body">
+      <div class="grid">
+        <div class="stat"><div class="k" data-i18n="uptime">Uptime</div><div class="v" id="uptime">—</div></div>
+        <div class="stat"><div class="k" data-i18n="project">Project</div><div class="v" id="project">—</div></div>
+        <div class="stat"><div class="k" data-i18n="resources">Resources</div><div class="v" id="resources">—</div></div>
+        <div class="stat"><div class="k" data-i18n="programs">Programs</div><div class="v" id="programs">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SYSTEM METRICS -->
+  <section class="card" data-tab="dashboard">
+    <h2 data-i18n="system">System</h2>
+    <div class="body">
+      <div class="grid">
+        <div class="stat"><div class="k" data-i18n="cpu">CPU</div><div class="v" id="cpu">—</div>
+          <div class="meter"><i id="cpubar"></i></div></div>
+        <div class="stat"><div class="k" data-i18n="load">Load</div><div class="v" id="load">—</div></div>
+        <div class="stat"><div class="k" data-i18n="memory">Memory</div><div class="v" id="mem">—</div>
+          <div class="meter"><i id="membar"></i></div></div>
+        <div id="disks" style="display:contents"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTROL (lights / outlets) -->
+  <section class="card" data-tab="control">
+    <h2 data-i18n="control_title">Lights &amp; outlets</h2>
+    <div class="body">
+      <div class="hint" data-i18n="control_hint">Live state of every output. Click a switch to turn a light or outlet on or off.</div>
+      <div class="proj-tools">
+        <input id="ctl_filter" type="text" data-i18n-ph="ctl_filter_ph" placeholder="Filter by name or address…">
+        <span class="msg" id="ctl_count"></span>
+      </div>
+      <div id="ctl_tree" class="proj-tree"></div>
+    </div>
+  </section>
+
+  <!-- PROJECT -->
+  <section class="card" data-tab="project">
+    <h2 data-i18n="project_title">IHC project</h2>
+    <div class="body">
+      <div class="grid">
+        <div class="stat"><div class="k" data-i18n="proj_customer">Customer</div><div class="v" id="proj_customer">—</div></div>
+        <div class="stat"><div class="k" data-i18n="proj_installer">Installer</div><div class="v" id="proj_installer">—</div></div>
+        <div class="stat"><div class="k" data-i18n="proj_resources">Resources</div><div class="v" id="proj_resources">—</div></div>
+        <div class="stat"><div class="k" data-i18n="proj_programs">Programs</div><div class="v" id="proj_programs">—</div></div>
+      </div>
+      <div class="hint" data-i18n="proj_edit_hint">Click a resource name to rename it. Edits are saved to the project file and take effect after a restart.</div>
+      <div id="proj_banner" class="proj-banner" hidden data-i18n="proj_restart_note">Saved to the project file — restart the controller to apply the changes.</div>
+      <div class="proj-tools">
+        <input id="proj_filter" type="text" data-i18n-ph="proj_filter_ph" placeholder="Filter by name or address…">
+        <button class="sec" id="proj_expand" data-i18n="proj_expand">Expand all</button>
+        <button class="sec" id="proj_collapse" data-i18n="proj_collapse">Collapse all</button>
+        <span class="msg" id="proj_count"></span>
+      </div>
+      <div class="proj-tools">
+        <button class="sec" id="proj_download" data-i18n="proj_download">Download .vis</button>
+        <button class="sec" id="proj_upload_btn" data-i18n="proj_upload">Upload .vis…</button>
+        <input type="file" id="proj_upload" accept=".vis,.xml,application/xml,text/xml" hidden>
+        <span class="msg" id="proj_io_msg"></span>
+      </div>
+      <div id="proj_tree" class="proj-tree"></div>
+    </div>
+  </section>
+
+  <!-- NETWORK ADAPTERS (incl. WiFi) -->
+  <section class="card" data-tab="network">
+    <h2 data-i18n="adapters">Network adapters</h2>
+    <div class="body">
+      <div class="hint" data-i18n="adapters_note">Every network interface on the controller. A wireless adapter can scan and connect to a WiFi network; a wired adapter (such as a USB Ethernet dongle) can be set to automatic (DHCP) or a fixed address.</div>
+      <div id="adapters" class="adapters"></div>
+    </div>
+  </section>
+
+  <!-- DRIVERS -->
+  <section class="card" data-tab="drivers">
+    <h2 data-i18n="drivers">Drivers</h2>
+    <div class="body">
+      <div class="hint" data-i18n="drivers_note">Kernel modules (.ko) add hardware support, e.g. a USB Ethernet dongle. A new driver is first test-loaded from temporary storage: if it hangs the controller the watchdog reboots and it is discarded — only “Keep” makes it permanent. A kept driver that hangs at boot is quarantined automatically on the next boot.</div>
+      <div class="drv-install">
+        <div class="proj-tools">
+          <input type="file" id="drv_file" accept=".ko" hidden>
+          <button class="sec" id="drv_pick" data-i18n="drv_choose">Choose .ko…</button>
+          <span class="msg" id="drv_fname"></span>
+          <button id="drv_test" disabled data-i18n="drv_test">Upload &amp; test</button>
+        </div>
+        <div id="drv_result" class="drv-result" hidden></div>
+      </div>
+      <div id="drivers" class="drivers"></div>
+      <details class="proj-room drv-lib" id="drv_lib_box">
+        <summary><span data-i18n="drv_lib_h">Driver library</span><span class="cnt" id="drv_lib_cnt"></span></summary>
+        <div class="drv-lib-body">
+          <div class="hint" data-i18n="drv_lib_note">Optional drivers kept on the SD card. They use no memory until needed: when matching hardware is plugged in (e.g. a USB WiFi dongle) its driver is loaded automatically. Load one by hand for features without hardware, e.g. ipv6 (Matter) or nfs.</div>
+          <div class="drv-lib-tools"><input id="drv_lib_q" type="search" data-i18n-ph="drv_lib_filter" placeholder="Filter…"><span class="msg" id="drv_lib_src"></span></div>
+          <div id="drv_lib"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- IHC WIRELESS -->
+  <section class="card" data-tab="wireless">
+    <h2 data-i18n="wireless">IHC Wireless</h2>
+    <div class="body">
+      <div class="netline" id="wl_unsupported" hidden data-i18n="wl_none">No wireless gateway detected on this controller.</div>
+      <div class="actions">
+        <button id="wl_pair" data-i18n="wl_pair">Pair new device</button>
+        <button class="sec" id="wl_stop" hidden data-i18n="wl_stop">Stop pairing</button>
+        <span class="msg" id="wl_msg"></span>
+      </div>
+      <div class="hint" id="wl_pairing_hint" hidden data-i18n="wl_waiting">Pairing mode is on — press the button on the device you want to add.</div>
+      <details class="wl-help">
+        <summary data-i18n="wl_help">How to pair or reset a device</summary>
+        <div class="wl-help-body">
+          <p class="wl-help-h" data-i18n="wl_help_pair_h">Add a device</p>
+          <ol>
+            <li data-i18n="wl_help_pair_1">Click “Pair new device”. The controller listens for 2 minutes — the blue status LED blinks while it does.</li>
+            <li data-i18n="wl_help_pair_2">On the transmitter, press its service button (A or B) so it sends a signal. A short press is enough for a brand-new unit; if nothing appears, press and hold the service button until the unit’s indicator flashes.</li>
+            <li data-i18n="wl_help_pair_3">When the device appears in the list below, give it a name — it is saved automatically.</li>
+          </ol>
+          <p class="wl-help-h" data-i18n="wl_help_reset_h">Reset or remove a device</p>
+          <ul>
+            <li data-i18n="wl_help_reset_1">Use the ✕ button next to a device to factory-reset it over the air and unpair it from this controller.</li>
+            <li data-i18n="wl_help_reset_2">To add a transmitter that is still paired to another controller, reset it first: hold its service button until the indicator flashes, or press the recessed reset (the small hole next to B) with a pin.</li>
+            <li data-i18n="wl_help_reset_3">After replacing the CR2032 battery, the transmitter may need to be paired again.</li>
+          </ul>
+        </div>
+      </details>
+      <div id="wl_empty" class="msg" data-i18n="wl_empty">No devices paired yet.</div>
+      <div id="wl_cards" hidden></div>
+      <div class="wl-live">
+        <h3 data-i18n="wl_activity_h">Live button presses</h3>
+        <ul id="wl_feed"></ul>
+        <div id="wl_feed_empty" class="wl-feed-empty" data-i18n="wl_activity_empty">No activity yet — press a button on a paired device and it shows up here.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOLIDAY -->
+  <section class="card" data-tab="automation">
+    <h2 data-i18n="holiday">Holiday calendar</h2>
+    <div class="body">
+      <div class="frow"><label class="switch" for="holiday_enabled"><input type="checkbox" id="holiday_enabled"><span class="track"></span></label>
+        <span data-i18n="holiday_enable">Set the holiday flag on public holidays</span></div>
+      <div class="frow"><label for="country" data-i18n="country">Country</label>
+        <select id="country">
+          <option value="DK">Denmark (DK)</option><option value="SE">Sweden (SE)</option>
+          <option value="DE">Germany (DE)</option><option value="NO">Norway (NO)</option>
+        </select></div>
+      <div class="actions"><button data-save="holiday" data-i18n="save">Save</button>
+        <button class="sec" id="update" data-i18n="update_now">Update now</button>
+        <span class="msg" id="msg_holiday"></span></div>
+      <div id="hsummary" class="msg" style="margin:12px 0"></div>
+      <table id="htable" hidden>
+        <thead><tr><th data-i18n="date">Date</th><th data-i18n="day">Day</th><th data-i18n="holiday_name">Holiday</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- HOME ASSISTANT / MQTT -->
+  <section class="card" data-tab="ha">
+    <h2 data-i18n="homeassistant">Home Assistant (MQTT)</h2>
+    <div class="body">
+      <div class="frow"><label for="mqtt_host" data-i18n="mqtt_host">Broker host</label><input type="text" id="mqtt_host" data-i18n-ph="mqtt_host_ph" placeholder="blank = disabled"></div>
+      <div class="frow"><label for="mqtt_port" data-i18n="mqtt_port">Port</label><input type="number" id="mqtt_port"></div>
+      <div class="frow"><label for="mqtt_user" data-i18n="user">User</label><input type="text" id="mqtt_user"></div>
+      <div class="frow"><label for="mqtt_pass" data-i18n="password">Password</label><input type="password" id="mqtt_pass" data-i18n-ph="keepblank" placeholder="leave blank to keep"></div>
+      <div class="frow"><label class="switch" for="mqtt_tls"><input type="checkbox" id="mqtt_tls"><span class="track"></span></label><span data-i18n="use_tls">Use TLS</span></div>
+      <div class="frow"><label for="ha_discovery_prefix" data-i18n="discovery_prefix">Discovery prefix</label><input type="text" id="ha_discovery_prefix"></div>
+      <div class="frow"><label for="ha_device_name" data-i18n="device_name">Device name</label><input type="text" id="ha_device_name"></div>
+      <div class="actions"><button data-save="mqtt" data-i18n="save">Save</button><span class="msg" id="msg_mqtt"></span></div>
+      <details class="wl-help" id="ha_expose_box">
+        <summary><span data-i18n="ha_expose_h">Exposed entities</span> <span class="cnt" id="ha_expose_count"></span></summary>
+        <div class="wl-help-body">
+          <div class="hint" data-i18n="ha_expose_note">Turn off any device you do not want in Home Assistant. Changes apply immediately — an excluded entity is removed from Home Assistant.</div>
+          <div class="proj-tools">
+            <input id="ha_filter" type="text" data-i18n-ph="ctl_filter_ph" placeholder="Filter by name or address…">
+            <span class="msg" id="ha_msg"></span>
+          </div>
+          <div id="ha_list" class="ha-list"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- TIME -->
+  <section class="card" data-tab="system">
+    <h2 data-i18n="time">Time (NTP)</h2>
+    <div class="body">
+      <div class="frow"><label class="switch" for="ntp_enabled"><input type="checkbox" id="ntp_enabled"><span class="track"></span></label>
+        <span data-i18n="ntp_enable">Sync clock over the internet</span></div>
+      <div class="frow"><label for="ntp_servers" data-i18n="ntp_servers">Servers</label>
+        <input type="text" id="ntp_servers" data-i18n-ph="ntp_ph" placeholder="blank = default pool"></div>
+      <div class="actions"><button data-save="ntp" data-i18n="save">Save</button><span class="msg" id="msg_ntp"></span></div>
+    </div>
+  </section>
+
+  <!-- WIRED OUTPUTS -->
+  <section class="card" data-tab="system">
+    <h2 data-i18n="wo_title">Wired outputs</h2>
+    <div class="body">
+      <div class="hint" data-i18n="wo_note">Off: every change sends the state of all 128 outputs, as the original software does. On: a change sends only the output that switches. Several changes at once still go together.</div>
+      <div class="frow"><label class="switch" for="io_single"><input type="checkbox" id="io_single"><span class="track"></span></label>
+        <span data-i18n="wo_single">Send only the output that changes</span>
+        <span class="msg" id="msg_wo" style="grid-column:1/-1"></span></div>
+    </div>
+  </section>
+
+  <!-- STATUS LEDS -->
+  <section class="card" data-tab="system">
+    <h2 data-i18n="leds">Status LEDs</h2>
+    <div class="body">
+      <div class="hint" data-i18n="leds_note">Choose what each front-panel LED shows. The LEDs are on/off only — they cannot fade.</div>
+      <div class="frow"><label for="led_green" data-i18n="led_green">Green</label><select id="led_green"></select></div>
+      <div class="frow"><label for="led_red" data-i18n="led_red">Red</label><select id="led_red"></select></div>
+      <div class="frow"><label for="led_blue" data-i18n="led_blue">Blue</label><select id="led_blue"></select></div>
+      <div class="frow"><label for="led_offline_hours" data-i18n="led_offline">Offline alarm (hours)</label>
+        <input type="number" id="led_offline_hours" min="0"></div>
+      <div class="actions"><button data-save="led" data-i18n="save">Save</button><span class="msg" id="msg_led"></span></div>
+    </div>
+  </section>
+
+  <!-- WEB -->
+  <section class="card" data-tab="system">
+    <h2 data-i18n="web">Web interface</h2>
+    <div class="body">
+      <div class="hint" data-i18n="web_note">A login is required over WiFi/LAN. Connections over the USB cable never need a login.</div>
+      <div class="frow"><label for="web_addr" data-i18n="listen_addr">Listen address</label><input type="text" id="web_addr"></div>
+      <div class="frow"><label for="web_user" data-i18n="login_user">Login user</label><input type="text" id="web_user"></div>
+      <div class="frow"><label for="web_pass" data-i18n="login_pass">Login password</label><input type="password" id="web_pass" data-i18n-ph="keepblank" placeholder="leave blank to keep"></div>
+      <div class="actions"><button data-save="web" data-i18n="save">Save</button><span class="msg" id="msg_web"></span></div>
+    </div>
+  </section>
+
+  <!-- STOCK JAVA -->
+  <section class="card" data-tab="system" id="fwcard">
+    <h2 data-i18n="fw_title">Stock Java</h2>
+    <div class="body">
+      <div class="hint" data-i18n="fw_note">If something does not work here, the original LK software can take over. It uses the same project; a copy of the project is kept first. The house is not controlled for about a minute. Home Assistant and this web interface are off until you switch back on the recovery page (port 8099).</div>
+      <div class="actions"><button class="sec" id="fw_java" disabled data-i18n="fw_start">Start stock Java</button><span class="msg" id="msg_fw"></span></div>
+    </div>
+  </section>
+
+  <!-- INTERNAL FLASH -->
+  <section class="card" data-tab="" id="flcard" hidden>
+    <h2 data-i18n="fl_title">Install to internal flash</h2>
+    <div class="body">
+      <div class="hint" id="fl_note"></div>
+      <div id="fl_main" hidden>
+        <div class="frow"><label for="fl_target" data-i18n="fl_step1">1. Full backup to</label>
+          <div class="actions" style="margin:0"><select id="fl_target" style="width:auto;max-width:100%"></select><button class="sec" id="fl_backup" data-i18n="fl_dobackup">Make backup</button></div></div>
+        <div class="frow"><label data-i18n="fl_step2">2. Stock Java files</label>
+          <div class="actions" style="margin:0"><button class="sec" id="fl_java" data-i18n="fl_dojava">Fetch from this controller</button><span class="msg" id="fl_javamsg"></span></div></div>
+        <div class="frow"><label for="fl_with" data-i18n="fl_step3">3. Include stock Java</label>
+          <label class="switch" for="fl_with"><input type="checkbox" id="fl_with"><span class="track"></span></label></div>
+        <div class="frow"><label for="fl_bk" data-i18n="fl_step4">4. Backup to rely on</label><select id="fl_bk"></select></div>
+        <div class="actions"><button class="sec" id="fl_check" data-i18n="fl_docheck">Check only</button><button id="fl_install" data-i18n="fl_doinstall">Install…</button>
+          <button class="sec" id="fl_restore" data-i18n="fl_dorestore">Restore this backup…</button></div>
+      </div>
+      <div id="fl_job" hidden style="margin-top:14px">
+        <div id="fl_steps" role="status"></div>
+        <div class="actions"><button class="sec" id="fl_cancel" data-i18n="cancel">Cancel</button></div>
+      </div>
+      <div class="msg" id="msg_fl"></div>
+    </div>
+  </section>
+
+  <!-- LOGS -->
+  <section class="card" data-tab="logs">
+    <h2 data-i18n="logs">Logs</h2>
+    <div class="body">
+      <div class="tabs">
+        <button id="tab_log" class="on" data-i18n="daemon_log">Daemon log</button>
+        <button id="tab_io" data-i18n="io_activity">I/O activity</button>
+      </div>
+      <div id="pane_log">
+        <div class="logbox" id="logview"></div>
+      </div>
+      <div id="pane_io" hidden>
+        <div class="frow"><label class="switch" for="io_debug"><input type="checkbox" id="io_debug"><span class="track"></span></label>
+          <span data-i18n="io_debug_label">Record I/O events (debug)</span>
+          <span class="msg" id="msg_io" style="grid-column:1/-1"></span></div>
+        <div class="logbox" id="ioview"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot" data-i18n="foot">{{BRAND}} · firmware for LK IHC controllers</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const JH = {'Content-Type':'application/json'};
+
+const I18N = {
+  en:{
+    tab_dashboard:'Dashboard',tab_network:'Network',tab_wireless:'IHC Wireless',tab_automation:'Automation',
+    tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
+    control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
+    ctl_filter_ph:'Filter by name or address…',ctl_none:'No controllable outputs in this project.',ctl_summary:'%on of %n on',
+    ha_expose_h:'Exposed entities',ha_expose_summary:'%on of %n exposed',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',
+    flt_offline:'does not answer',flt_overcurrent:'overcurrent',flt_overvoltage:'overvoltage',flt_overheating:'overheating',flt_loadfailure:'load failure',
+    ha_expose_note:'Turn off any device you do not want in Home Assistant. Changes apply immediately — an excluded entity is removed from Home Assistant.',
+    twin_title:'Controller',twin_ok:'OK',twin_battery:'Battery',twin_antenna:'Antenna',
+    twin_note:'Live mirror of the front-panel LEDs.',
+    status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',
+    system:'System',cpu:'CPU',load:'Load',memory:'Memory',storage:'Storage',
+    disk_data:'Storage',disk_sd:'SD card',disk_system:'System disk',
+    project_title:'IHC project',proj_customer:'Customer',proj_installer:'Installer',
+    proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
+    proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
+    proj_edit_hint:'Click a resource name to rename it. Edits are saved to the project file and take effect after a restart.',
+    proj_restart_note:'Saved to the project file — restart the controller to apply the changes.',
+    proj_rename_tip:'Click to rename',proj_rename_fail:'Rename failed:',
+    proj_expand:'Expand all',proj_collapse:'Collapse all',
+    proj_download:'Download .vis',proj_upload:'Upload .vis…',
+    proj_upload_confirm:'Replace the whole project with “%f”? A backup is kept and the controller must be restarted to apply it.',
+    proj_uploading:'Uploading…',proj_uploaded:'Uploaded — restart the controller to apply.',proj_upload_fail:'Upload failed:',
+    network:'Network / WiFi',wifi_enable:'Enable WiFi',ssid:'Network name (SSID)',password:'Password',
+    ipmode:'IP mode',dhcp:'Automatic (DHCP)',static:'Static',ipaddr:'IP address',netmask:'Netmask',
+    gateway:'Gateway',dns:'DNS',disable_eth0:'Disable wired port (eth0)',
+    eth0_note:'The onboard wired port is unreliable on this unit; keep it disabled unless you need it.',
+    wo_title:'Wired outputs',wo_single:'Send only the output that changes',
+    wo_note:'Off: every change sends the state of all 128 outputs, as the original software does. On: a change sends only the output that switches. Several changes at once still go together.',
+    time:'Time (NTP)',ntp_enable:'Sync clock over the internet',ntp_servers:'Servers',
+    holiday:'Holiday calendar',holiday_enable:'Set the holiday flag on public holidays',country:'Country',
+    update_now:'Update now',date:'Date',day:'Day',holiday_name:'Holiday',
+    homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker host',mqtt_port:'Port',user:'User',
+    use_tls:'Use TLS',discovery_prefix:'Discovery prefix',device_name:'Device name',
+    web:'Web interface',web_note:'A login is required over WiFi/LAN. Connections over the USB cable never need a login.',
+    listen_addr:'Listen address',login_user:'Login user',login_pass:'Login password',
+    logs:'Logs',daemon_log:'Daemon log',io_activity:'I/O activity',io_debug_label:'Record I/O events (debug)',
+    wireless:'IHC Wireless',wl_none:'No wireless gateway detected on this controller.',
+    wl_pair:'Pair new device',wl_stop:'Stop pairing',
+    wl_waiting:'Pairing mode is on — press the button on the device you want to add.',
+    wl_name:'Name',wl_serial:'Serial',wl_battery:'Battery',wl_signal:'Signal',wl_lastseen:'Last seen',
+    wl_test:'Test',wl_empty:'No devices paired yet.',wl_on:'On',wl_off:'Off',wl_set:'Set',wl_new:'new',
+    wl_type:'Device type',wl_ch:'ch',wl_activity_h:'Live button presses',
+    wl_activity_empty:'No activity yet — press a button on a paired device and it shows up here.',
+    wl_ph_press:'pressed',wl_ph_hold:'held',wl_ph_release:'released',wl_ph_on:'on',wl_ph_off:'off',
+    wl_confirm_remove:'Remove this device from the controller?',
+    wl_help:'How to pair or reset a device',
+    wl_help_pair_h:'Add a device',
+    wl_help_pair_1:'Click “Pair new device”. The controller listens for 2 minutes — the blue status LED blinks while it does.',
+    wl_help_pair_2:'On the transmitter, press programming button A (indicator B lights red), then within 5 seconds press button 1 (indicator B blinks red, then stops). Other product types may use a different button combination.',
+    wl_help_pair_3:'When the device appears in the list below, give it a name — it is saved automatically.',
+    wl_help_reset_h:'Reset or remove a device',
+    wl_help_reset_1:'Use the ✕ button next to a device to factory-reset it over the air and unpair it from this controller.',
+    wl_help_reset_2:'To add a transmitter that is still paired to another controller, reset it first: hold its service button until the indicator flashes, or press the recessed reset (the small hole next to B) with a pin.',
+    wl_help_reset_3:'After replacing the CR2032 battery, the transmitter may need to be paired again.',
+    batt_ok:'OK',batt_low:'Low',batt_unknown:'—',
+    leds:'Status LEDs',leds_note:'Choose what each front-panel LED shows. The LEDs are on/off only — they cannot fade.',
+    led_green:'Green',led_red:'Red',led_blue:'Blue',led_offline:'Offline alarm (hours)',
+    ledfn_off:'Off',ledfn_on:'On (solid)',ledfn_blink:'Blink',ledfn_heartbeat:'Heartbeat',
+    ledfn_health:'Health (on when healthy)',ledfn_wireless_alarm:'Wireless alarm (low battery / offline)',
+    ledfn_wireless_activity:'Wireless activity',ledfn_wireless_pairing:'Wireless pairing',ledfn_identify:'Identify (blink)',
+    save:'Save',saving:'Saving…',saved:'Saved.',failed:'Failed: ',keepblank:'leave blank to keep',
+    ntp_ph:'blank = default pool',mqtt_host_ph:'blank = disabled',
+    fw_title:'Stock Java',fw_start:'Start stock Java',
+    fw_note:'If something does not work here, the original LK software can take over. It uses the same project; a copy of the project is kept first. The house is not controlled for about a minute. Home Assistant and this web interface are off until you switch back on the recovery page (port 8099).',
+    fw_confirm:'Start stock Java now? The house is not controlled for about a minute.',
+    fw_missing:'Not installed on this controller.',fw_going:'Switching — opening the recovery page…',
+    cancel:'Cancel',fl_title:'Install to internal flash',
+    fl_note:'Puts this system into the controller\'s own flash, so it starts without the USB stick. The original boot loader stays, so the stick always works. Rescue, rootFS and userFS are erased; the backup brings them back.',
+    fl_old:'The running kernel does not know the new partitions yet. Update the USB stick first.',
+    fl_nousb:'This system runs from the internal flash. To install or restore, start the controller from the USB stick.',
+    fl_step1:'1. Full backup to',fl_dobackup:'Make backup',fl_step2:'2. Stock Java files',fl_dojava:'Fetch from this controller',
+    fl_step3:'3. Include stock Java',fl_step4:'4. Backup to rely on',fl_docheck:'Check only',fl_doinstall:'Install…',fl_dorestore:'Restore this backup…',
+    fl_sd:'SD card',fl_usb:'USB stick',fl_free:'free',fl_notarget:'No SD card found',fl_nobackup:'No backup yet',
+    fl_javaok:'Fetched.',fl_javano:'Not fetched. Only needed to include stock Java.',
+    fl_running:'Working. Do not switch off the controller.',
+    fl_done_backup:'The backup is complete and verified.',fl_done_java:'The stock Java files are ready.',fl_done_check:'Everything is ready for the installation. Nothing was written.',
+    fl_done_install:'Installed. Remove the USB stick and restart the controller.',fl_done_restore:'The original system is back. Remove the USB stick and restart the controller.',
+    fl_askinstall:'This erases the original system in the internal flash. The project and settings on the USB stick are copied in.',
+    fl_askagain:'This system is already installed. Installing again replaces everything in the flash, also settings and project changes saved there since, with what is on the USB stick.',
+    fl_askrestore:'This overwrites the internal flash with the backup. This system and everything saved in the flash since then is lost.',
+    fl_type:'To continue, type',fl_wordinstall:'INSTALL',fl_wordrestore:'RESTORE',fl_notyped:'Not started.',
+    foot:'{{BRAND}} · firmware for LK IHC controllers',
+    today:'today',none_cached:'No calendar cached yet — click “Update now”.',
+    days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+    not_assoc:'Not connected',assoc:'Connected',
+    tab_drivers:'Drivers',
+    adapters:'Network adapters',adapters_list:'Adapters',
+    adapters_note:'Every network interface on the controller. Wired adapters (such as a USB Ethernet dongle) can be enabled and set to automatic (DHCP) or a fixed address.',
+    adtype_wired:'Wired',adtype_wifi:'WiFi',adtype_gadget:'USB link',adtype_loopback:'Loopback',
+    ad_noip:'no address',ad_link:'link up',ad_nolink:'no link',ad_default:'default route',ad_enable:'Enabled',
+    adlock_wired:'Onboard wired port — configure it under the WiFi settings above.',
+    adlock_wifi:'WiFi — configure it under the WiFi settings above.',
+    adlock_gadget:'USB service link — always on. This is the no-login lifeline and cannot be changed.',
+    adlock_loopback:'System loopback.',
+    wifi_scan:'Scan',wifi_scanning:'Scanning…',wifi_pick:'pick a network or type the name',wifi_pw:'network password',
+    wifi_connect:'Connect',wifi_on:'connected to',wifi_off:'not connected',wifi_absent:'no adapter',
+    wifi_no_adapter:'No WiFi adapter detected — plug in a USB WiFi dongle to scan and connect.',wifi_none_found:'No networks found.',
+    roam_h:'Access points & roaming',roam_show_aps:'Show access points',roam_scanning:'Scanning…',
+    roam_ch:'ch',roam_current:'connected',roam_none:'No access points found.',
+    roam_auto:'Move to a stronger access point automatically',roam_threshold:'Look for a better AP below',
+    roam_gain:'Move only if stronger by',roam_save:'Save roaming',roam_now:'Reconnect to strongest AP',
+    wpa_sup:'WiFi supplicant',
+    wifi_sec:'Security',
+    roam_hint:'Checked every 30 s using a 3-minute median. When the link stays weaker than the limit and an access point of the same network is clearly stronger, the controller reconnects (WiFi drops for a few seconds; at most once per 20 min).',
+    roam_reconnecting:'Reconnecting… WiFi drops for a few seconds.',roam_busy:'Reconnecting…',
+    roam_last:'Last reconnect',roam_auto_lbl:'automatic',roam_manual_lbl:'manual',roam_failed:'failed',
+    roam_link:'link (3-min median)',
+    drivers:'Drivers',
+    drivers_note:'Kernel modules (.ko) add hardware support, e.g. a USB Ethernet dongle. A new driver is first test-loaded from temporary storage: if it hangs the controller the watchdog reboots and it is discarded — only “Keep” makes it permanent. A kept driver that hangs at boot is quarantined automatically on the next boot.',
+    drv_choose:'Choose .ko…',drv_test:'Upload & test',drv_testing:'Testing…',drv_testfail:'Test failed:',
+    drv_test_ok:'%d loaded OK — click “Keep driver” to install it permanently.',
+    drv_test_bad:'%d failed to load — it was not kept. See the details below.',
+    drv_keep:'Keep driver',drv_empty:'No drivers installed yet.',
+    drv_usedby:'used by',drv_builtin:'built-in',drv_system:'system',drv_autoload:'Load at boot',
+    drv_version:'version',drv_params:'params',
+    drv_load:'Load',drv_unload:'Unload',drv_remove:'Remove',drv_reenable:'Re-enable',
+    drv_restore:'Restore',drv_purge:'Delete permanently',
+    drv_inuse_by:'In use by %m — unload %m first to unload or remove this driver.',
+    drv_inuse_ref:'In use (%n reference(s) held by the system) — it can’t be unloaded right now.',
+    drv_needed_warn:'Note: %m needs this driver and won’t load without it.',
+    drv_boot_needed:'%m loads at boot and needs this driver — turn off Load at boot for %m first.',
+    drv_boot_needs:'Needs %m, which doesn’t load at boot — turn on Load at boot for %m first.',
+    drv_lock_both:'Used by %m, which also loads at boot — unload %m and turn off its Load at boot first.',
+    drv_confirm_remove:'Remove the driver “%d”? It is unloaded and moved to the SD card, so you can restore it later. Hardware that uses it stops working.',
+    drv_confirm_unload:'Unload “%d” now? Hardware that uses it (e.g. WiFi) stops working until it is loaded again or the controller restarts.',
+    drv_confirm_purge:'Permanently delete “%d”? Its file and any older versions are deleted from the SD card and cannot be restored.',
+    drv_stock:'stock',drv_running:'running',drv_saved:'saved',
+    drv_where_sd:'SD card',drv_where_internal:'internal storage',
+    drv_versions_h:'Older versions (%n) — kept on the SD card',
+    drv_use_version:'Use this version',drv_del_version:'Delete',
+    drv_use_archived:'Restore the driver first',
+    drv_use_incompat:'Built for another kernel (%k) — it would not load on this controller',
+    drv_confirm_use:'Switch “%d” to version %v?\n\nThe current version is kept as an older version, so you can switch back.',
+    drv_use_loaded:'The driver is running: the switch takes effect after the next reboot (or Unload + Load).',
+    drv_confirm_delver:'Permanently delete version %v of “%d”? It cannot be restored.',
+    drv_delver_stock:'This is the controller’s original (stock) driver — after deleting it you can’t go back to it.',
+    drv_pending:'Running %r — the installed version takes effect after the next reboot (or Unload + Load).',
+    drv_up_ok:'%d is running (%c), so the new version (%n) can’t be test-loaded now — it was checked against this controller’s kernel instead. “Keep driver” installs it: the current version is kept as an older version, and the new one takes effect after the next reboot (or Unload + Load).',
+    drv_up_same:'This is the same build as the installed %d — nothing to change.',
+    drv_up_bad:'This %d can’t be installed:',
+    drv_removed_h:'Removed drivers',
+    drv_removed_note:'Removed drivers are kept on the SD card. Restore moves a driver back to where it came from, with load at boot on.',
+    drv_parked_sd:'Won’t load at boot — the file is kept on the SD card',
+    drv_parked_internal:'Won’t load at boot — the file is kept in internal storage (no SD card)',
+    drv_kept_sd:'Kept on the SD card',drv_kept_internal:'Kept in internal storage (no SD card)',
+    drv_lib_h:'Driver library',drv_lib_count:'%l loaded of %n',drv_lib_filter:'Filter…',
+    drv_lib_note:'Optional drivers kept on the SD card. They use no memory until needed: when matching hardware is plugged in (e.g. a USB WiFi dongle) its driver is loaded automatically. Load one by hand for features without hardware, e.g. ipv6 (Matter) or nfs.',
+    drv_lib_onsd:'On the SD card · kernel %r',drv_lib_rootfs:'Kernel %r',drv_lib_ids:'%n hardware ids',
+    drv_lib_empty:'No drivers match.',
+    drv_other_kernel:'kernel %k',
+    drv_other_note:'Built for kernel %k (the controller’s stock system). It is kept for that system and is not used on this kernel.',
+    drv_other_h:'For the stock system (kernel %k)',
+    drv_other_sec_note:'Drivers kept by the controller’s original system. They do nothing on this kernel; remove them once the stock system is no longer used.',
+    drvst_loaded:'Loaded',drvst_unloaded:'Not loaded',drvst_quarantined:'Quarantined',drvst_unmanaged:'Loaded',drvst_archived:'Removed'
+  },
+  da:{
+    tab_dashboard:'Oversigt',tab_network:'Netværk',tab_wireless:'IHC Wireless',tab_automation:'Automatik',
+    tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
+    control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
+    ctl_filter_ph:'Filtrér på navn eller adresse…',ctl_none:'Ingen styrbare udgange i dette projekt.',ctl_summary:'%on af %n tændt',
+    ha_expose_h:'Eksponerede enheder',ha_expose_summary:'%on af %n eksponeret',ha_switch:'kontakt',ha_sensor:'sensor',ha_light:'lys',
+    flt_offline:'svarer ikke',flt_overcurrent:'overstrøm',flt_overvoltage:'overspænding',flt_overheating:'overophedning',flt_loadfailure:'fejl i belastning',
+    ha_expose_note:'Slå enhver enhed fra, som du ikke vil have i Home Assistant. Ændringer træder i kraft med det samme — en udeladt enhed fjernes fra Home Assistant.',
+    twin_title:'Controller',twin_ok:'OK',twin_battery:'Batteri',twin_antenna:'Antenne',
+    twin_note:'Live-gengivelse af front-LED’erne.',
+    status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',
+    system:'System',cpu:'CPU',load:'Belastning',memory:'Hukommelse',storage:'Lager',
+    disk_data:'Lager',disk_sd:'SD-kort',disk_system:'Systemdisk',
+    project_title:'IHC-projekt',proj_customer:'Kunde',proj_installer:'Installatør',
+    proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
+    proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
+    proj_edit_hint:'Klik på et ressourcenavn for at omdøbe det. Ændringer gemmes i projektfilen og træder i kraft efter en genstart.',
+    proj_restart_note:'Gemt i projektfilen — genstart controlleren for at anvende ændringerne.',
+    proj_rename_tip:'Klik for at omdøbe',proj_rename_fail:'Omdøbning mislykkedes:',
+    proj_expand:'Fold alle ud',proj_collapse:'Fold alle sammen',
+    proj_download:'Hent .vis',proj_upload:'Upload .vis…',
+    proj_upload_confirm:'Erstat hele projektet med “%f”? Der beholdes en sikkerhedskopi, og controlleren skal genstartes for at anvende det.',
+    proj_uploading:'Uploader…',proj_uploaded:'Uploadet — genstart controlleren for at anvende.',proj_upload_fail:'Upload mislykkedes:',
+    network:'Netværk / WiFi',wifi_enable:'Aktivér WiFi',ssid:'Netværksnavn (SSID)',password:'Adgangskode',
+    ipmode:'IP-tilstand',dhcp:'Automatisk (DHCP)',static:'Statisk',ipaddr:'IP-adresse',netmask:'Netmaske',
+    gateway:'Gateway',dns:'DNS',disable_eth0:'Deaktivér kabelport (eth0)',
+    eth0_note:'Den indbyggede kabelport er ustabil på denne enhed; lad den være deaktiveret, medmindre du har brug for den.',
+    wo_title:'Kablede udgange',wo_single:'Send kun den udgang, der ændres',
+    wo_note:'Fra: hver ændring sender tilstanden for alle 128 udgange, som den originale software gør. Til: en ændring sender kun den udgang, der skifter. Flere ændringer på én gang sendes stadig samlet.',
+    time:'Tid (NTP)',ntp_enable:'Synkronisér uret via internettet',ntp_servers:'Servere',
+    holiday:'Helligdagskalender',holiday_enable:'Sæt helligdagsflaget på helligdage',country:'Land',
+    update_now:'Opdatér nu',date:'Dato',day:'Dag',holiday_name:'Helligdag',
+    homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker-vært',mqtt_port:'Port',user:'Bruger',
+    use_tls:'Brug TLS',discovery_prefix:'Discovery-præfiks',device_name:'Enhedsnavn',
+    web:'Webgrænseflade',web_note:'Login kræves over WiFi/LAN. Forbindelser via USB-kablet kræver aldrig login.',
+    listen_addr:'Lytteadresse',login_user:'Loginbruger',login_pass:'Loginadgangskode',
+    logs:'Logs',daemon_log:'Daemon-log',io_activity:'I/O-aktivitet',io_debug_label:'Optag I/O-hændelser (fejlfinding)',
+    wireless:'IHC Wireless',wl_none:'Ingen trådløs gateway fundet på denne controller.',
+    wl_pair:'Tilføj ny enhed',wl_stop:'Stop parring',
+    wl_waiting:'Parringstilstand er slået til — tryk på knappen på den enhed, du vil tilføje.',
+    wl_name:'Navn',wl_serial:'Serienr.',wl_battery:'Batteri',wl_signal:'Signal',wl_lastseen:'Sidst set',
+    wl_test:'Test',wl_empty:'Ingen enheder parret endnu.',wl_on:'Til',wl_off:'Fra',wl_set:'Sæt',wl_new:'ny',
+    wl_type:'Enhedstype',wl_ch:'kanal',wl_activity_h:'Live tryk',
+    wl_activity_empty:'Ingen aktivitet endnu — tryk på en knap på en parret enhed, så vises den her.',
+    wl_ph_press:'trykket',wl_ph_hold:'holdt',wl_ph_release:'sluppet',wl_ph_on:'til',wl_ph_off:'fra',
+    wl_confirm_remove:'Fjern denne enhed fra controlleren?',
+    wl_help:'Sådan parrer eller nulstiller du en enhed',
+    wl_help_pair_h:'Tilføj en enhed',
+    wl_help_pair_1:'Klik “Tilføj ny enhed”. Controlleren lytter i 2 minutter — den blå status-LED blinker imens.',
+    wl_help_pair_2:'På senderen: tryk på programmeringsknap A (lysdiode B lyser rødt), og tryk derefter inden for 5 sekunder på 1 (lysdiode B blinker rødt og stopper). Andre produkttyper kan bruge en anden tastekombination.',
+    wl_help_pair_3:'Når enheden dukker op på listen nedenfor, så giv den et navn — det gemmes automatisk.',
+    wl_help_reset_h:'Nulstil eller fjern en enhed',
+    wl_help_reset_1:'Brug ✕-knappen ud for en enhed for at fabriksnulstille den trådløst og fjerne parringen fra denne controller.',
+    wl_help_reset_2:'For at tilføje en sender, der stadig er parret med en anden controller, skal du nulstille den først: hold servicetasten inde, til indikatoren blinker, eller tryk på den skjulte reset (det lille hul ved siden af B) med en nål.',
+    wl_help_reset_3:'Efter udskiftning af CR2032-batteriet kan det være nødvendigt at parre senderen igen.',
+    batt_ok:'OK',batt_low:'Lav',batt_unknown:'—',
+    leds:'Status-LED’er',leds_note:'Vælg hvad hver front-LED viser. LED’erne er kun til/fra — de kan ikke fade.',
+    led_green:'Grøn',led_red:'Rød',led_blue:'Blå',led_offline:'Offline-alarm (timer)',
+    ledfn_off:'Fra',ledfn_on:'Til (fast)',ledfn_blink:'Blink',ledfn_heartbeat:'Hjerteslag',
+    ledfn_health:'Sundhed (tændt når OK)',ledfn_wireless_alarm:'Trådløs alarm (lavt batteri / offline)',
+    ledfn_wireless_activity:'Trådløs aktivitet',ledfn_wireless_pairing:'Trådløs parring',ledfn_identify:'Identificér (blink)',
+    save:'Gem',saving:'Gemmer…',saved:'Gemt.',failed:'Fejl: ',keepblank:'lad stå tomt for at beholde',
+    ntp_ph:'tom = standardpulje',mqtt_host_ph:'tom = deaktiveret',
+    fw_title:'Original Java',fw_start:'Start original Java',
+    fw_note:'Hvis noget ikke virker her, kan den originale LK-software tage over. Den bruger det samme projekt; der gemmes først en kopi af projektet. Huset styres ikke i cirka et minut. Home Assistant og denne webside er slukket, indtil du skifter tilbage på gendannelsessiden (port 8099).',
+    fw_confirm:'Start original Java nu? Huset styres ikke i cirka et minut.',
+    fw_missing:'Ikke installeret på denne controller.',fw_going:'Skifter — åbner gendannelsessiden…',
+    cancel:'Annuller',fl_title:'Installer i intern flash',
+    fl_note:'Lægger dette system i controllerens egen flash, så den starter uden USB-stikket. Den originale boot loader bliver, så stikket altid virker. Rescue, rootFS og userFS slettes; backuppen kan bringe dem tilbage.',
+    fl_old:'Den kørende kerne kender ikke de nye partitioner endnu. Opdater først USB-stikket.',
+    fl_nousb:'Systemet kører fra den interne flash. Start controlleren fra USB-stikket for at installere eller gendanne.',
+    fl_step1:'1. Fuld backup til',fl_dobackup:'Lav backup',fl_step2:'2. Original Java',fl_dojava:'Hent fra denne controller',
+    fl_step3:'3. Tag original Java med',fl_step4:'4. Backup at stole på',fl_docheck:'Kun kontrol',fl_doinstall:'Installer…',fl_dorestore:'Gendan denne backup…',
+    fl_sd:'SD-kort',fl_usb:'USB-stik',fl_free:'ledig',fl_notarget:'Intet SD-kort fundet',fl_nobackup:'Ingen backup endnu',
+    fl_javaok:'Hentet.',fl_javano:'Ikke hentet. Kun nødvendigt for at tage original Java med.',
+    fl_running:'Arbejder. Sluk ikke controlleren.',
+    fl_done_backup:'Backuppen er færdig og kontrolleret.',fl_done_java:'Filerne til original Java er klar.',fl_done_check:'Alt er klar til installationen. Intet blev skrevet.',
+    fl_done_install:'Installeret. Fjern USB-stikket og genstart controlleren.',fl_done_restore:'Det originale system er tilbage. Fjern USB-stikket og genstart controlleren.',
+    fl_askinstall:'Dette sletter det originale system i den interne flash. Projekt og indstillinger på USB-stikket kopieres ind.',
+    fl_askagain:'Systemet er allerede installeret. En ny installation erstatter alt i flashen, også indstillinger og projektændringer gemt der siden, med det, der er på USB-stikket.',
+    fl_askrestore:'Dette overskriver den interne flash med backuppen. Dette system og alt, der er gemt i flashen siden, går tabt.',
+    fl_type:'Skriv for at fortsætte:',fl_wordinstall:'INSTALLER',fl_wordrestore:'GENDAN',fl_notyped:'Ikke startet.',
+    foot:'{{BRAND}} · firmware til LK IHC-controllere',
+    today:'i dag',none_cached:'Ingen kalender hentet endnu — klik “Opdatér nu”.',
+    days:['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'],
+    not_assoc:'Ikke forbundet',assoc:'Forbundet',
+    tab_drivers:'Drivere',
+    adapters:'Netværksadaptere',adapters_list:'Adaptere',
+    adapters_note:'Alle netværksgrænseflader på controlleren. Kabeladaptere (f.eks. en USB-Ethernet-dongle) kan aktiveres og sættes til automatisk (DHCP) eller en fast adresse.',
+    adtype_wired:'Kabel',adtype_wifi:'WiFi',adtype_gadget:'USB-link',adtype_loopback:'Loopback',
+    ad_noip:'ingen adresse',ad_link:'forbindelse',ad_nolink:'ingen forbindelse',ad_default:'standardrute',ad_enable:'Aktiveret',
+    adlock_wired:'Indbygget kabelport — konfigurér den under WiFi-indstillingerne ovenfor.',
+    adlock_wifi:'WiFi — konfigurér det under WiFi-indstillingerne ovenfor.',
+    adlock_gadget:'USB-serviceforbindelse — altid tændt. Dette er livlinen uden login og kan ikke ændres.',
+    adlock_loopback:'System-loopback.',
+    wifi_scan:'Søg',wifi_scanning:'Søger…',wifi_pick:'vælg et netværk eller skriv navnet',wifi_pw:'netværksadgangskode',
+    wifi_connect:'Forbind',wifi_on:'forbundet til',wifi_off:'ikke forbundet',wifi_absent:'ingen adapter',
+    wifi_no_adapter:'Ingen WiFi-adapter fundet — sæt en USB-WiFi-dongle i for at søge og forbinde.',wifi_none_found:'Ingen netværk fundet.',
+    roam_h:'Adgangspunkter & roaming',roam_show_aps:'Vis adgangspunkter',roam_scanning:'Søger…',
+    roam_ch:'kn',roam_current:'forbundet',roam_none:'Ingen adgangspunkter fundet.',
+    roam_auto:'Skift automatisk til et stærkere adgangspunkt',roam_threshold:'Søg efter bedre AP under',
+    roam_gain:'Skift kun hvis stærkere med',roam_save:'Gem roaming',roam_now:'Genforbind til stærkeste AP',
+    wpa_sup:'WiFi-supplicant',
+    wifi_sec:'Sikkerhed',
+    roam_hint:'Tjekkes hvert 30. sek. ud fra en median over 3 minutter. Når forbindelsen bliver ved med at være svagere end grænsen, og et adgangspunkt på samme netværk er tydeligt stærkere, genforbinder controlleren (WiFi falder ud i få sekunder; højst én gang pr. 20 min).',
+    roam_reconnecting:'Genforbinder… WiFi falder ud i få sekunder.',roam_busy:'Genforbinder…',
+    roam_last:'Seneste genforbindelse',roam_auto_lbl:'automatisk',roam_manual_lbl:'manuel',roam_failed:'mislykkedes',
+    roam_link:'forbindelse (3-min median)',
+    drivers:'Drivere',
+    drivers_note:'Kernemoduler (.ko) tilføjer hardwareunderstøttelse, f.eks. en USB-Ethernet-dongle. En ny driver testindlæses først fra midlertidigt lager: hvis den får controlleren til at hænge, genstarter watchdoggen og den kasseres — kun “Behold” gør den permanent. En beholdt driver, der hænger ved opstart, sættes automatisk i karantæne ved næste opstart.',
+    drv_choose:'Vælg .ko…',drv_test:'Upload & test',drv_testing:'Tester…',drv_testfail:'Test mislykkedes:',
+    drv_test_ok:'%d indlæst OK — klik “Behold driver” for at installere den permanent.',
+    drv_test_bad:'%d kunne ikke indlæses — den blev ikke beholdt. Se detaljerne nedenfor.',
+    drv_keep:'Behold driver',drv_empty:'Ingen drivere installeret endnu.',
+    drv_usedby:'brugt af',drv_builtin:'indbygget',drv_system:'system',drv_autoload:'Indlæs ved opstart',
+    drv_version:'version',drv_params:'parametre',
+    drv_load:'Indlæs',drv_unload:'Afmontér',drv_remove:'Fjern',drv_reenable:'Genaktivér',
+    drv_restore:'Gendan',drv_purge:'Slet permanent',
+    drv_inuse_by:'I brug af %m — afmontér %m først for at afmontere eller fjerne denne driver.',
+    drv_inuse_ref:'I brug (%n reference(r) holdt af systemet) — den kan ikke afmonteres lige nu.',
+    drv_needed_warn:'Bemærk: %m kræver denne driver og kan ikke indlæses uden den.',
+    drv_boot_needed:'%m indlæses ved opstart og kræver denne driver — slå Indlæs ved opstart fra for %m først.',
+    drv_boot_needs:'Kræver %m, som ikke indlæses ved opstart — slå Indlæs ved opstart til for %m først.',
+    drv_lock_both:'Bruges af %m, som også indlæses ved opstart — afmontér %m og slå dens Indlæs ved opstart fra først.',
+    drv_confirm_remove:'Fjern driveren “%d”? Den afmonteres og flyttes til SD-kortet, så du kan gendanne den senere. Hardware der bruger den holder op med at virke.',
+    drv_confirm_unload:'Afmontér “%d” nu? Hardware der bruger den (f.eks. WiFi) holder op med at virke, indtil den indlæses igen eller controlleren genstarter.',
+    drv_confirm_purge:'Slet “%d” permanent? Filen og eventuelle ældre versioner slettes fra SD-kortet og kan ikke gendannes.',
+    drv_stock:'original',drv_running:'kører',drv_saved:'gemt',
+    drv_where_sd:'SD-kort',drv_where_internal:'internt lager',
+    drv_versions_h:'Ældre versioner (%n) — gemt på SD-kortet',
+    drv_use_version:'Brug denne version',drv_del_version:'Slet',
+    drv_use_archived:'Gendan driveren først',
+    drv_use_incompat:'Bygget til en anden kerne (%k) — den kan ikke indlæses på denne controller',
+    drv_confirm_use:'Skift “%d” til version %v?\n\nDen nuværende version gemmes som en ældre version, så du kan skifte tilbage.',
+    drv_use_loaded:'Driveren kører: skiftet træder i kraft efter næste genstart (eller Afmontér + Indlæs).',
+    drv_confirm_delver:'Slet version %v af “%d” permanent? Den kan ikke gendannes.',
+    drv_delver_stock:'Dette er controllerens originale driver — når den er slettet, kan du ikke gå tilbage til den.',
+    drv_pending:'Kører %r — den installerede version træder i kraft efter næste genstart (eller Afmontér + Indlæs).',
+    drv_up_ok:'%d kører (%c), så den nye version (%n) kan ikke testindlæses nu — den er i stedet kontrolleret mod controllerens kerne. “Behold driver” installerer den: den nuværende version gemmes som en ældre version, og den nye træder i kraft efter næste genstart (eller Afmontér + Indlæs).',
+    drv_up_same:'Dette er den samme build som den installerede %d — intet at ændre.',
+    drv_up_bad:'Denne %d kan ikke installeres:',
+    drv_removed_h:'Fjernede drivere',
+    drv_removed_note:'Fjernede drivere gemmes på SD-kortet. Gendan flytter en driver tilbage, hvor den kom fra, med indlæsning ved opstart slået til.',
+    drv_parked_sd:'Indlæses ikke ved opstart — filen gemmes på SD-kortet',
+    drv_parked_internal:'Indlæses ikke ved opstart — filen gemmes i internt lager (intet SD-kort)',
+    drv_kept_sd:'Gemt på SD-kortet',drv_kept_internal:'Gemt i internt lager (intet SD-kort)',
+    drv_lib_h:'Driverbibliotek',drv_lib_count:'%l indlæst af %n',drv_lib_filter:'Filtrér…',
+    drv_lib_note:'Valgfrie drivere gemt på SD-kortet. De bruger ingen hukommelse, før de skal bruges: når der sættes passende hardware i (f.eks. en USB-WiFi-dongle), indlæses driveren automatisk. Indlæs en manuelt for funktioner uden hardware, f.eks. ipv6 (Matter) eller nfs.',
+    drv_lib_onsd:'På SD-kortet · kerne %r',drv_lib_rootfs:'Kerne %r',drv_lib_ids:'%n hardware-id’er',
+    drv_lib_empty:'Ingen drivere passer.',
+    drv_other_kernel:'kerne %k',
+    drv_other_note:'Bygget til kerne %k (controllerens originale system). Den beholdes til det system og bruges ikke på denne kerne.',
+    drv_other_h:'Til det originale system (kerne %k)',
+    drv_other_sec_note:'Drivere som controllerens originale system bruger. De gør intet på denne kerne; fjern dem, når det originale system ikke længere bruges.',
+    drvst_loaded:'Indlæst',drvst_unloaded:'Ikke indlæst',drvst_quarantined:'I karantæne',drvst_unmanaged:'Indlæst',drvst_archived:'Fjernet'
+  }
+};
+let LANG = localStorage.getItem('ihc_lang') || 'en';
+const t = k => (I18N[LANG] && I18N[LANG][k]) || (I18N.en[k] ?? k);
+
+const LED_FUNCS=['off','on','blink','heartbeat','health','wireless_alarm','wireless_activity','wireless_pairing','identify'];
+function populateLED(){
+  ['led_green','led_red','led_blue'].forEach(id=>{
+    const sel=$(id); const cur=sel.value;
+    sel.innerHTML=LED_FUNCS.map(f=>`<option value="${f}">${t('ledfn_'+f)}</option>`).join('');
+    if(cur) sel.value=cur;
+  });
+}
+
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+  $('lang').value = LANG;
+  populateLED();
+  // JS-rendered wireless cards hold t()-localized labels; force them to rebuild
+  // in the new language (feed re-localizes itself each poll).
+  wlCardSig = '';
+  if (typeof TAB !== 'undefined' && TAB === 'wireless') loadWireless();
+  if (typeof TAB !== 'undefined' && TAB === 'dashboard') { loadMetrics(); loadLeds(); }
+  if (typeof projData !== 'undefined' && projData) renderProjTree();
+  if (typeof ctlData !== 'undefined' && ctlData) { ctlSig=null; loadOutputs(); }
+  if (typeof haData !== 'undefined' && haData) renderHAList();
+  if (typeof adData !== 'undefined' && adData) renderAdapters();
+  if (typeof drvData !== 'undefined' && drvData) renderDrivers();
+}
+
+/* ---------- tabs ---------- */
+let TAB = localStorage.getItem('ihc_tab') || 'dashboard';
+function showTab(name){
+  if(![...document.querySelectorAll('.tabbtn')].some(b=>b.dataset.tabsel===name)) name='dashboard';
+  TAB=name; localStorage.setItem('ihc_tab',name);
+  document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('on',b.dataset.tabsel===name));
+  document.querySelectorAll('section[data-tab]').forEach(c=>{ c.hidden = c.dataset.tab!==name; });
+  if(name==='wireless') loadWireless();
+  if(name==='logs') refreshLogs();
+  if(name==='automation') loadHolidays();
+  if(name==='dashboard'){ loadMetrics(); loadLeds(); }
+  if(name==='network') loadAdapters();
+  if(name==='project') loadProject();
+  if(name==='control') loadOutputs();
+  if(name==='ha') loadHAEntities();
+  if(name==='drivers') loadDrivers();
+  if(name==='system') loadFlash();
+}
+document.querySelectorAll('.tabbtn').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tabsel)));
+
+/* ---------- theme ---------- */
+function applyTheme(mode){
+  document.documentElement.dataset.theme = mode;
+  $('theme').textContent = mode==='light' ? '☀️' : '🌙';
+  localStorage.setItem('ihc_theme', mode);
+}
+$('theme').addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'));
+(function initTheme(){
+  const saved = localStorage.getItem('ihc_theme');
+  if (saved) applyTheme(saved);
+  else applyTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light':'dark');
+})();
+
+$('lang').addEventListener('change', async ()=>{
+  LANG = $('lang').value; localStorage.setItem('ihc_lang', LANG); applyLang();
+  loadHolidays(); loadStatus(); if(TAB==='wireless') loadWireless();
+  try{ await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify({web_language:LANG})}); }catch(e){}
+});
+
+/* ---------- helpers ---------- */
+async function getJSON(u){ const r=await fetch(u); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+function fmtUptime(s){ s=Math.max(0,s|0); const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`; }
+function fmtBytes(n){ n=n||0; const u=['B','KB','MB','GB','TB']; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++;} return n.toFixed(i?1:0)+' '+u[i]; }
+function esc(s){ return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function escAttr(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function locale(){ return LANG==='da'?'da-DK':'en-GB'; }
+
+/* ---------- status ---------- */
+async function loadStatus(){
+  try{
+    const st = await getJSON('api/status');
+    $('ver').textContent = st.version ? 'v'+st.version : '';
+    $('uptime').textContent = fmtUptime(st.uptime_seconds);
+    $('project').textContent = st.project || '—';
+    $('resources').textContent = st.resources || 0;
+    $('programs').textContent = st.programs || 0;
+    // Anchor the live clock to the controller's wall clock; it ticks locally
+    // between the 10 s status polls that re-sync it.
+    clockBase = (st.wall_clock ? new Date(st.wall_clock) : new Date()).getTime();
+    clockSyncedAt = Date.now();
+    clockHoliday = st.holiday_today || '';
+    clockOK = true;
+    renderClock();
+  }catch(e){ clockOK=false; $('clock').textContent='—'; }
+}
+let clockBase=0, clockSyncedAt=0, clockHoliday='', clockOK=false;
+function renderClock(){
+  if(!clockOK) return;
+  const now = new Date(clockBase + (Date.now()-clockSyncedAt));
+  let s = now.toLocaleString(locale());
+  if (clockHoliday) s += '  🎉 '+clockHoliday;
+  $('clock').textContent = s;
+}
+setInterval(renderClock, 1000);
+
+/* ---------- system ---------- */
+async function loadMetrics(){
+  try{
+    const m = await getJSON('api/metrics');
+    $('cpu').textContent = (m.cpu_percent||0).toFixed(0)+'%';
+    $('cpubar').style.width = Math.min(100,m.cpu_percent||0)+'%';
+    $('load').textContent = (m.load1||0).toFixed(2);
+    $('mem').textContent = `${fmtBytes(m.mem_used)} / ${fmtBytes(m.mem_total)}`;
+    $('membar').style.width = Math.min(100,m.mem_percent||0)+'%';
+    $('disks').innerHTML = (m.disks||[]).map(d=>{
+      const p = Math.min(100, d.percent||0);
+      return `<div class="stat"><div class="k">${esc(diskLabel(d.name))}</div>`
+        + `<div class="v">${fmtBytes(d.used)} / ${fmtBytes(d.total)}</div>`
+        + `<div class="meter"><i style="width:${p}%"></i></div></div>`;
+    }).join('');
+  }catch(e){}
+}
+function diskLabel(n){
+  const k = {'Data':'disk_data','SD card':'disk_sd','System':'disk_system'}[n];
+  return k ? t(k) : n;
+}
+
+/* ---------- front-panel twin (live LED mirror) ---------- */
+const TWIN_LEDS=['green','red','blue'];
+const TWIN_LABEL={green:'twin_ok',red:'twin_battery',blue:'twin_antenna'};
+const TWIN_JUMP={green:'system',red:'wireless',blue:'wireless'};
+function twinEffectClass(eff){
+  return {on:'on lit',blink:'blink lit',fast:'fast lit',heartbeat:'heartbeat lit'}[eff]||'';
+}
+function applyLed(el,base,id,o){
+  if(!el) return;
+  const eff=(o.effect&&o.effect!=='off') ? ' '+twinEffectClass(o.effect) : '';
+  el.className=base+eff;
+  el.setAttribute('data-tip', t(TWIN_LABEL[id])+' · '+t('ledfn_'+(o.fn||'off')));
+}
+async function loadLeds(){
+  let d; try{ d=await getJSON('api/leds'); }catch(e){ return; }
+  TWIN_LEDS.forEach(id=>{
+    const o=d[id]||{};
+    applyLed($('led-'+id), 'led '+id, id, o);   // dashboard panel
+    applyLed($('mini-'+id),'mled '+id, id, o);  // header mini
+  });
+}
+// Briefly flash the blue "antenna" LED (panel + header) to mirror the physical
+// blink on an RF telegram — but only when blue isn't already driven by a steady effect.
+function flashTwin(){
+  ['led-blue','mini-blue'].forEach(id=>{
+    const el=$(id); if(!el) return;
+    if(['on','blink','fast','heartbeat'].some(c=>el.classList.contains(c))) return;
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash','lit');
+    clearTimeout(el._ft); el._ft=setTimeout(()=>el.classList.remove('flash','lit'),520);
+  });
+}
+TWIN_LEDS.forEach(id=>{ const el=$('led-'+id); if(el) el.addEventListener('click',()=>showTab(TWIN_JUMP[id])); });
+(function(){ const m=$('minitwin'); if(m) m.addEventListener('click',()=>showTab('dashboard')); })();
+
+
+/* ---------- project ---------- */
+let projData=null;
+let projIndex={};   // decimal id -> resource object (shared with projData, so edits persist)
+async function loadProject(){
+  try{ projData = await getJSON('api/project'); }catch(e){ return; }
+  const v=projData;
+  $('proj_customer').textContent  = v.customer  || '—';
+  $('proj_installer').textContent = v.installer || '—';
+  $('proj_resources').textContent = v.resources || 0;
+  $('proj_programs').textContent  = v.programs  || 0;
+  projIndex={};
+  (v.rooms||[]).forEach(room=>(room.products||[]).forEach(p=>(p.resources||[]).forEach(r=>{ projIndex[r.id]=r; })));
+  renderProjTree();
+}
+function renderProjTree(){
+  if(!projData){ return; }
+  const q=($('proj_filter').value||'').trim().toLowerCase();
+  let shown=0;
+  const html=(projData.rooms||[]).map(room=>{
+    const prods=(room.products||[]).map(prod=>{
+      const res=(prod.resources||[]).filter(r=>{
+        if(!q) return true;
+        return (r.name||'').toLowerCase().includes(q)
+            || (r.addr||'').toLowerCase().includes(q)
+            || (r.kind||'').toLowerCase().includes(q);
+      });
+      if(!res.length) return '';
+      shown+=res.length;
+      const rows=res.map(r=>{
+        const nm=r.name||'';
+        const cls='rn'+(nm?'':' empty');
+        const label=nm?esc(nm):t('proj_unnamed');
+        return `<div class="proj-res" data-id="${r.id}" data-name="${escAttr(nm)}">`
+          + `<span class="${cls}" tabindex="0" title="${escAttr(t('proj_rename_tip'))}">${label}</span>`
+          + `<span class="rk">${esc(r.kind)}</span>`
+          + (r.addr?`<span class="ra">${esc(r.addr)}</span>`:'')+`</div>`;
+      }).join('');
+      return `<div class="proj-prod"><div class="proj-prod-h">${esc(prod.name)||'—'}</div>${rows}</div>`;
+    }).join('');
+    if(!prods) return '';
+    const cnt=(room.products||[]).reduce((a,p)=>a+(p.resources||[]).length,0);
+    return `<details class="proj-room"${q?' open':''}><summary>${esc(room.name)||'—'}`
+      + `<span class="cnt">${cnt}</span></summary>${prods}</details>`;
+  }).join('');
+  $('proj_tree').innerHTML = html || `<div class="wl-feed-empty">${t('proj_none')}</div>`;
+  $('proj_count').textContent = q ? t('proj_match').replace('%n',shown) : '';
+}
+function projDirty(){ $('proj_banner').hidden=false; }
+$('proj_filter').addEventListener('input', renderProjTree);
+$('proj_expand').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=true));
+$('proj_collapse').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=false));
+
+// Inline rename: click a resource name to edit it.
+$('proj_tree').addEventListener('click', e=>{
+  const span=e.target.closest('.rn'); if(!span) return;
+  const row=span.closest('.proj-res'); if(!row||row.querySelector('.rn-input')) return;
+  startRename(row, span);
+});
+function startRename(row, span){
+  const id=Number(row.dataset.id), cur=row.dataset.name||'';
+  const inp=document.createElement('input');
+  inp.className='rn-input'; inp.value=cur; inp.maxLength=120;
+  span.replaceWith(inp); inp.focus(); inp.select();
+  let done=false;
+  const finish=async(save)=>{
+    if(done) return; done=true;
+    const val=inp.value.trim();
+    const ns=document.createElement('span');
+    const apply=(name)=>{ ns.className='rn'+(name?'':' empty'); ns.tabIndex=0;
+      ns.title=t('proj_rename_tip'); ns.textContent=name||t('proj_unnamed'); inp.replaceWith(ns); };
+    if(save && val!==cur){
+      try{
+        const r=await fetch('api/project/rename',{method:'POST',headers:JH,body:JSON.stringify({id,name:val})});
+        if(!r.ok) throw new Error(await r.text());
+        row.dataset.name=val; if(projIndex[id]) projIndex[id].name=val;
+        apply(val); projDirty();
+      }catch(err){ apply(cur); $('proj_io_msg').textContent=t('proj_rename_fail')+' '+String(err.message||err); }
+    } else { apply(cur); }
+  };
+  inp.addEventListener('keydown',ev=>{
+    if(ev.key==='Enter'){ ev.preventDefault(); finish(true); }
+    else if(ev.key==='Escape'){ ev.preventDefault(); finish(false); }
+  });
+  inp.addEventListener('blur',()=>finish(true));
+}
+
+// Download the whole project as a .vis file.
+$('proj_download').addEventListener('click', ()=>{
+  const a=document.createElement('a'); a.href='api/project/download'; a.download='ihcproject.vis';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+// Upload a .vis file to replace the project (validated + backed up server-side).
+$('proj_upload_btn').addEventListener('click', ()=>$('proj_upload').click());
+$('proj_upload').addEventListener('change', async ()=>{
+  const f=$('proj_upload').files[0]; if(!f){ return; }
+  if(!confirm(t('proj_upload_confirm').replace('%f',f.name))){ $('proj_upload').value=''; return; }
+  $('proj_io_msg').textContent=t('proj_uploading');
+  try{
+    const r=await fetch('api/project/upload',{method:'POST',body:f});
+    if(!r.ok) throw new Error(await r.text());
+    $('proj_io_msg').textContent=t('proj_uploaded'); projDirty();
+  }catch(err){ $('proj_io_msg').textContent=t('proj_upload_fail')+' '+String(err.message||err); }
+  $('proj_upload').value='';
+});
+
+/* ---------- control (lights / outlets) ---------- */
+let ctlData=null, ctlSig=null, ctlPending={};
+async function loadOutputs(){
+  let d; try{ d=await getJSON('api/outputs'); }catch(e){ return; }
+  ctlData=d;
+  const q=($('ctl_filter').value||'').trim().toLowerCase();
+  const sig=q+'|'+(d.rooms||[]).map(r=>(r.items||[]).map(i=>i.id).join('.')).join('_');
+  if(sig!==ctlSig){ ctlSig=sig; renderCtlTree(d,q); } else applyCtlStates(d);
+}
+function renderCtlTree(d,q){
+  let shown=0;
+  const html=(d.rooms||[]).map(room=>{
+    const items=(room.items||[]).filter(i=>!q || (i.name||'').toLowerCase().includes(q) || (i.addr||'').toLowerCase().includes(q));
+    if(!items.length) return '';
+    shown+=items.length;
+    const onCnt=items.filter(i=>i.on).length;
+    const rows=items.map(i=>`<div class="ctl-res" data-id="${i.id}">`
+      + `<span class="rn">${esc(i.name)||'—'}</span>`
+      + `<span class="flt">${esc(ctlFault(i.fault))}</span>`
+      + (i.addr?`<span class="ra">${esc(i.addr)}</span>`:'')
+      + (i.level!==undefined?`<input type="range" min="0" max="100" value="${i.level}" data-lvl="${i.id}" aria-label="${esc(i.name)}"><span class="lv">${i.level}%</span>`:'')
+      + `<label class="switch sw"><input type="checkbox" data-out="${i.id}"${i.on?' checked':''}><span class="track"></span></label>`
+      + `</div>`).join('');
+    return `<details class="proj-room"${q?' open':''}><summary>${esc(room.name)||'—'}`
+      + `<span class="cnt${onCnt?' lit':''}" data-room-cnt>${onCnt}/${items.length}</span></summary>`
+      + `<div class="proj-prod">${rows}</div></details>`;
+  }).join('');
+  $('ctl_tree').innerHTML = html || `<div class="wl-feed-empty">${t('ctl_none')}</div>`;
+  $('ctl_count').textContent = t('ctl_summary').replace('%on',d.on||0).replace('%n',d.count||0);
+}
+function ctlFault(f){ return (f||'').split(', ').map(x=>x?(t('flt_'+x.replace(' ',''))||x):'').join(', '); }
+function setCtlLevel(id,level){
+  const s=document.querySelector('#ctl_tree input[data-lvl="'+id+'"]');
+  if(s && level!==undefined){ s.value=level; s.nextElementSibling.textContent=level+'%'; }
+}
+function applyCtlStates(d){
+  const byId={}; (d.rooms||[]).forEach(r=>(r.items||[]).forEach(i=>{
+    byId[i.id]=i.on;
+    if(i.level===undefined) return;
+    if(ctlPending[i.id]===undefined) setCtlLevel(i.id,i.level);
+    const f=document.querySelector('#ctl_tree .ctl-res[data-id="'+i.id+'"] .flt'); if(f) f.textContent=ctlFault(i.fault);
+  }));
+  document.querySelectorAll('#ctl_tree input[data-out]').forEach(cb=>{
+    const id=Number(cb.dataset.out);
+    if(ctlPending[id]!==undefined) return;        // user just toggled; don't fight it
+    if(byId[id]!==undefined) cb.checked=byId[id];
+  });
+  $('ctl_tree').querySelectorAll('details.proj-room').forEach(det=>{
+    const cbs=[...det.querySelectorAll('input[data-out]')];
+    const on=cbs.filter(c=>c.checked).length;
+    const pill=det.querySelector('[data-room-cnt]');
+    if(pill){ pill.textContent=on+'/'+cbs.length; pill.classList.toggle('lit',on>0); }
+  });
+  $('ctl_count').textContent = t('ctl_summary').replace('%on',d.on||0).replace('%n',d.count||0);
+}
+$('ctl_filter').addEventListener('input', ()=>{ ctlSig=null; loadOutputs(); });
+$('ctl_tree').addEventListener('input', e=>{
+  const s=e.target.closest('input[data-lvl]'); if(!s) return;
+  ctlPending[Number(s.dataset.lvl)]=Date.now();
+  s.nextElementSibling.textContent=s.value+'%';
+});
+$('ctl_tree').addEventListener('change', async e=>{
+  const s=e.target.closest('input[data-lvl]');
+  if(s){
+    const id=Number(s.dataset.lvl), level=Number(s.value);
+    try{
+      const r=await fetch('api/outputs/set',{method:'POST',headers:JH,body:JSON.stringify({id,level})});
+      if(!r.ok) throw new Error(await r.text());
+    }catch(err){ $('ctl_count').textContent=String(err.message||err); }
+    setTimeout(()=>{ delete ctlPending[id]; }, 2500);
+    return;
+  }
+  const cb=e.target.closest('input[data-out]'); if(!cb) return;
+  const id=Number(cb.dataset.out), on=cb.checked;
+  ctlPending[id]=Date.now();
+  try{
+    const r=await fetch('api/outputs/set',{method:'POST',headers:JH,body:JSON.stringify({id,on})});
+    if(!r.ok) throw new Error(await r.text());
+  }catch(err){ cb.checked=!on; $('ctl_count').textContent=String(err.message||err); }
+  setTimeout(()=>{ delete ctlPending[id]; }, 2500);
+});
+
+/* ---------- Home Assistant exposure ---------- */
+let haData=null;
+async function loadHAEntities(){
+  let d; try{ d=await getJSON('api/ha/entities'); }catch(e){ return; }
+  haData=d; renderHAList();
+}
+function renderHAList(){
+  if(!haData) return;
+  const q=($('ha_filter').value||'').trim().toLowerCase();
+  const rows=(haData.entities||[]).filter(en=>!q || (en.name||'').toLowerCase().includes(q) || (en.room||'').toLowerCase().includes(q));
+  $('ha_list').innerHTML = rows.map(en=>`<div class="ha-row${en.exposed?'':' off'}" data-id="${en.id}">`
+    + `<span class="rn">${esc(en.name)||'—'}</span>`
+    + `<span class="comp">${t({switch:'ha_switch',light:'ha_light'}[en.component]||'ha_sensor')}</span>`
+    + `<label class="switch sw"><input type="checkbox" data-ha="${en.id}"${en.exposed?' checked':''}><span class="track"></span></label>`
+    + `</div>`).join('') || `<div class="wl-feed-empty" style="padding:12px">${t('proj_none')}</div>`;
+  haCount();
+}
+function haCount(){ if(haData) $('ha_expose_count').textContent = t('ha_expose_summary').replace('%on',haData.exposed||0).replace('%n',haData.total||0); }
+$('ha_filter').addEventListener('input', renderHAList);
+$('ha_expose_box').addEventListener('toggle', ()=>{ if($('ha_expose_box').open && !haData) loadHAEntities(); });
+$('ha_list').addEventListener('change', async e=>{
+  const cb=e.target.closest('input[data-ha]'); if(!cb) return;
+  const id=Number(cb.dataset.ha), expose=cb.checked;
+  const row=cb.closest('.ha-row'); if(row) row.classList.toggle('off',!expose);
+  $('ha_msg').textContent=t('saving');
+  try{
+    const r=await fetch('api/ha/expose',{method:'POST',headers:JH,body:JSON.stringify({id,expose})});
+    if(!r.ok) throw new Error(await r.text());
+    const en=(haData.entities||[]).find(x=>x.id===id); if(en) en.exposed=expose;
+    haData.exposed=(haData.entities||[]).filter(x=>x.exposed).length;
+    haCount(); $('ha_msg').textContent=t('saved');
+  }catch(err){ cb.checked=!expose; if(row) row.classList.toggle('off',expose); $('ha_msg').textContent=String(err.message||err); }
+});
+
+/* ---------- IHC Wireless ---------- */
+let wlCardSig='';      // device-set signature; rebuild cards only when it changes
+let wlLastEventMs=0;   // epoch-ms of the newest press already animated
+async function loadWireless(){
+  let w; try{ w=await getJSON('api/wireless'); }catch(e){ return; }
+  $('wl_unsupported').hidden = w.supported !== false;
+  const pairing = !!w.pairing;
+  $('wl_pair').hidden = pairing || w.supported===false;
+  $('wl_stop').hidden = !pairing;
+  $('wl_pairing_hint').hidden = !pairing;
+  const devs = w.devices || [];
+  const recent = w.recent || [];
+  const cards = $('wl_cards');
+  cards.hidden = devs.length===0;
+  $('wl_empty').hidden = devs.length>0 || w.supported===false;
+
+  // Effective button count. The gateway reports ROCKERS (each a 2-button rocker:
+  // left=odd, right=even), so a device's button count is 2x its channel count
+  // (4-button = 2 channels, 6-button = 3). Grown to cover any channel actually
+  // observed (held now, or in the recent feed) as a safety net.
+  const maxCh={};
+  for(const a of recent){ if(a.channel>0) maxCh[a.serial]=Math.max(maxCh[a.serial]||0,a.channel); }
+  devs.forEach(d=>{ let c=(d.channels||0)*2;
+    (d.down||[]).forEach(ch=>{ if(ch>c) c=ch; });
+    if(maxCh[d.serial]>c) c=maxCh[d.serial];
+    d._nch = c>0?c:2; });
+
+  // Rebuild cards only when the device set (or button count) changes, so a name
+  // being edited or a button animation in flight is never wiped by the poll.
+  const sig = devs.map(d=>d.serial+':'+(d.new?1:0)+':'+d._nch+(d.dimmer?'d':'')).join('|');
+  if(sig!==wlCardSig){ cards.innerHTML = devs.map(wlDeviceCard).join(''); wlCardSig=sig; }
+  // Update dynamic fields in place (never touch the name input while focused).
+  for(const d of devs){
+    const card = cards.querySelector(`.wl-card[data-serial="${d.serial}"]`); if(!card) continue;
+    const nm=card.querySelector('input[data-act=name]');
+    if(nm && document.activeElement!==nm && nm.value!==d.name) nm.value=d.name;
+    const bp=card.querySelector('.wl-batt'); if(bp) bp.innerHTML=battPillHTML(d);
+    if(d.dimmer){ card.querySelector('.lamp').style.fillOpacity=lampOpacity(d); card.querySelector('.lamp-lv').textContent=d.level+' %'; }
+    const sg=card.querySelector('.wl-sig'); if(sg) sg.textContent=sigText(d);
+    const ls=card.querySelector('.wl-seen'); if(ls) ls.textContent=seenText(d);
+    // Continuous "held" highlight for buttons currently pressed down.
+    const down=new Set((d.down||[]).map(Number));
+    card.querySelectorAll('.wl-face .btn').forEach(g=>g.classList.toggle('held', down.has(Number(g.dataset.ch))));
+  }
+
+  // Pulse the faceplate button for every down-event (press/hold) newer than the
+  // last animated (recent is newest-first; replay oldest->newest). Releases just
+  // clear the held state, no pulse.
+  let newest=wlLastEventMs;
+  for(let i=recent.length-1;i>=0;i--){
+    const a=recent[i];
+    const ms=new Date(a.at).getTime();
+    if(wlLastEventMs && ms<=wlLastEventMs) continue;
+    if(a.phase==='press'||a.phase==='on') flashButton(a.serial, a.channel);
+    if(ms>newest) newest=ms;
+  }
+  wlLastEventMs=newest;
+  renderWLFeed(recent, Date.now());
+}
+function renderWLFeed(recent, nowMs){
+  const feed=$('wl_feed');
+  $('wl_feed_empty').hidden = recent.length>0;
+  feed.hidden = recent.length===0;
+  feed.innerHTML = recent.slice(0,14).map(a=>{
+    const fresh = (nowMs - new Date(a.at).getTime() < 6000) ? ' class="fresh"' : '';
+    const ts = new Date(a.at).toLocaleTimeString(locale());
+    const ch = a.channel>0 ? `<span class="fch">${t('wl_ch')} ${a.channel}</span>` : '';
+    const ph = a.phase ? `<span class="fph fph-${a.phase}">${t('wl_ph_'+a.phase)}</span>` : '';
+    return `<li${fresh}><span class="ftime">${ts}</span><span class="fname">${esc(a.name)}</span>${ch}${ph}</li>`;
+  }).join('');
+}
+function battPillHTML(d){ return `<span class="pill ${d.battery}">${t('batt_'+d.battery)}</span>`; }
+function sigText(d){ return (typeof d.signal==='number' && d.signal>=0) ? String(d.signal) : '—'; }
+function seenText(d){ return d.last_seen ? new Date(d.last_seen).toLocaleString(locale()) : '—'; }
+// Stacked-rocker faceplate sized to the device's channel count: rows of two
+// channels (left=odd, right=even), ch1 ch2 / ch3 ch4 / ... An odd last channel
+// renders as a single full-width button.
+function deviceFaceSVG(channels){
+  const n = channels>0 ? Math.min(channels,12) : 2;
+  const rows = Math.ceil(n/2);
+  const W=132, padX=12, padTop=12, rh=46, gap=9;
+  const H = padTop*2 + rows*rh + (rows-1)*gap;
+  const rw = W-padX*2, half = rw/2;
+  const btn=(ch,x,w,y)=>`<g class="btn" data-ch="${ch}"><rect class="hit" x="${x+1.5}" y="${y+1.5}" width="${w-3}" height="${rh-3}" rx="7"/><text class="lb" x="${x+w/2}" y="${y+rh/2}">${ch}</text></g>`;
+  let s='';
+  for(let r=0;r<rows;r++){
+    const y=padTop+r*(rh+gap), chL=2*r+1, chR=2*r+2, hasR=chR<=n;
+    s+=`<rect class="rocker" x="${padX}" y="${y}" width="${rw}" height="${rh}" rx="9"/>`;
+    s+=`<line class="rocker-hi" x1="${padX+8}" y1="${y+3.5}" x2="${padX+rw-8}" y2="${y+3.5}"/>`;
+    if(hasR){
+      s+=btn(chL,padX,half,y)+btn(chR,padX+half,half,y);
+      s+=`<line class="divider" x1="${padX+half}" y1="${y+9}" x2="${padX+half}" y2="${y+rh-9}"/>`;
+    }else{
+      s+=btn(chL,padX,rw,y);
+    }
+  }
+  return `<svg class="wl-face-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="device"><rect class="face-body" x="1.5" y="1.5" width="${W-3}" height="${H-3}" rx="16"/><rect class="face-inset" x="6" y="6" width="${W-12}" height="${H-12}" rx="12"/>${s}</svg>`;
+}
+// A dimmer has no buttons: a lamp as bright as its level.
+function lampOpacity(d){ return d.level>0 ? 0.25+0.75*d.level/100 : 0; }
+function dimmerFaceSVG(d){
+  return `<svg class="wl-face-svg" viewBox="0 0 132 125" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="dimmer"><rect class="face-body" x="1.5" y="1.5" width="129" height="122" rx="16"/><rect class="face-inset" x="6" y="6" width="120" height="113" rx="12"/><circle class="lamp" cx="66" cy="50" r="25" style="fill-opacity:${lampOpacity(d)}"/><text class="lamp-lv" x="66" y="104">${d.level} %</text></svg>`;
+}
+// Replay a press: glow the card + pulse the matching button (restart animation).
+function flashButton(serial, ch){
+  const card=$('wl_cards').querySelector(`.wl-card[data-serial="${serial}"]`); if(!card) return;
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+  clearTimeout(card._ft); card._ft=setTimeout(()=>card.classList.remove('flash'),1200);
+  if(!(ch>=1&&ch<=6)) return;
+  const g=card.querySelector(`.btn[data-ch="${ch}"]`); if(!g) return;
+  g.classList.remove('on'); void g.offsetWidth; g.classList.add('on');
+  clearTimeout(g._bt); g._bt=setTimeout(()=>g.classList.remove('on'),780);
+}
+function wlDeviceCard(d){
+  const nb = d.new ? `<span class="badge">${t('wl_new')}</span>` : '';
+  const bits=[];
+  if(d.project) bits.push(`<span>${esc(d.project)}</span>`);
+  if(d.type_hex) bits.push(`<span class="chip" title="${t('wl_type')}">${d.type_hex}</span>`);
+  const sub = bits.length ? `<div class="wl-sub">${bits.join(' ')}</div>` : '';
+  return `<div class="wl-card" data-serial="${d.serial}">
+    <div class="wl-face">${d.dimmer?dimmerFaceSVG(d):deviceFaceSVG(d._nch||d.channels)}</div>
+    <div class="wl-info">
+      <div><input class="wl-name" data-act="name" value="${escAttr(d.name)}">${nb}</div>
+      ${sub}
+      <div class="wl-metaline">
+        <span class="mono">${d.serial}</span>
+        ${d.dimmer?'':`<span class="wl-batt">${battPillHTML(d)}</span>`}
+        <span>${t('wl_signal')}: <b class="wl-sig">${sigText(d)}</b></span>
+        <span>${t('wl_lastseen')}: <span class="wl-seen">${seenText(d)}</span></span>
+      </div>
+      <div class="wl-actions">
+        <button class="sec" data-act="on">${t('wl_on')}</button>
+        <button class="sec" data-act="off">${t('wl_off')}</button>
+        <input class="mini" type="number" min="0" max="100" data-act="lvl" placeholder="%">
+        <button class="sec" data-act="set">${t('wl_set')}</button>
+        <button class="sec" data-act="remove" title="remove">✕</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function wlControl(serial, body){
+  try{ await fetch('api/wireless/control',{method:'POST',headers:JH,body:JSON.stringify({serial,...body})}); }catch(e){}
+}
+$('wl_cards').addEventListener('click', async e=>{
+  const btn=e.target.closest('button'); if(!btn) return;
+  const card=e.target.closest('.wl-card'); if(!card) return;
+  const serial=card.dataset.serial; const act=btn.dataset.act;
+  if(act==='on') wlControl(serial,{on:true});
+  else if(act==='off') wlControl(serial,{on:false});
+  else if(act==='set'){ const v=parseInt(card.querySelector('[data-act=lvl]').value||'0',10); wlControl(serial,{level:Math.max(0,Math.min(100,v||0))}); }
+  else if(act==='remove'){ if(confirm(t('wl_confirm_remove'))){ try{ await fetch('api/wireless/remove',{method:'POST',headers:JH,body:JSON.stringify({serial})}); }catch(e){} wlCardSig=''; loadWireless(); } }
+});
+$('wl_cards').addEventListener('change', e=>{
+  const inp=e.target.closest('input[data-act=name]'); if(!inp) return;
+  const serial=e.target.closest('.wl-card').dataset.serial;
+  fetch('api/wireless/name',{method:'POST',headers:JH,body:JSON.stringify({serial,name:inp.value})}).catch(()=>{});
+});
+async function wlPair(action){
+  const msg=$('wl_msg');
+  try{ await fetch('api/wireless/pair',{method:'POST',headers:JH,body:JSON.stringify({action})}); msg.className='msg'; msg.textContent=''; }
+  catch(e){ msg.className='msg err'; msg.textContent=t('failed')+e.message; }
+  loadWireless();
+}
+$('wl_pair').addEventListener('click',()=>wlPair('start'));
+$('wl_stop').addEventListener('click',()=>wlPair('stop'));
+
+/* ---------- settings load ---------- */
+async function loadSettings(){
+  try{
+    const s = await getJSON('api/settings');
+    $('ntp_enabled').checked = s.ntp_enabled; $('ntp_servers').value = s.ntp_servers||'';
+    $('holiday_enabled').checked = s.holiday_enabled; if (s.holiday_country) $('country').value = s.holiday_country;
+    $('mqtt_host').value = s.mqtt_host||''; $('mqtt_port').value = s.mqtt_port||1883;
+    $('mqtt_user').value = s.mqtt_user||''; $('mqtt_tls').checked = s.mqtt_tls;
+    $('mqtt_pass').placeholder = s.mqtt_pass_set ? '••••••••' : t('keepblank');
+    $('ha_discovery_prefix').value = s.ha_discovery_prefix||''; $('ha_device_name').value = s.ha_device_name||'';
+    $('web_addr').value = s.web_addr||''; $('web_user').value = s.web_user||'';
+    $('web_pass').placeholder = s.web_pass_set ? '••••••••' : t('keepblank');
+    if (s.led_green) $('led_green').value = s.led_green;
+    if (s.led_red) $('led_red').value = s.led_red;
+    if (s.led_blue) $('led_blue').value = s.led_blue;
+    $('led_offline_hours').value = (s.led_offline_hours!=null) ? s.led_offline_hours : 24;
+    $('io_debug').checked = s.io_debug; $('io_single').checked = s.io_single;
+    if (s.web_language && !localStorage.getItem('ihc_lang')){ LANG=s.web_language; applyLang(); }
+  }catch(e){}
+}
+/* ---------- save ---------- */
+const PATCH = {
+  ntp: ()=>({ntp_enabled:$('ntp_enabled').checked, ntp_servers:$('ntp_servers').value}),
+  holiday: ()=>({holiday_enabled:$('holiday_enabled').checked, holiday_country:$('country').value}),
+  mqtt: ()=>({mqtt_host:$('mqtt_host').value, mqtt_port:parseInt($('mqtt_port').value||'1883',10),
+    mqtt_user:$('mqtt_user').value, mqtt_tls:$('mqtt_tls').checked,
+    ha_discovery_prefix:$('ha_discovery_prefix').value, ha_device_name:$('ha_device_name').value, ...pw('mqtt_pass')}),
+  web: ()=>({web_addr:$('web_addr').value, web_user:$('web_user').value, ...pw('web_pass')}),
+  led: ()=>({led_green:$('led_green').value, led_red:$('led_red').value, led_blue:$('led_blue').value,
+    led_offline_hours:parseInt($('led_offline_hours').value||'24',10)})
+};
+function pw(id){ const v=$(id).value; const o={}; if(v){ o[id]=v; } return o; } // only send password if typed
+async function save(which){
+  const btn = document.querySelector(`button[data-save="${which}"]`); const msg = $('msg_'+which);
+  btn.disabled=true; msg.className='msg'; msg.textContent=t('saving');
+  try{
+    const res = await (await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify(PATCH[which]())})).json();
+    msg.className='msg ok'; msg.textContent=t('saved')+((res.warnings&&res.warnings.length)?' '+res.warnings.join(' '):'');
+    const pid=id_pw(which); if(pid && $(pid)) $(pid).value='';
+    loadSettings();
+    if(which==='holiday'){ loadHolidays(); loadStatus(); }
+  }catch(e){ msg.className='msg err'; msg.textContent=t('failed')+e.message; }
+  finally{ btn.disabled=false; }
+}
+function id_pw(which){ return {mqtt:'mqtt_pass',web:'web_pass'}[which]; }
+document.querySelectorAll('button[data-save]').forEach(b=>b.addEventListener('click',()=>save(b.getAttribute('data-save'))));
+
+/* ---------- holiday ---------- */
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+// Stock Java as fallback: hidden where the system cannot switch without a restart.
+async function loadFirmware(){
+  let f={}; try{ f=await getJSON('api/firmware'); }catch(e){}
+  if(!f.supported){ $('fwcard').remove(); return; }
+  $('fw_java').disabled=!f.installed;
+  if(!f.installed) $('msg_fw').textContent=t('fw_missing');
+  $('fw_java').onclick=async()=>{
+    if(!confirm(t('fw_confirm'))) return;
+    const r=await fetch('api/firmware',{method:'POST',headers:JH,body:JSON.stringify({to:'java'})});
+    if(!r.ok){ $('msg_fw').textContent=await r.text(); return; }
+    $('msg_fw').textContent=t('fw_going'); $('fw_java').disabled=true;
+    setTimeout(()=>{ location.href=location.protocol+'//'+location.hostname+':8099/?switching=1'; },1500);
+  };
+}
+
+// Installation to the internal flash: only offered when started from the USB stick.
+let flTimer=0, flRunning=false, flInstalled=false;
+async function loadFlash(){
+  clearTimeout(flTimer);
+  let s=null; try{ s=await getJSON('api/flash'); }catch(e){}
+  if(!s){ if(flRunning) flTimer=setTimeout(loadFlash,2000); return; }
+  if(!s.booted_from) return; // the old kernel: nothing to install
+  $('flcard').dataset.tab='system'; $('flcard').hidden=TAB!=='system';
+  $('fl_note').textContent=t(s.ready?'fl_note':(s.booted_from==='usb'?'fl_old':'fl_nousb'));
+  $('fl_main').hidden=!s.ready;
+  const j=s.job, run=!!j&&j.state==='running'; flInstalled=s.installed;
+  const fill=(el,items,none)=>{ const v=el.value; el.innerHTML='';
+    for(const [val,txt] of (items.length?items:[['',none]])){ const o=document.createElement('option'); o.value=val; o.textContent=txt; el.appendChild(o); }
+    if(items.some(i=>i[0]===v)) el.value=v; };
+  const mb=n=>Math.round(n/1048576);
+  if(!run||!flRunning){
+    fill($('fl_target'),s.targets.map(x=>[x.id,`${x.id==='sd'?t('fl_sd'):t('fl_usb')} (${mb(x.free)} MB ${t('fl_free')})`]),t('fl_notarget'));
+    fill($('fl_bk'),s.backups.map(b=>[b.id,new Date(b.created).toLocaleString(locale())+(b.installed?' · 6.18':'')]),t('fl_nobackup'));
+  }
+  $('fl_javamsg').textContent=t(s.java_files?'fl_javaok':'fl_javano');
+  if(!s.java_files) $('fl_with').checked=false;
+  $('fl_with').disabled=run||!s.java_files;
+  $('fl_backup').disabled=run||!s.targets.length;
+  $('fl_java').disabled=run||s.java_files;
+  for(const id of ['fl_check','fl_install','fl_restore']) $(id).disabled=run||!s.backups.length;
+  $('fl_job').hidden=!j; $('fl_cancel').hidden=!run||!j.can_cancel;
+  if(j){
+    const mark={done:'✓',failed:'✕',running:'…',pending:'·'};
+    $('fl_steps').innerHTML=j.steps.map(x=>{
+      const pct=x.state==='running'&&x.total?` ${Math.floor(100*x.done/x.total)} %`:'';
+      const c=x.state==='done'?'ok':x.state==='failed'?'err':'';
+      return `<div class="msg ${c}">${mark[x.state]} ${esc(x.name)}${pct}${x.detail?` <span style="color:var(--muted)">– ${esc(x.detail)}</span>`:''}</div>`; }).join('');
+    const m=$('msg_fl');
+    m.className='msg'+(j.state==='done'?' ok':j.state==='failed'?' err':'');
+    m.textContent=run?t('fl_running'):j.state==='failed'?t('failed')+j.error:t('fl_done_'+j.kind);
+  }
+  flRunning=run;
+  if(run) flTimer=setTimeout(loadFlash,1000);
+}
+async function flDo(req){
+  const r=await fetch('api/flash',{method:'POST',headers:JH,body:JSON.stringify(req)});
+  if(!r.ok){ $('msg_fl').className='msg err'; $('msg_fl').textContent=await r.text(); return; }
+  loadFlash();
+}
+$('fl_backup').onclick=()=>flDo({action:'backup',target:$('fl_target').value});
+$('fl_java').onclick=()=>flDo({action:'java'});
+$('fl_check').onclick=()=>flDo({action:'check',backup:$('fl_bk').value,java:$('fl_with').checked});
+$('fl_cancel').onclick=()=>flDo({action:'cancel'});
+// Both overwrite the flash: a word has to be typed, a click is not enough.
+function flErase(action,text,word){
+  const a=prompt(text+'\n\n'+t('fl_type')+' '+word);
+  if(a===null) return;
+  if(a.trim().toUpperCase()!==word){ $('msg_fl').className='msg err'; $('msg_fl').textContent=t('fl_notyped'); return; }
+  const id=$('fl_bk').value; flDo({action,backup:id,java:$('fl_with').checked,erase:id});
+}
+$('fl_install').onclick=()=>flErase('install',t(flInstalled?'fl_askagain':'fl_askinstall'),t('fl_wordinstall'));
+$('fl_restore').onclick=()=>flErase('restore',t('fl_askrestore'),t('fl_wordrestore'));
+
+async function loadHolidays(){
+  const tbody=$('htable').querySelector('tbody'); tbody.innerHTML='';
+  try{
+    const res=await fetch('api/holidays/');
+    if(res.status===404){ $('hsummary').textContent=t('none_cached'); $('htable').hidden=true; return; }
+    const cal=await res.json(); const dates=Object.keys(cal.days||{}).sort();
+    const upd=cal.updated_at?new Date(cal.updated_at).toLocaleString(locale()):'—';
+    $('hsummary').textContent=`${cal.country}: ${dates.length} · ${(cal.years||[]).join(', ')} · ${upd}`;
+    const today=todayISO();
+    for(const d of dates){
+      const tr=document.createElement('tr'); if(d===today)tr.className='today';
+      const wd=t('days')[new Date(d+'T00:00:00').getDay()];
+      tr.innerHTML=`<td class="date">${d}</td><td>${wd}</td><td>${cal.days[d]}`+(d===today?`<span class="badge">${t('today')}</span>`:'')+`</td>`;
+      tbody.appendChild(tr);
+    }
+    $('htable').hidden=dates.length===0;
+  }catch(e){ $('hsummary').textContent='—'; }
+}
+$('update').addEventListener('click', async ()=>{
+  const btn=$('update'), msg=$('msg_holiday'); btn.disabled=true; msg.className='msg'; msg.textContent=t('saving');
+  try{
+    const res=await fetch('api/holidays/update?country='+encodeURIComponent($('country').value),{method:'POST'});
+    if(!res.ok) throw new Error(await res.text());
+    const cal=await res.json(); msg.className='msg ok'; msg.textContent=t('saved')+' '+Object.keys(cal.days||{}).length;
+    loadHolidays(); loadStatus();
+  }catch(e){ msg.className='msg err'; msg.textContent=t('failed')+e.message; }
+  finally{ btn.disabled=false; }
+});
+
+/* ---------- logs / io ---------- */
+let logTab='log';
+$('tab_log').addEventListener('click',()=>setLogTab('log'));
+$('tab_io').addEventListener('click',()=>setLogTab('io'));
+function setLogTab(tab){ logTab=tab;
+  $('tab_log').classList.toggle('on',tab==='log'); $('tab_io').classList.toggle('on',tab==='io');
+  $('pane_log').hidden=tab!=='log'; $('pane_io').hidden=tab!=='io'; refreshLogs();
+}
+[['io_debug','msg_io'],['io_single','msg_wo']].forEach(([id,m])=>$(id).addEventListener('change', async ()=>{
+  const msg=$(m); try{
+    const r=await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify({[id]:$(id).checked})});
+    if(!r.ok) throw new Error(await r.text());
+    msg.className='msg ok'; msg.textContent=t('saved');
+  }catch(e){ msg.className='msg err'; msg.textContent=t('failed')+e.message; }
+}));
+async function refreshLogs(){
+  if(TAB!=='logs') return;
+  try{
+    if(logTab==='log'){
+      const lines=await getJSON('api/logs'); const box=$('logview');
+      box.innerHTML=lines.map(l=>`<div class="logline ${l.level}">${esc(l.text)}</div>`).join('');
+      box.scrollTop=box.scrollHeight;
+    }else{
+      const evs=await getJSON('api/io'); const box=$('ioview');
+      box.innerHTML=evs.map(e=>`<div class="logline">${new Date(e.time).toLocaleTimeString()} ${e.dir==='in'?'◀':'▶'} ${e.bus} ${esc(e.address)} = ${esc(e.value)}</div>`).join('')||'<div class="logline">—</div>';
+      box.scrollTop=box.scrollHeight;
+    }
+  }catch(e){}
+}
+
+/* ---------- network adapters ---------- */
+let adData=null;
+function qv(wrap,sel){ const e=wrap.querySelector(sel); return e?e.value:''; }
+function pwv(wrap,sel){ const e=wrap.querySelector(sel); const o={}; if(e&&e.value){ o.psk=e.value; } return o; }
+// Don't wipe a form the user is mid-edit on (typing, or an open scan list) when a
+// background refresh fires.
+function adBusy(box){
+  const ae=document.activeElement;
+  if(ae && box.contains(ae) && ae.tagName==='INPUT' && ae.type!=='checkbox') return true;
+  return !!box.querySelector('.ad-nets:not([hidden]),.ad-aps:not([hidden])');
+}
+function adStateCls(a){ return (a.wifi&&!a.present)?'off':(a.carrier?'on':(a.up?'warn':'off')); }
+function adMeta(a){
+  const meta=[];
+  if(a.mac) meta.push(a.mac);
+  if(a.speed) meta.push(a.speed+' Mbit/s');
+  if(a.wifi){
+    if(!a.present) meta.push(t('wifi_absent'));
+    else if(a.ssid) meta.push(t('wifi_on')+' '+a.ssid+(a.signal_dbm?(' · '+a.signal_dbm+' dBm'):''));
+    else meta.push(t('wifi_off'));
+  } else {
+    meta.push(a.carrier?t('ad_link'):t('ad_nolink'));
+  }
+  return meta.join(' · ');
+}
+async function loadAdapters(force){
+  let d; try{ d=await getJSON('api/adapters'); }catch(e){ return; }
+  adData=d; renderAdapters(force);
+}
+// liveAdapters refreshes signal/IP/state in place (no re-render), so the dBm and
+// link state stay current without disturbing an open config form.
+async function liveAdapters(){
+  let d; try{ d=await getJSON('api/adapters'); }catch(e){ return; }
+  adData=d;
+  const box=$('adapters'); if(!box) return;
+  d.forEach(a=>{
+    const row=box.querySelector('.adapter[data-iface="'+(window.CSS&&CSS.escape?CSS.escape(a.name):a.name)+'"]');
+    if(!row) return;
+    const dot=row.querySelector('.ad-head .dot'); if(dot) dot.className='dot '+adStateCls(a);
+    const ipEl=row.querySelector('.ad-head .ad-ip');
+    if(ipEl) ipEl.textContent=a.ip?(a.ip+(a.netmask?(' / '+a.netmask):'')):t('ad_noip');
+    const metaEl=row.querySelector('.ad-meta'); if(metaEl) metaEl.textContent=adMeta(a);
+  });
+}
+function renderAdapters(force){
+  if(!adData){ return; }
+  const box=$('adapters'); if(!box) return;
+  if(!force && adBusy(box)) return;
+  box.innerHTML='';
+  if(!adData.length){ box.innerHTML=`<div class="wl-feed-empty">—</div>`; return; }
+  adData.forEach(a=>{
+    const row=document.createElement('div');
+    row.className='adapter'+((a.configurable||a.wifi||a.toggle_only)?' cfg':'');
+    row.dataset.iface=a.name;
+    const ipTxt=a.ip?(a.ip+(a.netmask?(' / '+a.netmask):'')):t('ad_noip');
+    row.innerHTML=`<div class="ad-head"><span class="dot ${adStateCls(a)}"></span>`
+      +`<span class="ad-name">${esc(a.name)}</span>`
+      +`<span class="ad-type">${esc(t('adtype_'+a.type))}</span>`
+      +`<span class="ad-ip">${esc(ipTxt)}</span>`
+      +(a.has_route?`<span class="badge">${t('ad_default')}</span>`:'')
+      +`</div><div class="ad-meta">${esc(adMeta(a))}</div>`;
+    if(a.wifi) row.appendChild(wifiForm(a));
+    else if(a.toggle_only) row.appendChild(toggleForm(a));
+    else if(a.configurable) row.appendChild(adConfigForm(a));
+    else { const note=document.createElement('div'); note.className='hint';
+      note.textContent=t('adlock_'+a.type); row.appendChild(note); }
+    box.appendChild(row);
+  });
+}
+function ipModeRow(stat){
+  return `<div class="frow"><label>${t('ipmode')}</label><select class="ad-mode"><option value="dhcp" ${stat?'':'selected'}>${t('dhcp')}</option><option value="static" ${stat?'selected':''}>${t('static')}</option></select></div>`
+   +`<div class="ad-static" ${stat?'':'hidden'}>`
+   +`<div class="frow"><label>${t('ipaddr')}</label><input class="ad-ip" type="text"></div>`
+   +`<div class="frow"><label>${t('netmask')}</label><input class="ad-mask" type="text"></div>`
+   +`<div class="frow"><label>${t('gateway')}</label><input class="ad-gw" type="text"></div>`
+   +`<div class="frow"><label>${t('dns')}</label><input class="ad-dns" type="text"></div>`
+   +`</div>`;
+}
+function fillStatic(wrap,a){
+  if(wrap.querySelector('.ad-ip')) wrap.querySelector('.ad-ip').value=a.ip||'';
+  if(wrap.querySelector('.ad-mask')) wrap.querySelector('.ad-mask').value=a.netmask||'';
+  if(wrap.querySelector('.ad-gw')) wrap.querySelector('.ad-gw').value=a.gateway||'';
+  if(wrap.querySelector('.ad-dns')) wrap.querySelector('.ad-dns').value=a.dns||'';
+  const modeSel=wrap.querySelector('.ad-mode'), statBox=wrap.querySelector('.ad-static');
+  if(modeSel&&statBox) modeSel.addEventListener('change',()=>{ statBox.hidden=modeSel.value!=='static'; });
+}
+// eth0: enable/disable + DHCP/static (known-bad onboard port).
+function toggleForm(a){
+  const wrap=document.createElement('div'); wrap.className='ad-cfg';
+  wrap.innerHTML=
+    `<div class="frow"><label class="switch"><input type="checkbox" class="ad-en" ${a.enabled?'checked':''}><span class="track"></span></label><span>${t('ad_enable')}</span></div>`
+   +ipModeRow(a.mode==='static')
+   +`<div class="hint">${t('eth0_note')}</div>`
+   +`<div class="actions"><button class="ad-save">${t('save')}</button><span class="msg ad-msg"></span></div>`;
+  fillStatic(wrap,a);
+  wrap.querySelector('.ad-save').addEventListener('click',()=>saveAdapterBody(
+    {iface:a.name, enabled:wrap.querySelector('.ad-en').checked, mode:qv(wrap,'.ad-mode'),
+     ip:qv(wrap,'.ad-ip'), netmask:qv(wrap,'.ad-mask'), gateway:qv(wrap,'.ad-gw'), dns:qv(wrap,'.ad-dns')}, wrap));
+  return wrap;
+}
+// Wired dongle: enable + DHCP/static.
+function adConfigForm(a){
+  const wrap=document.createElement('div'); wrap.className='ad-cfg';
+  wrap.innerHTML=
+    `<div class="frow"><label class="switch"><input type="checkbox" class="ad-en" ${a.enabled?'checked':''}><span class="track"></span></label><span>${t('ad_enable')}</span></div>`
+   +ipModeRow(a.mode==='static')
+   +`<div class="actions"><button class="ad-save">${t('save')}</button><span class="msg ad-msg"></span></div>`;
+  fillStatic(wrap,a);
+  wrap.querySelector('.ad-save').addEventListener('click',()=>saveAdapterBody(
+    {iface:a.name, enabled:wrap.querySelector('.ad-en').checked, mode:qv(wrap,'.ad-mode'),
+     ip:qv(wrap,'.ad-ip'), netmask:qv(wrap,'.ad-mask'), gateway:qv(wrap,'.ad-gw'), dns:qv(wrap,'.ad-dns')}, wrap));
+  return wrap;
+}
+// Wireless: SSID + scan + password + DHCP/static + Connect.
+function wifiForm(a){
+  const wrap=document.createElement('div'); wrap.className='ad-cfg';
+  const off=a.present?'':'disabled';
+  wrap.innerHTML=
+    `<div class="frow"><label class="switch"><input type="checkbox" class="ad-en" ${a.enabled?'checked':''}><span class="track"></span></label><span>${t('ad_enable')}</span></div>`
+   +`<div class="frow"><label>${t('ssid')}</label><div class="wifi-ssid">`
+     +`<input class="ad-ssid" type="text" value="${escAttr(a.ssid)}" placeholder="${escAttr(t('wifi_pick'))}">`
+     +`<button class="sec ad-scan" ${off}>${t('wifi_scan')}</button></div></div>`
+   +`<div class="ad-nets" hidden></div>`
+   +`<div class="frow"><label>${t('password')}</label><input class="ad-psk" type="password" placeholder="${escAttr(a.psk_set?'••••••••':t('wifi_pw'))}"></div>`
+   +ipModeRow(a.mode==='static')
+   +(a.present?'':`<div class="hint">${t('wifi_no_adapter')}</div>`)
+   +`<div class="actions"><button class="ad-save" ${off}>${t('wifi_connect')}</button><span class="msg ad-msg"></span></div>`
+   +(a.present?roamBlock(a):'');
+  fillStatic(wrap,a);
+  if(a.present) wireRoam(a,wrap);
+  const scan=wrap.querySelector('.ad-scan'); if(scan&&a.present) scan.addEventListener('click',()=>scanWifi(a.name,wrap));
+  wrap.querySelector('.ad-save').addEventListener('click',()=>saveAdapterBody(
+    {iface:a.name, enabled:wrap.querySelector('.ad-en').checked, ssid:qv(wrap,'.ad-ssid'), mode:qv(wrap,'.ad-mode'),
+     ip:qv(wrap,'.ad-ip'), netmask:qv(wrap,'.ad-mask'), gateway:qv(wrap,'.ad-gw'), dns:qv(wrap,'.ad-dns'), ...pwv(wrap,'.ad-psk')}, wrap));
+  return wrap;
+}
+function roamBlock(a){
+  return `<div class="ad-roam"><h4>${t('roam_h')}</h4>`
+   +`<div class="actions"><button class="sec ad-aps-btn">${t('roam_show_aps')}</button></div>`
+   +`<div class="ad-aps" hidden></div>`
+   +`<div class="roam-st"></div>`
+   +`<div class="frow"><label class="switch"><input type="checkbox" class="ad-roam-en" ${a.roam_enabled?'checked':''}><span class="track"></span></label><span>${t('roam_auto')}</span></div>`
+   +`<div class="frow"><label>${t('roam_threshold')}</label><span><input class="ad-roam-th" type="number" min="-90" max="-40" step="1" value="${a.roam_threshold||-70}"><span class="unit">dBm</span></span></div>`
+   +`<div class="frow"><label>${t('roam_gain')}</label><span><input class="ad-roam-gain" type="number" min="3" max="30" step="1" value="${a.roam_gain||10}"><span class="unit">dB</span></span></div>`
+   +`<div class="hint">${t('roam_hint')}</div>`
+   +(a.supplicant?`<div class="hint">${t('wpa_sup')}: ${esc(a.supplicant)}</div>`:'')
+   +(a.security?`<div class="hint">${t('wifi_sec')}: ${esc(a.security)}</div>`:'')
+   +`<div class="actions"><button class="sec ad-roam-save">${t('roam_save')}</button><button class="sec ad-roam-now">${t('roam_now')}</button><span class="msg ad-roam-msg"></span></div>`
+   +`</div>`;
+}
+function fmtClock(ts){ try{ return new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+function roamStatusText(r){
+  if(!r) return '';
+  const parts=[];
+  if(r.busy) parts.push(t('roam_busy'));
+  if(r.signal_median) parts.push(t('roam_link')+': '+r.signal_median+' dBm');
+  if(r.last){ const l=r.last;
+    parts.push(t('roam_last')+' '+fmtClock(l.time)+' ('+t(l.auto?'roam_auto_lbl':'roam_manual_lbl')+'): '
+      +(l.from||'—')+(l.from_dbm?(' '+l.from_dbm+' dBm'):'')+' → '+(l.to||'—')+(l.to_dbm?(' '+l.to_dbm+' dBm'):'')
+      +(l.error?(' — '+t('roam_failed')+': '+l.error):'')); }
+  if(r.note) parts.push(r.note);
+  return parts.join(' · ');
+}
+function wireRoam(a,wrap){
+  const msg=wrap.querySelector('.ad-roam-msg');
+  wrap.querySelector('.ad-aps-btn').addEventListener('click',()=>loadAPs(a.name,wrap));
+  wrap.querySelector('.ad-roam-save').addEventListener('click',async()=>{
+    const body={iface:a.name, enabled:wrap.querySelector('.ad-roam-en').checked,
+      threshold:parseInt(qv(wrap,'.ad-roam-th'),10), gain:parseInt(qv(wrap,'.ad-roam-gain'),10)};
+    msg.className='msg ad-roam-msg'; msg.textContent=t('saving');
+    try{ const r=await fetch('api/wifi/roam',{method:'POST',headers:JH,body:JSON.stringify(body)});
+      if(!r.ok) throw new Error(await r.text());
+      wrap.querySelector('.roam-st').textContent=roamStatusText(await r.json());
+      msg.className='msg ad-roam-msg ok'; msg.textContent=t('saved');
+    }catch(e){ msg.className='msg ad-roam-msg err'; msg.textContent=t('failed')+(e.message||e); }
+  });
+  wrap.querySelector('.ad-roam-now').addEventListener('click',async(ev)=>{
+    const btn=ev.currentTarget; btn.disabled=true;
+    msg.className='msg ad-roam-msg'; msg.textContent=t('roam_reconnecting');
+    try{ const r=await fetch('api/wifi/roam',{method:'POST',headers:JH,body:JSON.stringify({iface:a.name,reconnect:true})});
+      if(!r.ok) throw new Error(await r.text());
+    }catch(e){ msg.className='msg ad-roam-msg err'; msg.textContent=t('failed')+(e.message||e); btn.disabled=false; return; }
+    // The link may drop under us; refresh once it is back.
+    setTimeout(()=>{ btn.disabled=false; msg.textContent=''; liveAdapters();
+      if(!wrap.querySelector('.ad-aps').hidden) loadAPs(a.name,wrap); },15000);
+  });
+}
+async function loadAPs(iface,wrap){
+  const btn=wrap.querySelector('.ad-aps-btn'), list=wrap.querySelector('.ad-aps'), st=wrap.querySelector('.roam-st');
+  const old=btn.textContent; btn.disabled=true; btn.textContent=t('roam_scanning');
+  try{
+    const d=await getJSON('api/wifi/aps?iface='+encodeURIComponent(iface));
+    st.textContent=roamStatusText(d.roam);
+    const aps=(d.aps||[]).slice().sort((x,y)=>((y.ssid===d.ssid)-(x.ssid===d.ssid))||((y.signal_dbm||-999)-(x.signal_dbm||-999)));
+    list.innerHTML=''; list.hidden=false;
+    if(!aps.length){ list.innerHTML=`<div class="wl-feed-empty">${t('roam_none')}</div>`; return; }
+    aps.forEach(p=>{
+      const row=document.createElement('div');
+      row.className='ap-row'+(p.current?' cur':'')+(d.ssid&&p.ssid!==d.ssid?' other':'');
+      row.innerHTML=`<span class="mono">${esc(p.bssid)}</span><span class="muted">${p.channel?(t('roam_ch')+' '+p.channel):''}</span>`
+        +`<span class="sig">${p.signal_dbm?(p.signal_dbm+' dBm <span class="wn-meta">'+sigBars(p.signal_dbm)+'</span>'):'—'}</span>`
+        +`<span>${p.current?`<span class="badge">${t('roam_current')}</span>`:(d.ssid&&p.ssid===d.ssid?'':`<span class="muted ssid" title="${escAttr(p.ssid||'')}">${esc(p.ssid||'')}</span>`)}</span>`;
+      list.appendChild(row);
+    });
+  }catch(e){ st.textContent=t('failed')+(e.message||e); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
+function sigBars(dbm){ const n=dbm>=-55?4:dbm>=-67?3:dbm>=-78?2:1; return '▮'.repeat(n)+'▯'.repeat(4-n); }
+async function scanWifi(iface,wrap){
+  const btn=wrap.querySelector('.ad-scan'), list=wrap.querySelector('.ad-nets'), msg=wrap.querySelector('.ad-msg');
+  const old=btn.textContent; btn.disabled=true; btn.textContent=t('wifi_scanning'); msg.className='msg ad-msg'; msg.textContent='';
+  try{
+    const nets=await getJSON('api/wifi/scan?iface='+encodeURIComponent(iface));
+    list.innerHTML=''; list.hidden=false;
+    if(!nets.length){ list.innerHTML=`<div class="wl-feed-empty">${t('wifi_none_found')}</div>`; return; }
+    nets.forEach(n=>{
+      const b=document.createElement('button'); b.type='button'; b.className='wifi-net';
+      b.innerHTML=`<span class="wn-ssid">${esc(n.ssid)}</span><span class="wn-meta">${n.secured?'🔒 ':''}${n.signal_dbm?sigBars(n.signal_dbm):''}</span>`;
+      b.addEventListener('click',()=>{ wrap.querySelector('.ad-ssid').value=n.ssid; list.hidden=true; wrap.querySelector('.ad-psk').focus(); });
+      list.appendChild(b);
+    });
+  }catch(e){ msg.className='msg ad-msg err'; msg.textContent=t('failed')+(e.message||e); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
+async function saveAdapterBody(body, wrap){
+  const btn=wrap.querySelector('.ad-save'), msg=wrap.querySelector('.ad-msg');
+  btn.disabled=true; msg.className='msg ad-msg'; msg.textContent=t('saving');
+  try{
+    const r=await fetch('api/adapters/apply',{method:'POST',headers:JH,body:JSON.stringify(body)});
+    if(!r.ok) throw new Error(await r.text());
+    const res=await r.json();
+    msg.className='msg ad-msg ok'; msg.textContent=t('saved')+((res.warnings&&res.warnings.length)?' '+res.warnings.join(' '):'');
+    btn.blur(); setTimeout(()=>loadAdapters(true),2500);
+  }catch(e){ msg.className='msg ad-msg err'; msg.textContent=t('failed')+(e.message||e); }
+  finally{ btn.disabled=false; }
+}
+
+/* ---------- drivers ---------- */
+let drvData=null;
+async function loadDrivers(){
+  let d; try{ d=await getJSON('api/drivers'); }catch(e){ return; }
+  drvData=d; renderDrivers();
+}
+function drvBtn(key,cls,fn){ const b=document.createElement('button'); if(cls)b.className=cls; b.textContent=t(key); b.addEventListener('click',fn); return b; }
+function renderDrivers(){
+  if(!drvData){ return; }
+  const box=$('drivers'); if(!box) return; box.innerHTML='';
+  if(!drvData.length){ box.innerHTML=`<div class="wl-feed-empty">${t('drv_empty')}</div>`; return; }
+  const active=drvData.filter(d=>!d.archived&&!d.other_kernel), removed=drvData.filter(d=>d.archived);
+  const other=drvData.filter(d=>!d.archived&&d.other_kernel);
+  active.forEach(d=>box.appendChild(driverRow(d)));
+  if(other.length){
+    const h=document.createElement('div'); h.className='drv-sec';
+    h.innerHTML=`<div class="drv-sec-h">${esc(t('drv_other_h').replace('%k',other[0].other_kernel))}</div><div class="hint">${t('drv_other_sec_note')}</div>`;
+    box.appendChild(h);
+    other.forEach(d=>box.appendChild(driverRow(d)));
+  }
+  if(removed.length){
+    const h=document.createElement('div'); h.className='drv-sec';
+    h.innerHTML=`<div class="drv-sec-h">${t('drv_removed_h')}</div><div class="hint">${t('drv_removed_note')}</div>`;
+    box.appendChild(h);
+    removed.forEach(d=>box.appendChild(driverRow(d)));
+  }
+}
+function driverRow(d){
+    const row=document.createElement('div'); row.className='driver st-'+d.status;
+    const dotCls=d.other_kernel?'':(d.status==='loaded'||d.status==='unmanaged')?'on':((d.status==='quarantined'||d.status==='archived')?'off':'warn');
+    const meta=[];
+    if(d.size) meta.push(fmtBytes(d.size));
+    // In use = the kernel holds references (other modules linked against it, or an
+    // open device). It can't be unloaded or removed until those are released.
+    const users=(d.used_by||[]);
+    const busy=d.loaded && (users.length>0 || d.refcount>0);
+    const busyTxt=!busy?'':(users.length
+      ? t('drv_inuse_by').replace(/%m/g,users.join(', '))
+      : t('drv_inuse_ref').replace('%n',d.refcount));
+    // Load-at-boot lock: on while a boot-loaded driver depends on it; off while a
+    // dependency of it doesn't load at boot.
+    const bootLock=d.autoload?(d.boot_needed_by||[]):(d.boot_needs||[]);
+    const bootTxt=!bootLock.length?'':t(d.autoload?'drv_boot_needed':'drv_boot_needs').replace(/%m/g,bootLock.join(', '));
+    // One padlock line: when the same driver(s) both use this one and load at boot,
+    // say it once; otherwise put both reasons on the same line.
+    const sameSet=(a,b)=>a.length===b.length && a.every(x=>b.includes(x));
+    const lockTxt=(busyTxt && bootTxt)
+      ? ((users.length && d.autoload && sameSet(users,bootLock))
+          ? t('drv_lock_both').replace(/%m/g,users.join(', '))
+          : busyTxt+' '+bootTxt)
+      : (busyTxt || bootTxt);
+    const spec=[];
+    if(d.version) spec.push(t('drv_version')+' '+d.version);
+    if(d.srcversion) spec.push('src '+d.srcversion.slice(0,8));
+    if(d.params) spec.push(d.params+' '+t('drv_params'));
+    if(d.license) spec.push(d.license);
+    if(d.author) spec.push(d.author);
+    row.innerHTML=`<div class="drv-head"><span class="dot ${dotCls}"></span>`
+      +`<span class="drv-name">${esc(d.name)}</span>`
+      +`<span class="drv-badge ${d.status}">${esc(t('drvst_'+d.status))}</span>`
+      +(d.source==='system'?`<span class="drv-badge system">${t('drv_system')}</span>`:'')
+      +(d.stock?`<span class="drv-badge stock">${t('drv_stock')}</span>`:'')
+      +(d.other_kernel?`<span class="drv-badge other">${esc(t('drv_other_kernel').replace('%k',d.other_kernel))}</span>`:'')
+      +`</div>`
+      +(d.other_kernel?`<div class="drv-meta">${esc(t('drv_other_note').replace('%k',d.other_kernel))}</div>`:'')
+      +(d.info?`<div class="drv-info">${esc(d.info)}</div>`:'')
+      +(spec.length?`<div class="drv-spec">${esc(spec.join(' · '))}</div>`:'')
+      +(meta.length?`<div class="drv-meta">${esc(meta.join(' · '))}</div>`:'')
+      +(d.parked?`<div class="drv-meta">${esc(t(d.archived?'drv_kept_'+d.parked:'drv_parked_'+d.parked))}</div>`:'')
+      +(lockTxt&&!d.archived&&!d.other_kernel?`<div class="drv-busy">${esc(lockTxt)}</div>`:'')
+      +(d.last_error?`<div class="drv-err">${esc(d.last_error)}</div>`:'');
+    // The loaded module isn't the installed file: a version switch waits for a reboot.
+    if(d.running_srcversion){
+      const p=document.createElement('div'); p.className='drv-pending';
+      p.textContent=t('drv_pending').replace('%r',drvVerLabel(d,d.running_srcversion));
+      row.appendChild(p);
+    }
+    if(d.versions && d.versions.length) row.appendChild(driverVersions(d));
+    // Firmware-store drivers and system drivers (/lib/modules) get the same controls.
+    if(!(d.managed || d.source==='system')) return row;
+    const act=document.createElement('div'); act.className='actions drv-act';
+    // Kept for another kernel (stock system): nothing to load here; it can only be removed.
+    if(d.other_kernel && !d.archived){
+      act.appendChild(drvBtn('drv_remove','danger',()=>{ if(confirm(t('drv_confirm_remove').replace('%d',d.name))) drvAction('remove',d.name); }));
+      row.appendChild(act); return row;
+    }
+    if(d.archived){
+      act.appendChild(drvBtn('drv_restore','',()=>drvAction('restore',d.name)));
+      act.appendChild(drvBtn('drv_purge','danger',()=>{ if(confirm(t('drv_confirm_purge').replace('%d',d.name))) drvAction('purge',d.name); }));
+      row.appendChild(act); return row;
+    }
+    const al=document.createElement('label'); al.className='switch'; al.title=t('drv_autoload');
+    al.innerHTML=`<input type="checkbox" ${d.autoload?'checked':''}><span class="track"></span>`;
+    al.querySelector('input').addEventListener('change',e=>drvAutoload(d.name,e.target.checked));
+    if(bootTxt){ al.querySelector('input').disabled=true; al.title=bootTxt; al.classList.add('locked'); }
+    act.appendChild(al);
+    const alLbl=document.createElement('span'); alLbl.className='drv-aln'; alLbl.textContent=t('drv_autoload'); act.appendChild(alLbl);
+    const lockIfBusy=b=>{ if(busy){ b.disabled=true; b.title=busyTxt; } return b; };
+    if(d.loaded) act.appendChild(lockIfBusy(drvBtn('drv_unload','sec',()=>{ if(d.source!=='system' || confirm(t('drv_confirm_unload').replace('%d',d.name))) drvAction('unload',d.name); })));
+    else if(!d.quarantined) act.appendChild(drvBtn('drv_load','',()=>drvAction('load',d.name)));
+    if(d.quarantined) act.appendChild(drvBtn('drv_reenable','',()=>drvAutoload(d.name,true)));
+    act.appendChild(lockIfBusy(drvBtn('drv_remove','danger',()=>{
+      let msg=t('drv_confirm_remove').replace('%d',d.name);
+      if(d.needed_by && d.needed_by.length) msg+='\n\n'+t('drv_needed_warn').replace('%m',d.needed_by.join(', '));
+      if(confirm(msg)) drvAction('remove',d.name);
+    })));
+    row.appendChild(act);
+    return row;
+}
+// Label for a version by srcversion: its version string (+ stock) when it is one of
+// the stored versions, else the short srcversion.
+function drvVerLabel(d,src){
+  const v=(d.versions||[]).find(x=>x.srcversion===src);
+  const s='src '+src.slice(0,8);
+  return v?[v.version,v.stock?t('drv_stock'):'',s].filter(Boolean).join(' · '):s;
+}
+// Older versions kept in the version store (SD card): switch to one, or delete it.
+function driverVersions(d){
+  const box=document.createElement('div'); box.className='drv-vers';
+  box.innerHTML=`<div class="drv-vers-h">${esc(t('drv_versions_h').replace('%n',d.versions.length))}</div>`;
+  d.versions.forEach(v=>{
+    const r=document.createElement('div'); r.className='drv-ver';
+    const bits=[v.srcversion?'src '+v.srcversion.slice(0,8):v.id];
+    if(v.size) bits.push(fmtBytes(v.size));
+    bits.push(t('drv_where_'+v.where));
+    if(v.saved_at) bits.push(t('drv_saved')+' '+new Date(v.saved_at).toLocaleDateString());
+    const running=d.running_srcversion && v.srcversion===d.running_srcversion;
+    const name=v.version||v.id;
+    r.innerHTML=`<div class="drv-ver-t"><b>${esc(name)}</b>`
+      +(v.stock?`<span class="drv-badge stock">${t('drv_stock')}</span>`:'')
+      +(running?`<span class="drv-badge loaded">${t('drv_running')}</span>`:'')
+      +`<div class="drv-ver-s">${esc(bits.join(' · '))}</div></div>`;
+    const use=drvBtn('drv_use_version','sec',()=>{
+      let msg=t('drv_confirm_use').replace('%d',d.name).replace('%v',name);
+      if(d.loaded) msg+='\n\n'+t('drv_use_loaded');
+      if(confirm(msg)) drvVersionAction('use-version',d.name,v.id);
+    });
+    if(d.archived){ use.disabled=true; use.title=t('drv_use_archived'); }
+    else if(!v.compatible){ use.disabled=true; use.title=t('drv_use_incompat').replace('%k',v.vermagic||'?'); }
+    const btns=document.createElement('div'); btns.className='drv-ver-b';
+    btns.appendChild(use);
+    btns.appendChild(drvBtn('drv_del_version','danger',()=>{
+      let msg=t('drv_confirm_delver').replace('%d',d.name).replace('%v',name);
+      if(v.stock) msg+='\n\n'+t('drv_delver_stock');
+      if(confirm(msg)) drvVersionAction('delete-version',d.name,v.id);
+    }));
+    r.appendChild(btns);
+    box.appendChild(r);
+  });
+  return box;
+}
+async function drvVersionAction(action,name,id){
+  try{
+    const r=await fetch('api/drivers/'+action,{method:'POST',headers:JH,body:JSON.stringify({name,id})});
+    if(!r.ok) throw new Error(await r.text());
+    drvData=await r.json(); renderDrivers();
+  }catch(e){ alert(t('failed')+(e.message||e)); }
+}
+async function drvAction(action,name){
+  try{
+    const r=await fetch('api/drivers/'+action,{method:'POST',headers:JH,body:JSON.stringify({name})});
+    if(!r.ok) throw new Error(await r.text());
+    drvData=await r.json(); renderDrivers();
+  }catch(e){ alert(t('failed')+(e.message||e)); }
+}
+/* driver library: the optional modules (SD card), folded away until opened */
+let libData=null;
+async function loadLibrary(){
+  let d; try{ d=await getJSON('api/drivers/library'); }catch(e){ return; }
+  libData=d; renderLibrary();
+}
+function renderLibrary(){
+  const box=$('drv_lib'); if(!box||!libData) return;
+  const mods=libData.modules||[];
+  const nl=mods.filter(m=>m.loaded).length;
+  $('drv_lib_cnt').textContent=mods.length?t('drv_lib_count').replace('%l',nl).replace('%n',mods.length):'';
+  $('drv_lib_src').textContent=libData.release?t(libData.on_sd?'drv_lib_onsd':'drv_lib_rootfs').replace('%r',libData.release):'';
+  const q=($('drv_lib_q').value||'').trim().toLowerCase();
+  const shown=mods.filter(m=>!q||(m.name+' '+(m.info||'')+' '+m.group).toLowerCase().includes(q));
+  box.innerHTML='';
+  if(!shown.length){ box.innerHTML=`<div class="wl-feed-empty">${t('drv_lib_empty')}</div>`; return; }
+  let g=null;
+  shown.forEach(m=>{
+    if(m.group!==g){ g=m.group; const h=document.createElement('div'); h.className='drv-lib-g'; h.textContent=(g||'').replace(/^drivers\//,''); box.appendChild(h); }
+    const r=document.createElement('div'); r.className='drv-lib-row';
+    const meta=[fmtBytes(m.size)];
+    if(m.ids) meta.push(t('drv_lib_ids').replace('%n',m.ids)+(m.buses&&m.buses.length?' ('+m.buses.join(', ')+')':''));
+    r.innerHTML=`<span class="dot${m.loaded?' on':''}"></span><div class="drv-lib-t"><span class="drv-name">${esc(m.name)}</span>`
+      +(m.loaded?` <span class="drv-badge loaded">${t('drvst_loaded')}</span>`:'')
+      +(m.info?`<div class="drv-info">${esc(m.info)}</div>`:'')
+      +`<div class="drv-meta">${esc(meta.join(' · '))}</div></div>`;
+    r.appendChild(m.loaded
+      ? drvBtn('drv_unload','sec',()=>{ if(confirm(t('drv_confirm_unload').replace('%d',m.name))) libAction('unload',m.name); })
+      : drvBtn('drv_load','',()=>libAction('load',m.name)));
+    box.appendChild(r);
+  });
+}
+async function libAction(action,name){
+  try{
+    const r=await fetch('api/drivers/library/'+action,{method:'POST',headers:JH,body:JSON.stringify({name})});
+    if(!r.ok) throw new Error(await r.text());
+    libData=await r.json(); renderLibrary(); loadDrivers();
+  }catch(e){ alert(t('failed')+(e.message||e)); loadLibrary(); }
+}
+$('drv_lib_box').addEventListener('toggle',e=>{ if(e.target.open) loadLibrary(); });
+$('drv_lib_q').addEventListener('input',renderLibrary);
+async function drvAutoload(name,on){
+  try{
+    const r=await fetch('api/drivers/autoload',{method:'POST',headers:JH,body:JSON.stringify({name,on})});
+    if(!r.ok) throw new Error(await r.text());
+    drvData=await r.json(); renderDrivers();
+  }catch(e){ alert(t('failed')+(e.message||e)); loadDrivers(); }
+}
+async function drvKeep(file){
+  try{
+    const r=await fetch('api/drivers/install',{method:'POST',headers:JH,body:JSON.stringify({name:file})});
+    if(!r.ok) throw new Error(await r.text());
+    drvData=await r.json(); renderDrivers();
+    $('drv_result').hidden=true; $('drv_file').value=''; $('drv_fname').textContent=''; $('drv_test').disabled=true;
+  }catch(e){ alert(t('failed')+(e.message||e)); }
+}
+function renderTestResult(tr){
+  const res=$('drv_result'); res.hidden=false; res.className='drv-result'; res.innerHTML='';
+  const head=document.createElement('div'); head.className='drv-result-h '+(tr.ok?'ok':'err');
+  const lbl=(v,s)=>[v,s?'src '+s.slice(0,8):''].filter(Boolean).join(' · ')||'?';
+  if(tr.upgrade){
+    // A new version of a running driver: checked against the kernel, not test-loaded.
+    head.textContent=!tr.ok?t('drv_up_bad').replace('%d',tr.name)
+      :tr.same?t('drv_up_same').replace('%d',tr.name)
+      :t('drv_up_ok').replace('%d',tr.name).replace('%c',lbl(tr.cur_version,tr.cur_srcversion)).replace('%n',lbl(tr.version,tr.srcversion));
+  } else head.textContent=(tr.ok?t('drv_test_ok'):t('drv_test_bad')).replace('%d',tr.name);
+  res.appendChild(head);
+  if(tr.output){ const pre=document.createElement('pre'); pre.className='drv-log'; pre.textContent=tr.output; res.appendChild(pre); }
+  if(tr.ok && !tr.same){ const keep=document.createElement('button'); keep.textContent=t('drv_keep');
+    keep.addEventListener('click',()=>drvKeep(tr.file)); res.appendChild(keep); }
+}
+if($('drv_pick')){
+  $('drv_pick').addEventListener('click',()=>$('drv_file').click());
+  $('drv_file').addEventListener('change',()=>{
+    const f=$('drv_file').files[0];
+    $('drv_fname').textContent=f?f.name:''; $('drv_test').disabled=!f; $('drv_result').hidden=true;
+  });
+  $('drv_test').addEventListener('click', async ()=>{
+    const f=$('drv_file').files[0]; if(!f) return;
+    const btn=$('drv_test'), res=$('drv_result');
+    btn.disabled=true; res.hidden=false; res.className='drv-result'; res.textContent=t('drv_testing');
+    try{
+      const r=await fetch('api/drivers/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});
+      if(!r.ok) throw new Error(await r.text());
+      renderTestResult(await r.json());
+    }catch(e){ res.className='drv-result err'; res.textContent=t('drv_testfail')+' '+(e.message||e); }
+    finally{ btn.disabled=false; loadDrivers(); }
+  });
+}
+
+/* ---------- boot ---------- */
+/* ---------- live updates (Server-Sent Events) ---------- */
+let es=null, wlNudge=null;
+function startEvents(){
+  if(!window.EventSource) return;
+  try{
+    es = new EventSource('api/events');
+    es.addEventListener('wireless', ()=>{
+      flashTwin();  // mirror the physical blue LED blip on RF activity
+      if(TAB!=='wireless' || wlNudge) return;
+      wlNudge = setTimeout(()=>{ wlNudge=null; loadWireless(); }, 50);  // instant press feed
+    });
+    es.addEventListener('output', ev=>{
+      let d; try{ d=JSON.parse(ev.data); }catch(_){ return; }
+      if(ctlData){ (ctlData.rooms||[]).forEach(r=>(r.items||[]).forEach(i=>{ if(i.id===d.id){ i.on=!!d.on; if(d.level!==undefined) i.level=d.level; } })); }
+      if(TAB==='control') applyOutputEvent(d);
+    });
+    es.addEventListener('drivers', ()=>{ if(TAB==='drivers'){ loadDrivers(); if($('drv_lib_box').open) loadLibrary(); } });
+    es.addEventListener('network', ()=>{ if(TAB==='network') liveAdapters(); });
+  }catch(e){}
+}
+function applyOutputEvent(d){
+  const cb=document.querySelector('#ctl_tree input[data-out="'+d.id+'"]');
+  if(cb && ctlPending[d.id]===undefined) cb.checked=!!d.on;
+  if(ctlPending[d.id]===undefined) setCtlLevel(d.id,d.level);
+  updateCtlCounts();
+}
+function updateCtlCounts(){
+  $('ctl_tree').querySelectorAll('details.proj-room').forEach(det=>{
+    const cbs=[...det.querySelectorAll('input[data-out]')];
+    const o=cbs.filter(c=>c.checked).length;
+    const pill=det.querySelector('[data-room-cnt]');
+    if(pill){ pill.textContent=o+'/'+cbs.length; pill.classList.toggle('lit',o>0); }
+  });
+  if(ctlData){ let on=0,n=0; (ctlData.rooms||[]).forEach(r=>(r.items||[]).forEach(i=>{ n++; if(i.on) on++; }));
+    $('ctl_count').textContent = t('ctl_summary').replace('%on',on).replace('%n',n); }
+}
+
+applyLang();
+showTab(TAB);
+loadStatus(); loadSettings(); loadMetrics(); loadHolidays(); loadLeds(); loadFirmware();
+startEvents();
+setInterval(loadStatus,10000);
+setInterval(()=>{ if(TAB==='dashboard'){ loadMetrics(); loadLeds(); } },5000);
+setInterval(()=>{ if(TAB==='network') liveAdapters(); },5000);
+setInterval(()=>{ if(TAB==='network') loadAdapters(); },30000);
+setInterval(refreshLogs,5000);
+setInterval(()=>{ if(TAB==='wireless') loadWireless(); },2000);
+setInterval(()=>{ if(TAB==='control') loadOutputs(); },5000);
+setInterval(()=>{ if(TAB==='drivers') loadDrivers(); },6000);
+</script>
+</body>
+</html>

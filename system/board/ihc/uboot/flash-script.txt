@@ -1,0 +1,21 @@
+#
+# Boot script for the stock U-Boot 2009.03, NAND 0x100000 (the place of the
+# stock rescue script). bootcmd runs it first, then the untouched stock script:
+#   nand read 0x22000000 0x100000 0x20000; autoscr 0x22000000; run load_script; autoscr 0x22000000
+# It counts the boot (ihcd resets the counter once healthy) and starts the new
+# U-Boot from NAND 0x3A0000. When that is damaged, or after 8 boots without a
+# healthy system, it just ends: the stock script then tries the USB stick.
+#
+echo " === IHC: new U-Boot from flash ==="
+watchdog update
+test ${bootfail} -ne "" || setenv bootfail 0
+if test ${bootfail} -lt 8;
+then
+	expr bootfail ${bootfail} + 1
+	saveenv
+	watchdog long
+	nand read 0x20010000 0x3A0000 0x80000
+	watchdog update
+	bootm 0x20010000
+fi
+echo " === IHC: not started, stock boot script ==="

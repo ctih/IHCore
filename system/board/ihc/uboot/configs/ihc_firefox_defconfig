@@ -1,0 +1,97 @@
+CONFIG_ARM=y
+CONFIG_SKIP_LOWLEVEL_INIT=y
+CONFIG_ARCH_CPU_INIT=y
+CONFIG_ARCH_AT91=y
+# Stage 1: the stock U-Boot's bootm copies this image here (uImage load/entry)
+CONFIG_TEXT_BASE=0x21f00000
+CONFIG_SYS_MALLOC_LEN=0x80000
+CONFIG_TARGET_IHC_FIREFOX=y
+CONFIG_ATMEL_LEGACY=y
+CONFIG_NR_DRAM_BANKS=1
+CONFIG_DM_GPIO=y
+# CONFIG_OF_UPSTREAM is not set
+CONFIG_DEFAULT_DEVICE_TREE="at91-ihc-firefox"
+CONFIG_SYS_LOAD_ADDR=0x22000000
+CONFIG_DEBUG_UART_BASE=0xfffff200
+CONFIG_DEBUG_UART_CLOCK=132000000
+CONFIG_DEBUG_UART_BOARD_INIT=y
+CONFIG_DEBUG_UART=y
+CONFIG_DEBUG_UART_ANNOUNCE=y
+# Environment: RAM only, default from board/lk/ihc-firefox/ihc_firefox.env
+CONFIG_ENV_IS_NOWHERE=y
+# CONFIG_ENV_IS_IN_NAND is not set
+CONFIG_ENV_SOURCE_FILE="ihc_firefox"
+# No serial console is attached: only the string "ihc" stops autoboot, an
+# idle prompt resets after 60 s, a failed boot resets.
+CONFIG_BOOTDELAY=1
+CONFIG_AUTOBOOT_KEYED=y
+CONFIG_AUTOBOOT_PROMPT="Autoboot in %d s, type 'ihc' to stop\n"
+CONFIG_AUTOBOOT_STOP_STR="ihc"
+CONFIG_BOOT_RETRY=y
+CONFIG_BOOT_RETRY_TIME=60
+CONFIG_RESET_TO_RETRY=y
+CONFIG_USE_BOOTCOMMAND=y
+CONFIG_BOOTCOMMAND="run ihc_boot"
+CONFIG_SYS_CBSIZE=1024
+CONFIG_SYS_PBSIZE=1049
+CONFIG_SYS_PROMPT="ihc-uboot> "
+# Linux: uImage + ATAGs (the 6.18 kernel has an appended DTB)
+CONFIG_SUPPORT_PASSING_ATAGS=y
+CONFIG_SETUP_MEMORY_TAGS=y
+CONFIG_CMDLINE_TAG=y
+CONFIG_INITRD_TAG=y
+# CONFIG_CMD_BDI is not set
+# CONFIG_CMD_LOADS is not set
+CONFIG_CMD_BOOTZ=y
+CONFIG_CMD_NAND=y
+CONFIG_CMD_MMC=y
+CONFIG_CMD_USB=y
+CONFIG_CMD_GPIO=y
+CONFIG_CMD_LED=y
+CONFIG_CMD_SETEXPR=y
+CONFIG_CMD_FAT=y
+# progress log on the stick (ihc/uboot-log.txt): no serial console
+CONFIG_FAT_WRITE=y
+CONFIG_CMD_FS_GENERIC=y
+CONFIG_CMD_DHCP=y
+CONFIG_CMD_PING=y
+CONFIG_OF_CONTROL=y
+CONFIG_CLK=y
+CONFIG_CLK_AT91=y
+CONFIG_AT91_GPIO=y
+CONFIG_LED=y
+CONFIG_LED_GPIO=y
+CONFIG_MMC=y
+CONFIG_GENERIC_ATMEL_MCI=y
+CONFIG_MTD=y
+CONFIG_MTD_RAW_NAND=y
+CONFIG_NAND_ATMEL=y
+# Never write a bad block table: stock has none, and U-Boot would put one
+# into the last blocks of the NAND (userFS data).
+# CONFIG_SYS_NAND_USE_FLASH_BBT is not set
+CONFIG_MACB=y
+CONFIG_PINCTRL=y
+CONFIG_PINCTRL_AT91=y
+CONFIG_DM_SERIAL=y
+CONFIG_ATMEL_USART=y
+CONFIG_TIMER=y
+CONFIG_ATMEL_PIT_TIMER=y
+CONFIG_USB=y
+CONFIG_USB_OHCI_HCD=y
+CONFIG_USB_OHCI_GENERIC=y
+CONFIG_USB_ATMEL=y
+CONFIG_USB_ATMEL_CLK_SEL_PLLB=y
+CONFIG_USB_STORAGE=y
+CONFIG_SYS_USB_OHCI_SLOT_NAME="at91sam9260"
+# External watchdog on PC4 (DT watchdog-gpio), kicked while U-Boot runs
+CONFIG_WDT=y
+CONFIG_WDT_GPIO=y
+CONFIG_WATCHDOG=y
+CONFIG_WATCHDOG_AUTOSTART=y
+# The boot script needs if/then/for/&&: HUSH_PARSER has no default in 2026.01 (v1-v12 ran it with the simple parser, which ends in its final 'reset')
+CONFIG_HUSH_PARSER=y
+# Record the console; the boot script saves it to the SD card (ihcconlog) when no image boots
+CONFIG_CONSOLE_RECORD=y
+CONFIG_CONSOLE_RECORD_OUT_SIZE=0x10000
+# generic-ohci asks for optional resets; without DM_RESET the stub returns -ENOTSUPP and the probe fails (v1-v15: 'No USB controllers found')
+CONFIG_DM_RESET=y

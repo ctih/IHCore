@@ -1,0 +1,142 @@
+ihc-fw patch for lwfinger/rtl8188eu @ f5d1c8df2e2d8b217ea0113bf2cf3e37df8cb716
+
+1. Live signal for access points we are not connected to.
+   update_network() kept the stored (old) SignalStrength/Quality/Rssi for every
+   non-connected BSS — the sample averaging was commented out upstream — so each
+   AP's signal froze at its first reading (often 0). wpa_supplicant picks the
+   strongest AP from these values, so with several APs on one SSID it picked
+   effectively at random, and scans showed 0 for most APs. Now a fresh sample is
+   averaged in; empty samples and samples caught from a neighbouring channel
+   (SignalQuality 101, reads low) only fill an empty history.
+
+2. PHY status layout. The 8188E's per-packet PHY report has TWO per-antenna
+   AGC bytes (path_agc[2], path_rxsnr[2] — as in Realtek's rtlwifi rtl8188ee),
+   but the struct declared three, shifting every later field by one byte. The
+   CCK gain was therefore read from antenna B's (always zero) byte: every CCK
+   frame — all 2.4 GHz beacons — decoded as "+20 dBm" -> 0 %, so no AP ever got
+   a signal value from a beacon. Verified on hardware by dumping the raw report
+   (byte 5 carries the LNA/VGA index, byte 6 is always 0 on this 1T1R dongle).
+   The OFDM per-path loop is limited to the two real paths so a non-AGC byte is
+   not averaged into the signal strength.
+
+3. Scan results report each AP's averaged RX power in dBm (IW_QUAL_DBM) instead
+   of the "beautified" percentage, which saturates at 100 for anything above
+   about -50 dBm and so can't tell two strong APs apart. The connected AP's
+   power is averaged from fresh samples too (it was frozen like the others).
+   wpa_supplicant ranks APs by this value; iwlist shows "Signal level=-45 dBm".
+
+4. Own version string, so the build is distinguishable from Realtek's stock
+   driver by modinfo "version" (both said v4.1.4_6773.20130222).
+
+Apply:  cd rtl8188eu-lwf && patch -p1 < rtl8188eu-ihc.patch
+
+--- a/core/rtw_mlme.c
++++ b/core/rtw_mlme.c
+@@ -509,21 +509,30 @@
+ 		ss_final = padapter->recvpriv.signal_strength;
+ 		sq_final = padapter->recvpriv.signal_qual;
+ 		/* the rssi value here is undecorated, and will be used for antenna diversity */
+-		if (sq_smp != 101) /* from the right channel */
+-			rssi_final = dst->Rssi; //(src->Rssi+dst->Rssi*4)/5;
++		if (sq_smp != 101 && src->Rssi < 0 && src->Rssi > -110) /* from the right channel */
++			rssi_final = (dst->Rssi < 0) ? (src->Rssi + dst->Rssi) / 2 : src->Rssi; /* ihc-fw: was frozen */
+ 		else
+ 			rssi_final = rssi_ori;
+ 	} else {
+-//		if (sq_smp != 101) { /* from the right channel */
+-			ss_final = (u32)dst->PhyInfo.SignalStrength; //((u32)(src->PhyInfo.SignalStrength)+(u32)(dst->PhyInfo.SignalStrength)*4)/5;
+-			sq_final = (u32)dst->PhyInfo.SignalQuality; //((u32)(src->PhyInfo.SignalQuality)+(u32)(dst->PhyInfo.SignalQuality)*4)/5;
+-			rssi_final = dst->Rssi; //(src->Rssi+dst->Rssi*4)/5;
+-//		} else {
+-//			/* bss info not receiving from the right channel, use the original RX signal infos */
+-//			ss_final = dst->PhyInfo.SignalStrength;
+-//			sq_final = dst->PhyInfo.SignalQuality;
+-//			rssi_final = dst->Rssi;
+-//		}
++		/* ihc-fw: average in the fresh sample (upstream froze the first one). */
++		u8 ss_smp = src->PhyInfo.SignalStrength;
++		u8 ss_old = dst->PhyInfo.SignalStrength;
++
++		if (ss_smp != 0 && sq_smp != 101 && ss_old != 0) {
++			ss_final = ((u32)ss_smp + (u32)ss_old) / 2;
++			sq_final = ((u32)sq_smp + (u32)dst->PhyInfo.SignalQuality) / 2;
++			rssi_final = (src->Rssi + dst->Rssi) / 2;
++		} else if (ss_smp != 0 && (sq_smp != 101 || ss_old == 0)) {
++			/* first real reading (or nothing better yet) */
++			ss_final = ss_smp;
++			sq_final = sq_smp;
++			rssi_final = src->Rssi;
++		} else {
++			/* empty sample, or a low neighbour-channel one: keep history */
++			ss_final = ss_old;
++			sq_final = dst->PhyInfo.SignalQuality;
++			rssi_final = dst->Rssi;
++		}
+ 	}
+ 	if (update_ie) {
+ 		dst->Reserved[0] = src->Reserved[0];
+--- a/os_dep/ioctl_linux.c
++++ b/os_dep/ioctl_linux.c
+@@ -434,7 +434,7 @@
+
+ 	/* Add quality statistics */
+ 	iwe.cmd = IWEVQUAL;
+-	iwe.u.qual.updated = IW_QUAL_QUAL_UPDATED | IW_QUAL_LEVEL_UPDATED | IW_QUAL_NOISE_INVALID;
++	iwe.u.qual.updated = IW_QUAL_QUAL_UPDATED | IW_QUAL_LEVEL_UPDATED | IW_QUAL_NOISE_INVALID | IW_QUAL_DBM;
+
+ 	if (check_fwstate(pmlmepriv, _FW_LINKED) == true &&
+ 	    is_same_network(&pmlmepriv->cur_network.network, &pnetwork->network)) {
+@@ -445,7 +445,16 @@
+ 		sq = pnetwork->network.PhyInfo.SignalQuality;
+ 	}
+
+-	iwe.u.qual.level = (u8)ss;
++	/* ihc-fw: report the AP's averaged RX power in dBm; the percentage (ss)
++	 * saturates at 100 above about -50 dBm. */
++	(void)ss;
++	if (pnetwork->network.Rssi < 0 && pnetwork->network.Rssi > -110) {
++		iwe.u.qual.level = (u8)(s8)pnetwork->network.Rssi;
++	} else {
++		iwe.u.qual.level = 0;
++		iwe.u.qual.updated &= ~IW_QUAL_LEVEL_UPDATED;
++		iwe.u.qual.updated |= IW_QUAL_LEVEL_INVALID;
++	}
+ 	iwe.u.qual.qual = (u8)sq;   /*  signal quality */
+ 	iwe.u.qual.noise = 0; /*  noise level */
+ 	start = iwe_stream_add_event(info, start, stop, &iwe, IW_EV_QUAL_LEN);
+--- a/include/odm_HWConfig.h
++++ b/include/odm_HWConfig.h
+@@ -69,7 +69,7 @@
+ };
+
+ struct phy_status_rpt {
+-	struct phy_rx_agc_info path_agc[3];
++	struct phy_rx_agc_info path_agc[2];	/* ihc-fw: 8188E reports 2 paths */
+ 	u8	ch_corr[2];
+ 	u8	cck_sig_qual_ofdm_pwdb_all;
+ 	u8	cck_agc_rpt_ofdm_cfosho_a;
+@@ -79,7 +79,7 @@
+ 	u8	path_cfotail[2];
+ 	u8	pcts_mask[2];
+ 	s8	stream_rxevm[2];
+-	u8	path_rxsnr[3];
++	u8	path_rxsnr[2];
+ 	u8	noise_power_db_lsb;
+ 	u8	rsvd_2[3];
+ 	u8	stream_csi[2];
+--- a/hal/odm_HWConfig.c
++++ b/hal/odm_HWConfig.c
+@@ -293,7 +293,7 @@
+
+ 		/*  (1)Get RSSI for HT rate */
+
+-		 for (i = RF_PATH_A; i < RF_PATH_MAX; i++) {
++		 for (i = RF_PATH_A; i < ARRAY_SIZE(pPhyStaRpt->path_agc); i++) {
+ 			/*  2008/01/30 MH we will judge RF RX path now. */
+ 			if (dm_odm->RFPathRxEnable & BIT(i))
+ 				rf_rx_num++;
+--- a/include/rtw_version.h
++++ b/include/rtw_version.h
+@@ -1 +1 @@
+-#define DRIVERVERSION	"v4.1.4_6773.20130222"
++#define DRIVERVERSION	"v4.1.4_6773.20130222-lwf.f5d1c8d.ihc2"

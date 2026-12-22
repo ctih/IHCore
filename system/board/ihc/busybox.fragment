@@ -1,0 +1,16 @@
+CONFIG_IFPLUGD=y
+# /etc/modprobe.d "blacklist": stops alias autoloading (e.g. the kernel's
+# request for net-pf-10 = ipv6) while `modprobe <name>` still works.
+CONFIG_FEATURE_MODPROBE_BLACKLIST=y
+# NAND + UBI tools for the backup / install-to-NAND path (no mtd-utils
+# download needed; busybox has no ubiformat: erase first, UBI formats empty
+# flash on attach).
+CONFIG_NANDWRITE=y
+CONFIG_NANDDUMP=y
+CONFIG_FLASH_ERASEALL=y
+CONFIG_UBIATTACH=y
+CONFIG_UBIDETACH=y
+CONFIG_UBIMKVOL=y
+CONFIG_UBIRMVOL=y
+CONFIG_UBIRSVOL=y
+CONFIG_UBIUPDATEVOL=y

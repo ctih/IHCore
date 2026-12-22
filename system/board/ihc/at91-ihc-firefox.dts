@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * LK IHC Visual Controller V3 — Kerlink "Firefox" board ("DomIHCa4"),
+ * Microchip AT91SAM9G20, 64 MB SDRAM, 128 MB NAND, SD slot, 1 USB host port.
+ *
+ * Derived from the running stock 2.6.38.8 system (sysfs, debugfs gpio and a
+ * read-only register dump); see system/BOARD.md.
+ */
+/dts-v1/;
+#include "microchip/at91sam9g20.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/at91.h>
+
+/ {
+	model = "LK IHC Visual Controller V3 (Kerlink Firefox AT91SAM9G20)";
+	compatible = "lk,ihc-controller-v3", "atmel,at91sam9g20", "atmel,at91sam9";
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	/* Keep stock numbering: the bit-banged bus with the EEPROM is i2c-0. */
+	aliases {
+		i2c0 = &i2c_gpio0;
+		i2c1 = &i2c0;
+	};
+
+	/*
+	 * EXTERNAL hardware watchdog (Kerlink "Firefox" board). Found by
+	 * disassembling the stock 2.6.38 "Firefox watchdog" driver: it TOGGLES
+	 * gpio 100 = PC4 (kick, every 20 s from a kernel timer, 18 rounds before
+	 * userspace must take over) and drives gpio 103 = PC7 as the enable
+	 * (U-Boot leaves it high). Nobody toggled PC4 under 6.18, so the board
+	 * was reset ~14 s after boot (probes #3-#8). gpio-wdt pings it from boot
+	 * (always-running) until userspace opens /dev/watchdog.
+	 */
+	watchdog-gpio {
+		compatible = "linux,wdt-gpio";
+		gpios = <&pioC 4 GPIO_ACTIVE_HIGH>;
+		hw_algo = "toggle";
+		hw_margin_ms = <5000>;	/* stock kicks every 20 s; be conservative */
+		always-running;
+	};
+
+	/*
+	 * Crash capture without a serial console: ramoops keeps the console log
+	 * and any oops/panic in RAM that survives the reboot. The stock system
+	 * (no STRICT_DEVMEM) reads it back via /dev/mem. 0x20e00000 lies between
+	 * the 6.18 kernel image (ends ~0x20c00000) and the initramfs U-Boot puts
+	 * at 0x21000000, and below everything U-Boot loads on the stock path.
+	 */
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		ramoops@20e00000 {
+			compatible = "ramoops";
+			reg = <0x20e00000 0x100000>;
+			record-size = <0x40000>;
+			console-size = <0x80000>;
+			ecc-size = <0>;
+			unbuffered;
+			no-map;
+		};
+	};
+
+	memory@20000000 {
+		device_type = "memory";
+		reg = <0x20000000 0x4000000>;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-power-green {
+			label = "power-green";
+			gpios = <&pioA 28 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+
+		/*
+		 * Blue blinking slowly from the first moment the kernel runs = "the new
+		 * build (USB stick) is running". Stock never blinks blue, so this is
+		 * visible from across the room. Userspace switches it to solid on
+		 * success (probe) or takes it over later (firmware).
+		 */
+		led-blue {
+			label = "led-blue";
+			gpios = <&pioB 16 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "timer";	/* 500 ms on / 500 ms off */
+		};
+
+		led-red {
+			label = "led-red";
+			gpios = <&pioB 17 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+	};
+
+	/*
+	 * Stock board used i2c-gpio on the TWI pins (open-drain, PA23/PA24).
+	 * at91sam9g20.dtsi already has a disabled i2c-gpio-0 node; this merges
+	 * into it, so it must be enabled explicitly (6.18 probe #1 had no I2C).
+	 */
+	i2c-gpio-0 {
+		status = "okay";
+		compatible = "i2c-gpio";
+		sda-gpios = <&pioA 23 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&pioA 24 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;	/* ~100 kHz */
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_ihc_i2c_gpio>;
+
+		eeprom@50 {
+			compatible = "atmel,24c01";
+			reg = <0x50>;
+			pagesize = <16>;
+		};
+	};
+};
+
+&slow_xtal {
+	clock-frequency = <32768>;
+};
+
+&main_xtal {
+	clock-frequency = <12000000>;
+};
+
+&tcb0 {
+	timer0: timer@0 {
+		compatible = "atmel,tcb-timer";
+		reg = <0>, <1>;
+	};
+
+	timer2: timer@2 {
+		compatible = "atmel,tcb-timer";
+		reg = <2>;
+	};
+};
+
+/*
+ * Board pins with no driver of their own, set up like stock at boot (pinctrl
+ * self-hog):
+ *  - PA27 "PGM": ICSP program-mode line of the Airlink RF chip. Stock leaves
+ *    it an input WITHOUT pull-up (it reads low). With the reset-default
+ *    pull-up it reads high, the RF chip sits in program mode and never answers
+ *    on ttyS2 (found on 6.18, 2026-12-20: pull-up off -> "AIR 3.06.d").
+ */
+&pinctrl {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_ihc_board_hog>;
+
+	board {
+		pinctrl_ihc_board_hog: ihc-board-hog {
+			atmel,pins =
+				<AT91_PIOA 27 AT91_PERIPH_GPIO AT91_PINCTRL_NONE>;
+		};
+
+		pinctrl_ihc_i2c_gpio: ihc-i2c-gpio {
+			atmel,pins =
+				<AT91_PIOA 23 AT91_PERIPH_GPIO AT91_PINCTRL_MULTI_DRIVE
+				 AT91_PIOA 24 AT91_PERIPH_GPIO AT91_PINCTRL_MULTI_DRIVE>;
+		};
+
+		pinctrl_ihc_mmc0_cd: ihc-mmc0-cd {
+			atmel,pins =
+				<AT91_PIOC 9 AT91_PERIPH_GPIO (AT91_PINCTRL_PULL_UP | AT91_PINCTRL_DEGLITCH)>;
+		};
+
+		pinctrl_ihc_usb1_vbus: ihc-usb1-vbus {
+			atmel,pins =
+				<AT91_PIOC 3 AT91_PERIPH_GPIO AT91_PINCTRL_DEGLITCH>;
+		};
+
+		pinctrl_ihc_spi0_cs: ihc-spi0-cs {
+			atmel,pins =
+				<AT91_PIOA 3 AT91_PERIPH_GPIO AT91_PINCTRL_NONE>;
+		};
+	};
+};
+
+/* Ethernet PHY power-down line: stock drives it high (PHY running). */
+&pioA {
+	eth-power-down-hog {
+		gpio-hog;
+		gpios = <25 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "Eth_power_down";
+	};
+};
+
+/* External watchdog enable (stock gpio 103): keep it enabled, as stock does. */
+&pioC {
+	wdt-enable-hog {
+		gpio-hog;
+		gpios = <7 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "ext_wdt_enable";
+	};
+};
+
+/* ttyS0: debug console, 115200 (header on the board, nothing attached) */
+&dbgu {
+	status = "okay";
+};
+
+/* ttyS1: USART0, RTS0/CTS0 muxed on PB26/PB27 */
+&usart0 {
+	pinctrl-0 = <&pinctrl_usart0 &pinctrl_usart0_rts &pinctrl_usart0_cts>;
+	status = "okay";
+};
+
+/* ttyS2: USART1 — Airlink RF gateway (STM32), 38400 8N1, no flow control */
+&usart1 {
+	pinctrl-0 = <&pinctrl_usart1>;
+	status = "okay";
+};
+
+/* ttyS4: USART3, RTS3/CTS3 muxed on PC8/PC10 */
+&usart3 {
+	pinctrl-0 = <&pinctrl_usart3 &pinctrl_usart3_rts &pinctrl_usart3_cts>;
+	status = "okay";
+};
+
+/* ttyS5: the port at 0xfffd4000 (stock "USART4", mainline "uart0"), PA30/PA31 */
+&uart0 {
+	pinctrl-0 = <&pinctrl_uart0>;
+	status = "okay";
+};
+
+/* Ethernet: RMII (MACB USRIO = RMII|CLKEN), PHY at address 1 */
+&macb0 {
+	phy-mode = "rmii";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	ethernet-phy@1 {
+		reg = <1>;
+	};
+};
+
+/* USB host: OHCI, one port (full-speed). */
+&usb0 {
+	num-ports = <1>;
+	status = "okay";
+};
+
+/* USB device port: VBUS sense on PC3 (RNDIS gadget = usb0 to the PC). */
+&usb1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_ihc_usb1_vbus>;
+	atmel,vbus-gpio = <&pioC 3 GPIO_ACTIVE_HIGH>;
+	status = "okay";
+};
+
+/* SD card: slot A, 4-bit, card detect PC9 (low = card present) */
+&mmc0 {
+	/* pinctrl-names is NOT in the dtsi: without it the MCI pins are never
+	 * muxed and the card is not seen (6.18 probe #1). */
+	pinctrl-names = "default";
+	pinctrl-0 =<&pinctrl_mmc0_clk &pinctrl_mmc0_slot0_cmd_dat0
+		     &pinctrl_mmc0_slot0_dat1_3 &pinctrl_ihc_mmc0_cd>;
+	status = "okay";
+
+	slot@0 {
+		reg = <0>;
+		bus-width = <4>;
+		cd-gpios = <&pioC 9 GPIO_ACTIVE_LOW>;
+	};
+};
+
+/*
+ * SPI0: wired I/O coprocessor, CS0 as GPIO PA3 -> /dev/spidev0.0 (ihcd).
+ * Stock CSR0 = 0x00008D01: CPOL=1, NCPHA=0 (CPHA=1) = SPI mode 3, 8 bit,
+ * SCBR 141 (~936 kHz). Userspace sets 937500 Hz and never sets the mode, so
+ * the mode must come from here. Coprocessor reset = PA4 (stock gpio 36),
+ * released (high) by its pull-up; stock reads it high with nothing driving.
+ * Needs the spidev compatible patch (patches/linux/0001-...).
+ */
+&spi0 {
+	pinctrl-0 = <&pinctrl_spi0 &pinctrl_ihc_spi0_cs>;
+	cs-gpios = <&pioA 3 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	wired-io@0 {
+		compatible = "lk,ihc-wired-io";
+		reg = <0>;
+		spi-max-frequency = <1000000>;
+		spi-cpol;
+		spi-cpha;
+	};
+};
+
+/* RTC on the RTT, time base kept in GPBR0 (same as stock) */
+&{/ahb/apb/rtc@fffffd20} {
+	atmel,rtt-rtc-time-reg = <&gpbr 0x0>;
+	status = "okay";
+};
+
+/*
+ * Internal WDT is already disabled (WDDIS, write-once) when U-Boot hands
+ * over: probe #6 bound the driver and it reported "watchdog is disabled".
+ * So it is NOT what resets the board ~14 s after boot. Leave it off.
+ */
+&watchdog {
+	status = "disabled";
+};
+
+&gpbr {
+	status = "okay";
+};
+
+/*
+ * NAND: Micron MT29F1G08ABADAWP, 128 MiB, 2048+64, EBI CS3, 8-bit.
+ * From the stock kernel's board data (struct atmel_nand_data in the mtd3
+ * kernel image): enable_pin = PC14, rdy_pin = PC13 (active high), ALE = A21,
+ * CLE = A22, bus_width_16 = 0. Same wiring as the sam9g20ek.
+ * ECC: software Hamming, 256-byte steps, ECC in OOB 40..63 (as stock).
+ * NO nand-on-flash-bbt: the stock flash has no BBT, and with that flag the
+ * kernel would WRITE one into the last blocks (= userFS data). Bad blocks are
+ * found by scanning the OOB markers (read-only).
+ * Partitions: the stock layout under its old names (mtd0..6), for the full
+ * backup and for putting stock back, and OVER it the layout of this firmware:
+ * "system" (kernel + initramfs) and "data" (UBI). They overlap on purpose; the
+ * installer (internal/flashinst) sees to it that only one is in use.
+ * Bootstrap and Bootloader are never written.
+ */
+&ebi {
+	status = "okay";
+};
+
+&nand_controller {
+	status = "okay";
+	pinctrl-0 = <&pinctrl_nand_cs &pinctrl_nand_rb>;
+	pinctrl-names = "default";
+
+	nand@3 {
+		reg = <0x3 0x0 0x800000>;
+		rb-gpios = <&pioC 13 GPIO_ACTIVE_HIGH>;
+		cs-gpios = <&pioC 14 GPIO_ACTIVE_HIGH>;
+		nand-bus-width = <8>;
+		nand-ecc-mode = "soft";
+		nand-ecc-algo = "hamming";
+		label = "atmel_nand";
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "Bootstrap";
+				reg = <0x0 0x20000>;
+				read-only;
+			};
+			partition@20000 {
+				label = "Bootloader";
+				reg = <0x20000 0x60000>;
+				read-only;
+			};
+			/* Writable: 6.18 resets U-Boot's bootfail counter here after a
+			 * healthy boot, as stock's rc.local does (ihcd, ubootenv). */
+			partition@80000 {
+				label = "Boot-Env";
+				reg = <0x80000 0x40000>;
+			};
+			partition@c0000 {
+				label = "Kernel-initramfs";
+				reg = <0xc0000 0xa00000>;
+			};
+			partition@ac0000 {
+				label = "RescueFS";
+				reg = <0xac0000 0xa00000>;
+			};
+			partition@14c0000 {
+				label = "rootFS";
+				reg = <0x14c0000 0xd00000>;
+			};
+			partition@21c0000 {
+				label = "userFS";
+				reg = <0x21c0000 0x5e40000>;
+			};
+			/* kernel 7 MB @0, initramfs 9 MB @0x700000 (see ihc_firefox.env) */
+			system@ac0000 {
+				label = "system";
+				reg = <0xac0000 0x1000000>;
+			};
+			data@1ac0000 {
+				label = "data";
+				reg = <0x1ac0000 0x6540000>;
+			};
+		};
+	};
+};

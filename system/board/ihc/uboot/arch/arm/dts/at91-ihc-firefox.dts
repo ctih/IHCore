@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * U-Boot device tree: LK IHC Visual Controller V3 (Kerlink "Firefox",
+ * AT91SAM9G20, 64 MB SDRAM, 128 MB NAND, SD slot A, 1 USB host port).
+ * The Linux one is board/ihc/at91-ihc-firefox.dts; see system/BOARD.md.
+ * NAND uses the legacy (non-DT) driver, configured in ihc_firefox.h.
+ */
+/dts-v1/;
+#include "at91sam9g20.dtsi"
+
+/ {
+	model = "LK IHC Visual Controller V3 (Kerlink Firefox AT91SAM9G20)";
+	compatible = "lk,ihc-controller-v3", "atmel,at91sam9g20", "atmel,at91sam9";
+
+	chosen {
+		bootph-all;
+		stdout-path = &dbgu;
+	};
+
+	memory {
+		reg = <0x20000000 0x4000000>;
+	};
+
+	clocks {
+		slow_xtal {
+			clock-frequency = <32768>;
+		};
+
+		main_xtal {
+			clock-frequency = <12000000>;
+		};
+	};
+
+	/*
+	 * External hardware watchdog: kicked by toggling PC4 (the stock U-Boot's
+	 * "watchdog update"). PC7 selects the short (1) / long (0) timeout; it is
+	 * left as the stock bootloader set it (short).
+	 */
+	watchdog-gpio {
+		compatible = "linux,wdt-gpio";
+		gpios = <&pioC 4 GPIO_ACTIVE_HIGH>;
+		hw_algo = "toggle";
+		hw_margin_ms = <5000>;
+		always-running;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-power-green {
+			label = "power-green";
+			gpios = <&pioA 28 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-blue {
+			label = "led-blue";
+			gpios = <&pioB 16 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-red {
+			label = "led-red";
+			gpios = <&pioB 17 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+&dbgu {
+	bootph-all;
+	status = "okay";
+};
+
+/* Ethernet: RMII, PHY at address 1 (the MAC address is set from the env) */
+&macb0 {
+	phy-mode = "rmii";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	ethernet-phy@1 {
+		reg = <1>;
+	};
+};
+
+/*
+ * USB host: OHCI, one port. U-Boot has no driver-model AT91 OHCI driver and
+ * its clock driver does not handle the sam9260 USB clock (PLLB), so the
+ * generic OHCI driver is used and board_init() enables the clocks the legacy
+ * way (usb_cpu_init: PLLB 96 MHz / 2, UHP clocks).
+ */
+&usb0 {
+	compatible = "generic-ohci";
+	/delete-property/ clocks;
+	/delete-property/ clock-names;
+	num-ports = <1>;
+	status = "okay";
+};
+
+/* SD card: slot A, 4-bit, card detect PC9 (low = card present) */
+&mmc0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_mmc0_clk &pinctrl_mmc0_slot0_cmd_dat0
+		     &pinctrl_mmc0_slot0_dat1_3>;
+	status = "okay";
+
+	slot@0 {
+		reg = <0>;
+		bus-width = <4>;
+		cd-gpios = <&pioC 9 GPIO_ACTIVE_LOW>;
+	};
+};
+
+/* The internal WDT is disabled (write-once) before U-Boot runs. */
+&watchdog {
+	status = "disabled";
+};

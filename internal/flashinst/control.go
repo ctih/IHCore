@@ -1,0 +1,171 @@
+package flashinst
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// State is what the web page shows.
+type State struct {
+	Ready      bool       `json:"ready"` // started from the stick, partitions known
+	BootedFrom string     `json:"booted_from"`
+	Installed  bool       `json:"installed"`
+	JavaFiles  bool       `json:"java_files"` // stock Java has been fetched
+	SDCard     bool       `json:"sd_card"`
+	Targets    []Target   `json:"targets"`
+	Backups    []Manifest `json:"backups"`
+	Job        *Job       `json:"job,omitempty"`
+}
+
+// State reads the current situation.
+func (in *Installer) State() State {
+	s := State{BootedFrom: in.Sys.BootedFrom(), Job: in.Job(), Targets: []Target{}, Backups: []Manifest{}}
+	if env, err := in.Sys.EnvGet(); err == nil {
+		s.Installed = env["ihc_flash"] == "1"
+	}
+	if s.BootedFrom != "usb" {
+		return s
+	}
+	if d, err := in.Sys.Open(partData, false); err == nil {
+		d.Close()
+		s.Ready = true
+	}
+	s.JavaFiles = in.haveJava()
+	s.SDCard = in.Sys.SDCard() != ""
+	s.Targets = append(s.Targets, in.Sys.Targets()...)
+	s.Backups = append(s.Backups, in.Backups()...)
+	return s
+}
+
+func (in *Installer) haveJava() bool {
+	return exists(filepath.Join(in.Data, "stock", "mnt", "fsuser-1", "j8", "bin", "java"))
+}
+
+// Request is one command from the web page or the command line.
+type Request struct {
+	Action string `json:"action"` // backup, java, check, install, restore, cancel
+	Target string `json:"target"` // backup: where to
+	Backup string `json:"backup"` // check, install, restore: which one
+	Java   bool   `json:"java"`   // check, install: include stock Java
+	// Erase must repeat the backup's id for the actions that overwrite the
+	// flash, so that no stray request can start them.
+	Erase string `json:"erase"`
+}
+
+// Do starts what the request asks for.
+func (in *Installer) Do(r Request) error {
+	if (r.Action == "install" || r.Action == "restore") && (r.Erase == "" || r.Erase != r.Backup) {
+		return fmt.Errorf("%s overwrites the internal flash and was not confirmed", r.Action)
+	}
+	switch r.Action {
+	case "backup":
+		return in.Backup(r.Target)
+	case "java":
+		return in.FetchJava()
+	case "check":
+		return in.Install(r.Backup, r.Java, true)
+	case "install":
+		return in.Install(r.Backup, r.Java, false)
+	case "restore":
+		return in.Restore(r.Backup)
+	case "cancel":
+		return in.Cancel()
+	}
+	return fmt.Errorf("unknown action %q", r.Action)
+}
+
+const usage = `ihcflash status
+ihcflash backup <sd|usb>
+ihcflash java                               fetch the stock Java files
+ihcflash check   <backup> [java]            dry run, writes nothing
+ihcflash install <backup> [java] --erase    overwrites the internal flash
+ihcflash restore <backup> [partition] --erase
+`
+
+// CLI runs one command and prints the progress. It returns the exit code.
+func (in *Installer) CLI(args []string, out io.Writer) int {
+	var words []string
+	erase := false
+	for _, a := range args {
+		if a == "--erase" {
+			erase = true
+		} else {
+			words = append(words, a)
+		}
+	}
+	arg := func(i int) string {
+		if i < len(words) {
+			return words[i]
+		}
+		return ""
+	}
+	if arg(0) == "status" {
+		s := in.State()
+		fmt.Fprintf(out, "ready %v, started from %q, installed %v, java files %v, sd card %v\n", s.Ready, s.BootedFrom, s.Installed, s.JavaFiles, s.SDCard)
+		for _, t := range s.Targets {
+			fmt.Fprintf(out, "target %s: %s, %d MB free\n", t.ID, t.Name, t.Free>>20)
+		}
+		for _, b := range s.Backups {
+			fmt.Fprintf(out, "backup %s: %s, %d partitions, installed=%v\n", b.ID, b.Created.Format(time.RFC3339), len(b.Parts), b.Installed)
+			for _, p := range b.Parts {
+				fmt.Fprintf(out, "  %-17s %9d bytes  bad %v unreadable %v repaired %d  %s\n", p.Name, p.Bytes, p.Bad, p.Unreadable, p.Corrected, p.SHA256[:16])
+			}
+		}
+		return 0
+	}
+	req := Request{Action: arg(0), Target: arg(1), Backup: arg(1), Java: arg(2) == "java"}
+	if erase {
+		req.Erase = req.Backup
+	}
+	var err error
+	switch {
+	case arg(0) == "" || arg(0) == "cancel":
+		fmt.Fprint(out, usage)
+		return 2
+	case arg(0) == "restore" && arg(2) != "" && erase:
+		err = in.RestorePart(arg(1), arg(2))
+	default:
+		err = in.Do(req)
+	}
+	if err == nil {
+		err = in.follow(out)
+	}
+	if err != nil {
+		fmt.Fprintln(out, "FAILED:", err)
+		return 1
+	}
+	fmt.Fprintln(out, "done")
+	return 0
+}
+
+// follow prints each step as it ends.
+func (in *Installer) follow(out io.Writer) error {
+	shown, start := 0, time.Now()
+	for {
+		j := in.Job()
+		for shown < len(j.Steps) && (j.Steps[shown].State == "done" || j.Steps[shown].State == "failed") {
+			s := j.Steps[shown]
+			fmt.Fprintf(out, "%5.0fs %-6s %s  %s\n", time.Since(start).Seconds(), s.State, s.Name, s.Detail)
+			shown++
+		}
+		if j.State != "running" {
+			return in.Wait()
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// Main is the command-line program (the daemon's binary, started as ihcflash).
+func Main(data, version string) {
+	in := &Installer{Sys: BoxSys(), Data: data, Version: version}
+	os.Exit(in.CLI(os.Args[1:], os.Stdout))
+}
+
+// String names a job for logs and messages.
+func (r Request) String() string {
+	return strings.TrimSpace(r.Action + " " + r.Target + r.Backup)
+}

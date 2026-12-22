@@ -1,0 +1,10 @@
+# Normalize all text to LF in the repo so shell scripts and configs deploy
+# correctly to the controller (a Linux box) regardless of the authoring OS.
+* text=auto eol=lf
+
+# Binary artifacts — never touch line endings or try to diff.
+*.ko  binary
+*.gz  binary
+*.bin binary
+*.exe binary
+*.webp binary

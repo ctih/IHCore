@@ -1,0 +1,67 @@
+# IHC firmware configuration — EXAMPLE / TEMPLATE
+# ---------------------------------------------------------------------------
+# The live config lives on the controller at:
+#     <storage>/ihc.conf   (e.g. /mnt/fsuser-1/utcs/controller/storage/ihc.conf)
+# The running daemon is the source of truth: the web UI writes this file when a
+# setting is saved, so you rarely hand-edit it. This template documents every
+# key and its default. Copy it to the box as ihc.conf and fill in the real
+# secrets THERE — never commit a filled-in ihc.conf to git (see .gitignore).
+#
+# Format: key = value. '#' or ';' begins a comment. Unknown keys are ignored;
+# omitted keys keep the default shown below.
+# ---------------------------------------------------------------------------
+
+# ===== Network / WiFi (firmware brings up wlan0 itself; see internal/netcfg) =
+wifi.enabled     = false
+wifi.ssid        =
+wifi.psk         =                 # <-- real WiFi password goes here, ON THE BOX ONLY
+wifi.mode        = dhcp            # dhcp | static
+wifi.ip          =                 # static mode only
+wifi.netmask     =
+wifi.gateway     =
+wifi.dns         =
+# The built-in network port (eth0) is off by default. Set to false to use it.
+net.disable_eth0 = true
+
+# ===== Time sync (SNTP; see internal/ntp) ==================================
+ntp.enabled      = true
+ntp.servers      =                 # comma-separated hosts; blank = built-in pool
+
+# ===== Holiday calendar (online feed; see internal/holiday) ================
+holiday.enabled  = false
+holiday.country  = DK              # ISO 3166-1 alpha-2: DK | SE | DE | NO
+
+# ===== Home Assistant / MQTT northbound ====================================
+mqtt.host        =                 # blank = northbound idle
+mqtt.port        = 1883
+mqtt.user        =
+mqtt.pass        =                 # <-- real MQTT password goes here, ON THE BOX ONLY
+mqtt.tls         = false
+ha.discovery_prefix = homeassistant
+ha.device_name   = IHC Controller
+ha.exclude       =                 # comma-separated resource ids to hide from HA
+
+# ===== Web control plane (see internal/web) ================================
+# No login over USB/loopback; Basic Auth is required over WiFi/LAN.
+web.enabled      = true
+web.addr         = :80              # default; stock Java isn't running under custom fw so :80 is free
+web.user         = admin           # CHANGE from admin/admin before LAN exposure
+web.pass         = admin
+web.language     = da              # en | da
+web.trusted_cidrs =                # extra no-auth CIDRs (USB+loopback are automatic)
+
+# ===== Status LEDs (front-panel GPIO; see internal/led) ====================
+# Functions: off|on|blink|heartbeat|health|wireless_alarm|wireless_activity|
+#            wireless_pairing|identify
+led.green        = heartbeat
+led.red          = wireless_alarm
+led.blue         = wireless_activity
+led.offline_hours = 24             # a wireless device silent this long = disconnected
+
+# ===== Diagnostics =========================================================
+io.debug         = false           # record I/O events for the web "I/O activity" view
+
+# ===== Open API (legacy southbound, not surfaced in the UI) ================
+openapi.endpoint = https://192.168.1.10/ws/OpenAPIService
+openapi.user     =
+openapi.pass     =

@@ -1,0 +1,16 @@
+#!/bin/sh
+# busybox ifplugd action: $1 = interface, $2 = up|down.
+# Same job as on the stock box: DHCP on cable plug-in. ihcd starts ifplugd
+# itself if it is missing and relies on it after it bounces the eth0 PHY.
+PID=/run/udhcpc.$1.pid
+case "$2" in
+up)
+	[ -f $PID ] && kill $(cat $PID) 2>/dev/null
+	udhcpc -i "$1" -b -p $PID -t 10 -T 3 -x hostname:$(hostname) >/dev/null 2>&1
+	;;
+down)
+	[ -f $PID ] && kill $(cat $PID) 2>/dev/null
+	rm -f $PID
+	;;
+esac
+exit 0

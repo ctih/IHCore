@@ -1,0 +1,249 @@
+# On top of at91_dt_defconfig (Linux 6.18). Board facts: ../../BOARD.md
+
+# U-Boot 2009.03 has no device tree support: DTB is appended to zImage, and the
+# ATAGs it passes (cmdline, memory, initrd location) are folded into the DT.
+CONFIG_ARM_APPENDED_DTB=y
+CONFIG_ARM_ATAG_DTB_COMPAT=y
+CONFIG_ARM_ATAG_DTB_COMPAT_CMDLINE_FROM_BOOTLOADER=y
+
+# Initramfs passed by U-Boot as a ramdisk
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_GZIP=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+
+# Diagnostics: no serial console attached, so everything goes to the log file
+CONFIG_PRINTK_TIME=y
+CONFIG_LOG_BUF_SHIFT=17
+CONFIG_PANIC_TIMEOUT=5
+# External board watchdog kicked by toggling PC4 (see the DTS): gpio-wdt.
+CONFIG_WATCHDOG=y
+CONFIG_GPIO_WATCHDOG=y
+CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y
+# ramoops (DT reserved-memory @0x20e00000): console log + oops survive reboot.
+# Uncompressed so the stock system can read the records straight from /dev/mem.
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+# CONFIG_PSTORE_COMPRESS is not set
+
+# USB host (single OHCI port, full-speed) + stick
+CONFIG_USB=y
+CONFIG_USB_OHCI_HCD=y
+CONFIG_USB_STORAGE=y
+CONFIG_SCSI=y
+CONFIG_BLK_DEV_SD=y
+CONFIG_MSDOS_PARTITION=y
+CONFIG_VFAT_FS=y
+CONFIG_FAT_DEFAULT_IOCHARSET="iso8859-1"
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_CODEPAGE_850=y
+CONFIG_NLS_ISO8859_1=y
+CONFIG_EXT4_FS=y
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_XZ=y
+
+# LEDs: heartbeat = kernel alive, timer = failure blink
+CONFIG_NEW_LEDS=y
+CONFIG_LEDS_CLASS=y
+CONFIG_LEDS_GPIO=y
+CONFIG_LEDS_TRIGGERS=y
+CONFIG_LEDS_TRIGGER_HEARTBEAT=y
+CONFIG_LEDS_TRIGGER_TIMER=y
+CONFIG_LEDS_TRIGGER_DEFAULT_ON=y
+
+# Board peripherals (probed and logged, not yet used)
+CONFIG_MACB=y
+CONFIG_MMC=y
+# Built in again: the "crashes" of probes #2-#4 were the external watchdog,
+# not these drivers (probe #9 ran them fine).
+CONFIG_MMC_ATMELMCI=y
+CONFIG_I2C=y
+CONFIG_I2C_GPIO=y
+CONFIG_EEPROM_AT24=y
+CONFIG_SPI=y
+CONFIG_SPI_ATMEL=y
+CONFIG_SPI_SPIDEV=y
+CONFIG_RTC_CLASS=y
+CONFIG_RTC_DRV_AT91SAM9=y
+CONFIG_SERIAL_ATMEL=y
+CONFIG_SERIAL_ATMEL_CONSOLE=y
+
+# USB device port: RNDIS gadget = the usb0 SSH lifeline on the PC side.
+# A module so /init can load it with the stock identity (VID 0x16DE/PID 0x0070).
+CONFIG_USB_GADGET=y
+CONFIG_USB_AT91=y
+CONFIG_USB_ETH=m
+CONFIG_USB_ETH_RNDIS=y
+# at91_dt also builds in g_serial, which then fails ("couldn't find an
+# available UDC") because there is only one device port and g_ether has it.
+# CONFIG_USB_G_SERIAL is not set
+# WiFi. RTL8188EUS dongle (0bda:8179) = mainline rtl8xxxu
+# (built in: there is no mdev/udev to autoload modules). WEXT compat so
+# ihcd's iwconfig/iwlist + "wpa_supplicant -D wext" path keeps working.
+CONFIG_RTL8XXXU=y
+CONFIG_CFG80211_WEXT=y
+
+# ---------------------------------------------------------------------------
+# Trim at91_dt_defconfig to what this board uses (RAM is 64 MB).
+# KEPT on purpose: MTD + atmel NAND + UBI/UBIFS/squashfs (the system moves to
+# the internal NAND later), SCSI/usb-storage, OHCI, UDC + g_ether, MACB,
+# atmel-mci, i2c-gpio, SPI_ATMEL + spidev, serial, LEDs, RTC, gpio-wdt,
+# pstore/ramoops, cfg80211/mac80211 + rtl8xxxu, ext4/vfat, DEBUG_FS (NAND work).
+# ---------------------------------------------------------------------------
+# multimedia / display / input
+# CONFIG_SOUND is not set
+# CONFIG_MEDIA_SUPPORT is not set
+# CONFIG_DRM is not set
+# CONFIG_FB is not set
+# CONFIG_BACKLIGHT_CLASS_DEVICE is not set
+# CONFIG_VT is not set
+# CONFIG_HID is not set
+# CONFIG_HID_SUPPORT is not set
+# CONFIG_INPUT_EVDEV is not set
+# CONFIG_INPUT_KEYBOARD is not set
+# CONFIG_INPUT_MOUSE is not set
+# CONFIG_INPUT_TOUCHSCREEN is not set
+# CONFIG_INPUT_MISC is not set
+# CONFIG_IIO is not set
+# CONFIG_PWM is not set
+# buses / storage the board does not have
+# CONFIG_CAN is not set
+# CONFIG_MMC_SDHCI is not set
+CONFIG_MMC_ATMELMCI=y
+# CONFIG_I2C_AT91 is not set
+# CONFIG_I2C_HID is not set
+# CONFIG_SPI_ATMEL_QUADSPI is not set
+# CONFIG_SPI_GPIO is not set
+# CONFIG_SPI_BITBANG is not set
+# CONFIG_MTD_DATAFLASH is not set
+# CONFIG_MTD_SPI_NOR is not set
+# CONFIG_MTD_TESTS is not set
+# CONFIG_USB_EHCI_HCD is not set
+# CONFIG_EEPROM_93CX6 is not set
+# CONFIG_PINCTRL_MCP23S08 is not set
+# CONFIG_PAC1934 is not set
+# networking extras
+# CONFIG_ROOT_NFS is not set
+# CONFIG_IP_PNP is not set
+# CONFIG_AUTOFS_FS is not set
+# CONFIG_CRYPTO_USER_API_HASH is not set
+# CONFIG_CRYPTO_USER_API_SKCIPHER is not set
+# ---------------------------------------------------------------------------
+# OPTIONAL drivers = MODULES. They are NOT in the initramfs (RAM): post-build.sh
+# moves every .ko except the USB gadget ones to images/sd/ihc-modules/<ver>,
+# which goes on the internal SD card. /init bind-mounts it on /lib/modules/<ver>
+# and runs mdev as a hotplug daemon: a device that is plugged in (or present at
+# boot) gets its driver loaded by modalias. Nothing is loaded unless needed.
+# ---------------------------------------------------------------------------
+# IPv6: not used today (DHCP/MQTT/HA/NTP are IPv4); `modprobe ipv6` turns it on.
+CONFIG_IPV6=m
+# NFS client (mount a NAS share, e.g. for backups): `modprobe nfs`.
+CONFIG_NFS_FS=m
+CONFIG_NFS_V3=m
+CONFIG_NFS_V4=m
+# USB serial adapters beyond the built-in ACM/FTDI/PL2303
+CONFIG_USB_SERIAL_CP210X=m
+CONFIG_USB_SERIAL_CH341=m
+# USB WiFi dongles other than the built-in RTL8188EU (rtl8xxxu). Most need a
+# firmware blob in /lib/firmware (or the SD card's ihc-firmware/) to work.
+# CONFIG_WLAN_VENDOR_ADMTEK is not set
+CONFIG_WLAN_VENDOR_ATH=y
+CONFIG_ATH9K_HTC=m
+CONFIG_CARL9170=m
+# CONFIG_ATH5K is not set
+# CONFIG_ATH9K is not set
+# CONFIG_ATH10K is not set
+# CONFIG_ATH11K is not set
+# CONFIG_ATH12K is not set
+# CONFIG_WIL6210 is not set
+# CONFIG_ATH6KL is not set
+# CONFIG_AR5523 is not set
+# CONFIG_WLAN_VENDOR_ATMEL is not set
+CONFIG_WLAN_VENDOR_BROADCOM=y
+CONFIG_BRCMFMAC=m
+CONFIG_BRCMFMAC_USB=y
+# CONFIG_B43 is not set
+# CONFIG_B43LEGACY is not set
+# CONFIG_BRCMSMAC is not set
+# CONFIG_WLAN_VENDOR_INTEL is not set
+# CONFIG_WLAN_VENDOR_INTERSIL is not set
+# CONFIG_WLAN_VENDOR_MARVELL is not set
+CONFIG_WLAN_VENDOR_MEDIATEK=y
+CONFIG_MT7601U=m
+CONFIG_MT76x0U=m
+CONFIG_MT76x2U=m
+CONFIG_MT7663U=m
+CONFIG_MT7921U=m
+CONFIG_MT7925U=m
+# CONFIG_WLAN_VENDOR_MICROCHIP is not set
+# CONFIG_WLAN_VENDOR_PURELIFI is not set
+CONFIG_WLAN_VENDOR_RALINK=y
+CONFIG_RT2X00=m
+CONFIG_RT2500USB=m
+CONFIG_RT73USB=m
+CONFIG_RT2800USB=m
+CONFIG_RT2800USB_RT3573=y
+CONFIG_RT2800USB_RT53XX=y
+CONFIG_RT2800USB_RT55XX=y
+# CONFIG_RT2400PCI is not set
+# CONFIG_RT2500PCI is not set
+# CONFIG_RT61PCI is not set
+# CONFIG_RT2800PCI is not set
+# CONFIG_WLAN_VENDOR_RSI is not set
+# CONFIG_WLAN_VENDOR_SILABS is not set
+# CONFIG_WLAN_VENDOR_ST is not set
+# CONFIG_WLAN_VENDOR_TI is not set
+CONFIG_WLAN_VENDOR_ZYDAS=y
+CONFIG_ZD1211RW=m
+# CONFIG_USB_ZD1201 is not set
+# CONFIG_WLAN_VENDOR_QUANTENNA is not set
+CONFIG_RTL8187=m
+CONFIG_RTL_CARDS=m
+CONFIG_RTL8192CU=m
+# CONFIG_RTL8192CE is not set
+# CONFIG_RTL8192SE is not set
+# CONFIG_RTL8192DE is not set
+# CONFIG_RTL8723AE is not set
+# CONFIG_RTL8723BE is not set
+# CONFIG_RTL8188EE is not set
+# CONFIG_RTL8192EE is not set
+# CONFIG_RTL8821AE is not set
+# CONFIG_RTL8192DU is not set
+CONFIG_RTW88=m
+CONFIG_RTW88_8822BU=m
+CONFIG_RTW88_8822CU=m
+CONFIG_RTW88_8723DU=m
+CONFIG_RTW88_8821CU=m
+CONFIG_RTW88_8821AU=m
+CONFIG_RTW88_8812AU=m
+CONFIG_RTW88_8814AU=m
+CONFIG_RTW89=m
+CONFIG_RTW89_8851BU=m
+CONFIG_RTW89_8852BU=m
+# kernel features nothing here uses
+# CONFIG_IO_URING is not set
+# CONFIG_CGROUPS is not set
+# CONFIG_KALLSYMS_ALL is not set
+# CONFIG_SLUB_DEBUG is not set
+# initramfs is gzip; UBIFS keeps lzo/zlib
+# CONFIG_RD_BZIP2 is not set
+# CONFIG_RD_LZMA is not set
+# CONFIG_RD_XZ is not set
+# CONFIG_RD_LZO is not set
+# CONFIG_RD_LZ4 is not set
+# CONFIG_RD_ZSTD is not set
+# CONFIG_UBIFS_FS_ZSTD is not set
+# USB Ethernet dongles built in (gap #4: the 2.6.38 .ko files cannot load)
+CONFIG_USB_USBNET=y
+CONFIG_USB_NET_CDCETHER=y
+CONFIG_USB_NET_CDC_NCM=y
+CONFIG_USB_NET_AX8817X=y
+CONFIG_USB_NET_AX88179_178A=y
+CONFIG_USB_RTL8152=y
+# Compressed swap in RAM: 64 MB is tight for stock Java + ihcd -standby.
+CONFIG_SWAP=y
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM=y
+CONFIG_ZRAM_BACKEND_LZO=y
+CONFIG_ZRAM_DEF_COMP_LZORLE=y

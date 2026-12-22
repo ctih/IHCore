@@ -1,0 +1,148 @@
+package flashinst
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+
+	"ihc-fw/internal/nand"
+	"ihc-fw/internal/ubootenv"
+)
+
+type owner struct{ uid, gid int }
+
+func ownerOf(i fs.FileInfo) owner {
+	st := i.Sys().(*syscall.Stat_t)
+	return owner{int(st.Uid), int(st.Gid)}
+}
+
+func chown(name string, o owner) error {
+	if os.Geteuid() != 0 {
+		return nil // tests
+	}
+	return os.Lchown(name, o.uid, o.gid)
+}
+
+func sameDevice(a, b fs.FileInfo) bool {
+	return a.Sys().(*syscall.Stat_t).Dev == b.Sys().(*syscall.Stat_t).Dev
+}
+
+func syncAll() { syscall.Sync() }
+
+func command(name string, args ...string) error {
+	out, err := exec.Command(name, args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s: %v: %s", name, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+const (
+	workDir  = "/run/ihc-flash"
+	sdDir    = "/mnt/mmcblk0p1"
+	stickDev = "/dev/sda1" // boot partition of the USB stick
+)
+
+func mounted(dir string) bool {
+	b, _ := os.ReadFile("/proc/mounts")
+	return strings.Contains(string(b), " "+dir+" ")
+}
+
+func free(dir string) int64 {
+	var s syscall.Statfs_t
+	if syscall.Statfs(dir, &s) != nil {
+		return 0
+	}
+	return int64(s.Bavail) * int64(s.Bsize)
+}
+
+// BoxSys is the real controller.
+func BoxSys() Sys {
+	return Sys{
+		Open: nand.Open, EnvGet: ubootenv.Get, EnvSet: ubootenv.Set,
+		BootedFrom: func() string {
+			b, _ := os.ReadFile("/proc/cmdline")
+			for _, f := range strings.Fields(string(b)) {
+				if v, ok := strings.CutPrefix(f, "ihcboot="); ok {
+					return v
+				}
+			}
+			return ""
+		},
+		Images: func() (string, func(), error) {
+			dir := workDir + "/stick"
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return "", nil, err
+			}
+			if err := command("mount", "-t", "vfat", "-o", "ro", stickDev, dir); err != nil {
+				return "", nil, err
+			}
+			return dir + "/ihc", func() { _ = command("umount", dir) }, nil
+		},
+		SDCard: func() string {
+			if mounted(sdDir) {
+				return sdDir
+			}
+			return ""
+		},
+		Targets: func() []Target {
+			var ts []Target
+			if mounted(sdDir) {
+				ts = append(ts, Target{ID: "sd", Name: "SD card", Dir: sdDir, Free: free(sdDir)})
+			}
+			// a storage partition of the stick that somebody mounted here
+			if d := "/mnt/usb-storage"; mounted(d) {
+				ts = append(ts, Target{ID: "usb", Name: "USB stick", Dir: d, Free: free(d)})
+			}
+			return ts
+		},
+		NewDataArea: newDataArea,
+		DropCache: func() {
+			syscall.Sync()
+			_ = os.WriteFile("/proc/sys/vm/drop_caches", []byte("1"), 0)
+		},
+	}
+}
+
+// busybox's ubiattach and ubidetach insist on the control device.
+const ubiCtrl = "/dev/ubi_ctrl"
+
+func newDataArea() (string, func() error, error) {
+	parts, err := nand.Partitions()
+	if err != nil {
+		return "", nil, err
+	}
+	mtd := strings.TrimPrefix(parts[partData], "/dev/mtd")
+	if mtd == "" {
+		return "", nil, fmt.Errorf("no partition %q", partData)
+	}
+	// UBI formats empty flash when it is attached.
+	if err := command("ubiattach", "-m", mtd, "-d", "0", ubiCtrl); err != nil {
+		return "", nil, err
+	}
+	detach := func() error { return command("ubidetach", "-d", "0", ubiCtrl) }
+	if err := command("ubimkvol", "/dev/ubi0", "-N", partData, "-m"); err != nil {
+		_ = detach()
+		return "", nil, err
+	}
+	dir := filepath.Join(workDir, "data")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		_ = detach()
+		return "", nil, err
+	}
+	if err := command("mount", "-t", "ubifs", "ubi0:"+partData, dir); err != nil {
+		_ = detach()
+		return "", nil, err
+	}
+	return dir, func() error {
+		syscall.Sync()
+		if err := command("umount", dir); err != nil {
+			return err
+		}
+		return detach()
+	}, nil
+}

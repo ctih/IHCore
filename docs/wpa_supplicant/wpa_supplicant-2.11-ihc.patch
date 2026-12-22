@@ -1,0 +1,98 @@
+--- a/src/drivers/driver_wext.h
++++ b/src/drivers/driver_wext.h
+@@ -22,6 +22,7 @@
+ 	int ifindex2;
+ 	int if_removed;
+ 	int if_disabled;
++	struct os_reltime assoc_req_time; /* ihc-fw: last associate() call */
+ 	struct rfkill_data *rfkill;
+ 	u8 *assoc_req_ies;
+ 	size_t assoc_req_ies_len;
+--- a/src/drivers/driver_wext.c
++++ b/src/drivers/driver_wext.c
+@@ -456,6 +456,26 @@
+ 					     iwe->u.ap_addr.sa_data,
+ 					     (const u8 *)
+ 					     "\x44\x44\x44\x44\x44\x44")) {
++				struct os_reltime now;
++
++				/*
++				 * ihc-fw: the rtl8188eu reports "AP 00:00:00:00:00:00"
++				 * as it starts a join, i.e. within milliseconds of our
++				 * own associate request. Passing that on makes
++				 * wpa_supplicant fail the attempt, ignore-list the AP
++				 * and queue a new connect that tears the link down in
++				 * the middle of the 4-way handshake once the driver has
++				 * joined, in a loop. Real failures (auth timeout, bad
++				 * PSK, AP deauth) arrive later and are still reported.
++				 */
++				os_get_reltime(&now);
++				if (os_reltime_initialized(&drv->assoc_req_time) &&
++				    !os_reltime_expired(&now, &drv->assoc_req_time, 2)) {
++					wpa_printf(MSG_DEBUG, "WEXT: ihc-fw: ignore "
++						   "disassociation event during "
++						   "association request");
++					break;
++				}
+ 				os_free(drv->assoc_req_ies);
+ 				drv->assoc_req_ies = NULL;
+ 				os_free(drv->assoc_resp_ies);
+@@ -464,6 +484,8 @@
+ 						     NULL);
+ 
+ 			} else {
++				os_memset(&drv->assoc_req_time, 0,
++					  sizeof(drv->assoc_req_time));
+ 				wpa_driver_wext_event_assoc_ies(drv);
+ 				wpa_supplicant_event(drv->ctx, EVENT_ASSOC,
+ 						     NULL);
+@@ -2110,6 +2132,7 @@
+ {
+ 	struct wpa_driver_wext_data *drv = priv;
+ 	int ret = 0;
++	int res;
+ 	int allow_unencrypted_eapol;
+ 	int value;
+ 
+@@ -2208,20 +2231,35 @@
+ 		value = IW_AUTH_MFP_REQUIRED;
+ 		break;
+ 	};
+-	if (wpa_driver_wext_set_auth_param(drv, IW_AUTH_MFP, value) < 0)
++	/*
++	 * ihc-fw: drivers that predate 802.11w (rtl8188eu) answer EOPNOTSUPP
++	 * (-2) for IW_AUTH_MFP. Treat that as "no MFP" unless MFP is required.
++	 * Otherwise every associate call reports failure: wpa_supplicant drops
++	 * the attempt while the driver still joins, then re-associates in the
++	 * middle of the 4-way handshake and loops (seen after a fresh boot).
++	 */
++	res = wpa_driver_wext_set_auth_param(drv, IW_AUTH_MFP, value);
++	if (res == -1 || (res == -2 && value == IW_AUTH_MFP_REQUIRED))
+ 		ret = -1;
+ 	if (params->freq.freq &&
+ 	    wpa_driver_wext_set_freq(drv, params->freq.freq) < 0)
+ 		ret = -1;
+-	if (!drv->cfg80211 &&
+-	    wpa_driver_wext_set_ssid(drv, params->ssid, params->ssid_len) < 0)
+-		ret = -1;
++	/*
++	 * ihc-fw: always set the BSSID before the SSID, as for cfg80211. The
++	 * Realtek rtl8188eu wext driver starts a join on SIOCSIWESSID (picking
++	 * the strongest AP of that SSID itself) and then ignores SIOCSIWAP
++	 * while that join is in progress, so with SSID first it can associate
++	 * with a different AP than the one wpa_supplicant selected and the
++	 * 4-way handshake times out (deauth reason 15). With the BSSID first
++	 * the driver joins exactly that AP and ignores the SSID call that
++	 * follows while linking.
++	 */
+ 	if (params->bssid &&
+ 	    wpa_driver_wext_set_bssid(drv, params->bssid) < 0)
+ 		ret = -1;
+-	if (drv->cfg80211 &&
+-	    wpa_driver_wext_set_ssid(drv, params->ssid, params->ssid_len) < 0)
++	if (wpa_driver_wext_set_ssid(drv, params->ssid, params->ssid_len) < 0)
+ 		ret = -1;
++	os_get_reltime(&drv->assoc_req_time);
+ 
+ 	return ret;
+ }

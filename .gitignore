@@ -1,0 +1,38 @@
+# ---- Build output -------------------------------------------------------
+/bin/
+*.exe
+*.test
+*.out
+ihcd
+ihcweb
+# ...but not the source directories of the same name (the bare patterns above
+# matched them too, so cmd/ihcd/main.go was never committed).
+!cmd/ihcd/
+!cmd/ihcweb/
+
+# ---- Go -----------------------------------------------------------------
+/vendor/
+
+# ---- Secrets & live config ---------------------------------------------
+# Real credentials (WiFi PSK, MQTT/web passwords) live ONLY in the on-box
+# ihc.conf under <storage>, never in this repo. Ignore any local real config;
+# commit only the *.example / *.sample templates.
+ihc.conf
+*.conf
+!*.conf.sample
+!*.conf.example
+!/system/board/ihc/overlay/etc/**/*.conf
+# Your SSH key, copied into the image at build time
+/system/board/ihc/authorized_keys
+*.local
+
+# ---- On-box / runtime state (if ever synced to a working copy) ----------
+/storage/
+*.log
+
+# ---- Editor / OS --------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

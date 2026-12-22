@@ -1,0 +1,12 @@
+if TARGET_IHC_FIREFOX
+
+config SYS_BOARD
+	default "ihc-firefox"
+
+config SYS_VENDOR
+	default "lk"
+
+config SYS_CONFIG_NAME
+	default "ihc_firefox"
+
+endif

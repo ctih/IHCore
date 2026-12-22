@@ -1,0 +1,25 @@
+# IHC-HA bridge configuration
+# Fill in the blanks below, then run:  /mnt/fsuser-1/ihcbridge/ihcbridge
+# NOTE: once you fill in a password this file is sensitive — keep it root-only
+# (the installer sets chmod 600).
+
+# ===== Open API (the stock controller app — read/control) =====
+# Use the box's own LAN IP. Do NOT use 127.0.0.1: loopback is not in a granted
+# access-control context and returns 403. The USB IP 10.18.93.2 also works.
+openapi.endpoint = https://192.168.1.10/ws/OpenAPIService
+# The login you use for IHC Visual / the controller web UI.
+# The account must have the "openapi" access right (the default admin does).
+openapi.user = <your-ihc-username>
+openapi.pass = <your-ihc-password>
+
+# ===== MQTT broker (Home Assistant, e.g. the Mosquitto add-on) =====
+# Leave mqtt.host blank to keep the northbound idle for now.
+mqtt.host = <broker-ip-or-hostname>
+mqtt.port = 1883
+mqtt.user = <mqtt-username>
+mqtt.pass = <mqtt-password>
+mqtt.tls  = false
+
+# ===== Home Assistant discovery =====
+ha.discovery_prefix = homeassistant
+ha.device_name = IHC Controller

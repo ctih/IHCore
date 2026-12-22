@@ -1,0 +1,24 @@
+From: IHCore
+Subject: [PATCH] spi: spidev: add LK IHC Visual Controller wired-I/O coprocessor
+
+The wired I/O coprocessor on the LK IHC Visual Controller (Kerlink Firefox,
+AT91SAM9G20) is driven from userspace over spidev, as on the stock firmware.
+
+--- a/drivers/spi/spidev.c	2026-12-20 14:59:35.709892089 +0100
++++ b/drivers/spi/spidev.c	2026-12-20 14:59:35.717154808 +0100
+@@ -693,6 +693,7 @@
+ 	{ .name = /* lineartechnology */ "ltc2488" },
+ 	{ .name = /* lwn */ "bk4" },
+ 	{ .name = /* lwn */ "bk4-spi" },
++	{ .name = /* lk */ "ihc-wired-io" },
+ 	{ .name = /* menlo */ "m53cpld" },
+ 	{ .name = /* micron */ "spi-authenta" },
+ 	{ .name = /* rohm */ "bh2228fv" },
+@@ -726,6 +727,7 @@
+ 	{ .compatible = "lineartechnology,ltc2488", .data = &spidev_of_check },
+ 	{ .compatible = "lwn,bk4", .data = &spidev_of_check },
+ 	{ .compatible = "lwn,bk4-spi", .data = &spidev_of_check },
++	{ .compatible = "lk,ihc-wired-io", .data = &spidev_of_check },
+ 	{ .compatible = "menlo,m53cpld", .data = &spidev_of_check },
+ 	{ .compatible = "micron,spi-authenta", .data = &spidev_of_check },
+ 	{ .compatible = "rohm,bh2228fv", .data = &spidev_of_check },

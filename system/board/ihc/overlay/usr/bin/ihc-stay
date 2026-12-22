@@ -1,0 +1,4 @@
+#!/bin/sh
+# ihc-stay: obsolete. The 6.18 session timer was removed (2026-12-20); the
+# system stays on 6.18 until it is rebooted (`ihc-stock` returns to stock).
+echo "no session timer: staying on 6.18 until reboot (ihc-stock returns to stock)"

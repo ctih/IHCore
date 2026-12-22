@@ -1,0 +1,62 @@
+#!/bin/sh
+# ihc-stock [reason]: shut 6.18 down cleanly and reboot (plain `reboot` does
+# nothing here: PID 1 is the /init script). What boots next is up to U-Boot:
+# with the new U-Boot on the stick that is 6.18 again; without the stick, or
+# after an old-layout boot (stick disarmed by /init), it is the stock system.
+reason=${1:-manual}
+cd /
+say() { echo "ihc-stock: $*"; echo "IHC dev: $*" > /dev/kmsg; }
+mounted() { grep -q " $1 " /proc/mounts; }
+
+# PIDs that keep mount point $1 busy (program file, cwd, open or mapped files)
+holders() {
+	for p in /proc/[0-9]*; do
+		[ "${p#/proc/}" = $$ ] && continue
+		if ls -l $p/exe $p/cwd $p/root $p/fd 2>/dev/null | grep -qE -- "-> $1(/|\$)" ||
+		   grep -q " $1/" $p/maps 2>/dev/null; then
+			echo ${p#/proc/}
+		fi
+	done
+}
+
+# Unmount $1. If busy: name the programs that hold it, end them, try again.
+# Last resort: read-only, so the file system is still clean at the reset.
+release() {
+	mounted $1 || return 0
+	umount $1 2>/dev/null && return 0
+	for sig in TERM KILL; do
+		for pid in $(holders $1); do
+			say "$1 busy: $pid $(cat /proc/$pid/comm 2>/dev/null), SIG$sig"
+			kill -$sig $pid 2>/dev/null
+		done
+		n=0
+		while [ $n -lt 5 ]; do
+			umount $1 2>/dev/null && { say "$1 unmounted"; return 0; }
+			sleep 1; n=$((n+1))
+		done
+	done
+	sync
+	if mount -o remount,ro $1; then
+		say "$1 still busy: switched to read-only"
+	else
+		say "$1 still busy, and read-only FAILED"
+	fi
+}
+
+say "shutting down ($reason)"
+for l in led-red led-blue; do echo none > /sys/class/leds/$l/trigger 2>/dev/null; done
+echo 0 > /sys/class/leds/led-red/brightness 2>/dev/null
+echo 255 > /sys/class/leds/led-blue/brightness 2>/dev/null
+# ihcd: stop it cleanly (SIGTERM -> it saves state and magic-closes the watchdog)
+say "$(/usr/bin/ihc-ihcd stop 2>&1 | tail -1)"
+killall mdev ihcrecovery 2>/dev/null
+sync
+for m in /mnt/fsuser-1 /mnt/stick /lib/modules/$(uname -r) /mnt/mmcblk0p1; do
+	release $m
+done
+sync
+# IHC_NOREBOOT=1: only for testing the shutdown part
+[ -n "$IHC_NOREBOOT" ] && { say "IHC_NOREBOOT set: not rebooting"; exit 0; }
+say "rebooting"
+sleep 1
+reboot -f

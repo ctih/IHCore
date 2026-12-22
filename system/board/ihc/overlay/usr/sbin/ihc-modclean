@@ -1,0 +1,47 @@
+#!/bin/sh
+# ihc: unload drivers nothing uses any more, after a device was unplugged.
+# mdev runs this on every device removal (/etc/mdev.conf), the mirror of the
+# modprobe it runs on every device addition.
+#
+# A module is removed only if mdev could load it again (it is in this
+# kernel's modules.dep, i.e. the SD card's driver library), it is a device
+# driver with no device bound, and nothing uses it (refcount 0). modprobe -r
+# then also removes its dependencies that became unused. USB gadget modules
+# (the usb0 lifeline) and drivers kept in ihcd's Driver Manager are never
+# touched.
+LOCK=/run/ihc-modclean.lock
+mkdir "$LOCK" 2>/dev/null || exit 0 # one cleaner at a time; it covers all
+trap 'rmdir "$LOCK"' EXIT
+sleep 2 # let every interface of the device go first
+
+DEP=/lib/modules/$(uname -r)/modules.dep
+[ -f "$DEP" ] || exit 0
+
+bound() { # $1 = module: does any of its drivers have a device?
+	for d in /sys/module/$1/drivers/*; do
+		for e in "$d"/*; do
+			[ -L "$e" ] || continue
+			[ "${e##*/}" = module ] && continue
+			return 0
+		done
+	done
+	return 1
+}
+
+again=1
+while [ $again = 1 ]; do
+	again=0
+	while read -r m size refs rest; do
+		[ "$refs" = 0 ] || continue
+		case "$m" in g_*|usb_f_*|u_ether|u_serial|libcomposite) continue ;; esac
+		[ -d "/sys/module/$m/drivers" ] || continue
+		bound "$m" && continue
+		pat=$(echo "$m" | sed 's/[_-]/[_-]/g')
+		grep -q "/$pat\.ko[^:]*:" "$DEP" || continue
+		if modprobe -r "$m" 2>/dev/null; then
+			echo "ihc-modclean: unloaded $m (device gone)" > /dev/kmsg
+			again=1
+		fi
+	done < /proc/modules
+done
+exit 0

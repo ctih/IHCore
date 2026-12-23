@@ -26,6 +26,8 @@ const (
 	// SwitchCmd changes between the two (`ihc-switch java|ihcd`): it copies the
 	// project, sets the flag and restarts the daemon. It exists only on 6.18.
 	SwitchCmd = "/usr/bin/ihc-switch"
+	// DaemonCmd starts, stops and restarts the daemon on 6.18.
+	DaemonCmd = "/usr/bin/ihc-ihcd"
 	// RunCmd prepares the chroot and becomes the java process.
 	RunCmd = "/usr/bin/ihc-java"
 	// Heartbeat is the FIFO Java sees as its /dev/watchdog.
@@ -65,7 +67,7 @@ func Switch(to, storage string) error {
 	case to == "java" && !st.Installed:
 		return errors.New("the stock Java files are not installed")
 	}
-	return startDetached(SwitchCmd, to)
+	return StartDetached(SwitchCmd, to)
 }
 
 // Proc is a running Java process.

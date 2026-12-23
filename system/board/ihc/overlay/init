@@ -137,9 +137,11 @@ ifconfig eth0 up
 ifplugd -i eth0 -I -u 0 -d 2 -r /etc/ifplugd/ifplugd.action
 
 # --- 3. SSH: key only, no passwords ---------------------------------------
-# The key is put in at build time (system/board/ihc/authorized_keys). Without
-# one the web page still works, but nobody can log in with SSH.
+# The key is chosen on the web page (System) and kept on the data area, or put in
+# at build time (system/board/ihc/authorized_keys). Without one the web page still
+# works, but nobody can log in with SSH.
 mkdir -p /root/.ssh; chmod 700 /root /root/.ssh
+[ -f /mnt/fsuser-1/ihc/ssh/authorized_keys ] && cp /mnt/fsuser-1/ihc/ssh/authorized_keys /root/.ssh/authorized_keys
 if [ -f /root/.ssh/authorized_keys ]; then chmod 600 /root/.ssh/authorized_keys
 else echo "IHC dev: no SSH key in this image, SSH login is not possible" > /dev/kmsg; fi
 # Buildroot makes /etc/dropbear -> /var/run/dropbear (= /run/dropbear here);

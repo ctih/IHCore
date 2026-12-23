@@ -84,9 +84,10 @@ The Linux system has its own build: see [`system/README.md`](system/README.md).
 - With the new Linux system from a USB stick: [`system/README.md`](system/README.md)
 
 Settings are made on the web page and stored on the controller in `ihc.conf`.
-[`configs/ihc.conf.example`](configs/ihc.conf.example) describes them all. The first login
-is admin / admin: change it before the controller is on your network. Passwords belong on
-the controller, never in this repository.
+[`configs/ihc.conf.example`](configs/ihc.conf.example) describes them all. The first time, the
+web page starts with a short guide that asks for a password; until one is chosen nothing
+else can be reached over the network. Passwords belong on the controller, never in this
+repository.
 
 `ihcd` feeds the hardware watchdog: a program that crashes or was damaged in transfer
 restarts the controller. Check the md5 sum of a new binary before starting it; the install

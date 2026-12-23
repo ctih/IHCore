@@ -201,6 +201,16 @@ type Options struct {
 	ProjectSaveFn   func(xml string) error          // replace whole project (upload)
 	ProjectRenameFn func(id int, name string) error // rename one resource
 
+	// First-start guide, loading a project from the controller or a stick, SSH key.
+	// All optional.
+	SetupFn          func() SetupView
+	SetupDoFn        func(p SetupPatch, trusted bool) error // trusted: USB, or logged in
+	ProjectSourcesFn func() any                             // projects that can be loaded
+	ProjectLoadFn    func(id string) error                  // store one of them
+	RestartFn        func() error                           // restart the daemon; may return ErrRestartByHand
+	SSHFn            func() any
+	SSHSetFn         func(key string) error
+
 	// Output control (Control tab) and Home Assistant exposure. All optional.
 	OutputsFn func() any // physical outputs + on/off state
 	// OutputSetFn drives one output on/off; level (percent) is for dimmers, may be nil
@@ -289,6 +299,10 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/project/download", s.handleProjectDownload)
 	mux.HandleFunc("/api/project/upload", s.handleProjectUpload)
 	mux.HandleFunc("/api/project/rename", s.handleProjectRename)
+	mux.HandleFunc("/api/project/load", s.handleProjectLoad)
+	mux.HandleFunc("/api/setup", s.handleSetup)
+	mux.HandleFunc("/api/restart", s.handleRestart)
+	mux.HandleFunc("/api/ssh", s.handleSSH)
 	mux.HandleFunc("/api/outputs", s.handleOutputs)
 	mux.HandleFunc("/api/outputs/set", s.handleOutputSet)
 	mux.HandleFunc("/api/ha/entities", s.handleHAEntities)
@@ -577,7 +591,7 @@ func (s *Server) handleProjectDownload(w http.ResponseWriter, _ *http.Request) {
 
 // handleProjectUpload replaces the whole project with an uploaded .vis file (raw
 // request body). The callback validates, backs up and stores it; it takes effect
-// on the next controller restart.
+// when the daemon restarts (/api/restart).
 func (s *Server) handleProjectUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -1072,8 +1086,12 @@ func (s *Server) withAuth(h http.Handler) http.Handler {
 		s.mu.Lock()
 		a := s.auth
 		s.mu.Unlock()
-		if a.user == "" { // no credentials set — can only be fixed over USB
-			http.Error(w, "set a web login over the USB connection first", http.StatusForbidden)
+		if a.user == "" || a.pass == "" { // no password chosen yet
+			if s.openForSetup(r) {
+				h.ServeHTTP(w, r)
+				return
+			}
+			http.Error(w, "choose a password in the web interface first (always possible over the USB connection)", http.StatusForbidden)
 			return
 		}
 		u, p, ok := r.BasicAuth()

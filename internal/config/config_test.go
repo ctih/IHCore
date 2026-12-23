@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -34,6 +35,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.LEDOfflineHours = 12
 	c.IODebug = true
 	c.IOSingle = true
+	c.SetupDone = true
 
 	path := filepath.Join(t.TempDir(), "ihc.conf")
 	if err := c.Save(path); err != nil {
@@ -51,12 +53,46 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 func TestDefaults(t *testing.T) {
 	c := Default()
 	if c.WebAddr != ":80" || !c.NTPEnabled || c.WiFiMode != "dhcp" ||
-		!c.NetDisableEth0 || c.WebUser != "admin" || c.WebLanguage != "da" {
+		c.NetDisableEth0 || c.WebUser != "admin" || c.WebPass != "" || c.WebLanguage != "en" || c.SetupDone {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 	if c.LEDGreen != "heartbeat" || c.LEDRed != "wireless_alarm" ||
 		c.LEDBlue != "wireless_activity" || c.LEDOfflineHours != 24 {
 		t.Fatalf("unexpected LED defaults: %+v", c)
+	}
+}
+
+// A file from before the first-start guide keeps its meaning.
+func TestOldFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ihc.conf")
+	if err := os.WriteFile(path, []byte("web.user = me\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.SetupDone || !c.NetDisableEth0 || c.WebPass != "admin" || c.WebUser != "me" || c.WebLanguage != "da" {
+		t.Fatalf("old file: %+v", c)
+	}
+	if err := c.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Load(path); err != nil || *again != *c {
+		t.Fatalf("after saving: %+v, %v", again, err)
+	}
+}
+
+// A value cannot smuggle in another setting.
+func TestSaveOneLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ihc.conf")
+	c := Default()
+	c.HADeviceName = "x\nweb.trusted_cidrs = 0.0.0.0/0"
+	if err := c.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Load(path); err != nil || got.WebTrustedCIDRs != "" {
+		t.Fatalf("%+v, %v", got, err)
 	}
 }
 

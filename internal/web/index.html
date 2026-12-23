@@ -141,6 +141,23 @@
   /* project tree + editor */
   .proj-tools{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
   #proj_filter{flex:1 1 220px;min-width:180px}
+  #guide{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:24px 14px}
+  #guide[hidden],main[hidden]{display:none}
+  .gd{max-width:640px;margin:0 auto}
+  .gd-head{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;margin:4px 2px 16px}
+  .gd-dots{display:flex;gap:6px;margin-left:auto}
+  .gd-dots i{width:9px;height:9px;border-radius:50%;background:var(--bar)}
+  .gd-dots i.on{background:var(--accent)}
+  .gd h3{margin:0 0 6px;font-size:17px}
+  .gd p{margin:0 0 14px;color:var(--muted);line-height:1.5}
+  .gd-lang{display:flex;gap:10px;flex-wrap:wrap}
+  .gd-lang button{flex:1 1 180px;padding:14px;font-size:16px}
+  .gd-nav{display:flex;gap:10px;align-items:center;margin-top:18px}
+  .gd-nav .spacer{flex:1}
+  .src-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
+  .src-row .src-n{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+  .src-row .src-n small{display:block;color:var(--muted)}
+  .proj-banner button{margin-left:10px}
   .proj-banner{margin:10px 0 4px;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:500;
     background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--fg)}
   .proj-tree{display:flex;flex-direction:column;gap:7px;margin-top:10px}
@@ -353,6 +370,30 @@
   <button id="theme" class="iconbtn" title="Theme">🌙</button>
 </header>
 
+<div id="guide" hidden>
+  <div class="gd">
+    <div class="gd-head"><span id="gd_logo"></span>{{BRAND}}<span class="gd-dots" id="gd_dots"></span></div>
+    <div class="card"><div class="body">
+      <div data-step="lang"><h3 data-i18n="gd_lang_h">Welcome</h3><p data-i18n="gd_lang_p">Choose a language.</p>
+        <div class="gd-lang"><button id="gd_en">English</button><button id="gd_da">Dansk</button></div></div>
+      <div data-step="pass"><h3 data-i18n="gd_pass_h">Choose a password</h3>
+        <p data-i18n="gd_pass_p">At least 8 characters. It protects this web page on your network. Over the USB cable no login is needed, so you can always get back in that way.</p>
+        <form id="gd_form">
+          <div class="frow"><label for="gd_user" data-i18n="login_user">Login user</label><input type="text" id="gd_user" autocomplete="username"></div>
+          <div class="frow"><label for="gd_p1" data-i18n="login_pass">Login password</label><input type="password" id="gd_p1" autocomplete="new-password"></div>
+          <div class="frow"><label for="gd_p2" data-i18n="gd_again">Repeat password</label><input type="password" id="gd_p2" autocomplete="new-password"></div>
+          <button type="submit" hidden></button>
+        </form></div>
+      <div data-step="net"><h3 data-i18n="gd_net_h">Network</h3>
+        <p data-i18n="gd_net_p">A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under Network.</p>
+        <div id="gd_net"></div></div>
+      <div data-step="proj"><h3 data-i18n="gd_proj_h">Project</h3><p id="gd_proj_p" role="status"></p><div id="gd_src"></div></div>
+      <div data-step="end"><h3 data-i18n="gd_end_h">Ready</h3><p id="gd_end_p"></p></div>
+      <div class="gd-nav"><button class="sec" id="gd_back" data-i18n="gd_back">Back</button><span class="msg err" id="gd_msg"></span><span class="spacer"></span><button id="gd_next" data-i18n="gd_next">Next</button></div>
+    </div></div>
+  </div>
+</div>
+
 <main>
   <nav class="tabbar" id="tabbar">
     <button class="tabbtn" data-tabsel="dashboard">
@@ -451,7 +492,7 @@
         <div class="stat"><div class="k" data-i18n="proj_programs">Programs</div><div class="v" id="proj_programs">—</div></div>
       </div>
       <div class="hint" data-i18n="proj_edit_hint">Click a resource name to rename it. Edits are saved to the project file and take effect after a restart.</div>
-      <div id="proj_banner" class="proj-banner" hidden data-i18n="proj_restart_note">Saved to the project file — restart the controller to apply the changes.</div>
+      <div id="proj_banner" class="proj-banner" hidden><span data-i18n="proj_restart_note">Saved to the project file. It is used after a restart.</span><button id="proj_restart" data-i18n="proj_restart">Restart now</button></div>
       <div class="proj-tools">
         <input id="proj_filter" type="text" data-i18n-ph="proj_filter_ph" placeholder="Filter by name or address…">
         <button class="sec" id="proj_expand" data-i18n="proj_expand">Expand all</button>
@@ -460,10 +501,17 @@
       </div>
       <div class="proj-tools">
         <button class="sec" id="proj_download" data-i18n="proj_download">Download .vis</button>
-        <button class="sec" id="proj_upload_btn" data-i18n="proj_upload">Upload .vis…</button>
-        <input type="file" id="proj_upload" accept=".vis,.xml,application/xml,text/xml" hidden>
+        <button class="sec" id="proj_load_btn" data-i18n="proj_load">Load another project…</button>
         <span class="msg" id="proj_io_msg"></span>
       </div>
+      <div id="proj_src_home" hidden><div id="proj_src">
+        <div class="hint" data-i18n="src_note">Projects found in the controller, on its SD card and on USB sticks. The current project is kept as a copy.</div>
+        <div id="src_list"></div>
+        <div class="src-row"><span class="src-n" data-i18n="src_pc">From this computer</span>
+          <button class="sec" id="proj_upload_btn" data-i18n="src_pick">Choose .vis file…</button>
+          <input type="file" id="proj_upload" accept=".vis,.xml,.gz,application/xml,text/xml" hidden></div>
+        <div class="actions"><button class="sec" id="src_again" data-i18n="src_again">Search again</button><span class="msg" id="src_msg" role="status"></span></div>
+      </div></div>
       <div id="proj_tree" class="proj-tree"></div>
     </div>
   </section>
@@ -638,6 +686,17 @@
     </div>
   </section>
 
+  <!-- SSH KEY -->
+  <section class="card" data-tab="system" id="sshcard">
+    <h2 data-i18n="ssh_title">SSH access</h2>
+    <div class="body">
+      <div class="hint" data-i18n="ssh_note">For experts: a command line on the controller. Only the owner of this key can log in (user root); without a key nobody can.</div>
+      <div class="netline" id="ssh_now"></div>
+      <div class="frow"><label for="ssh_key" data-i18n="ssh_key">Public key</label><input type="text" id="ssh_key" placeholder="ssh-ed25519 AAAA…" spellcheck="false" autocomplete="off"></div>
+      <div class="actions"><button id="ssh_save" data-i18n="save">Save</button><button class="sec" id="ssh_del" data-i18n="ssh_del">Remove key</button><span class="msg" id="msg_ssh"></span></div>
+    </div>
+  </section>
+
   <!-- STOCK JAVA -->
   <section class="card" data-tab="system" id="fwcard">
     <h2 data-i18n="fw_title">Stock Java</h2>
@@ -700,6 +759,25 @@ const JH = {'Content-Type':'application/json'};
 
 const I18N = {
   en:{
+    gd_lang_h:'Welcome',gd_lang_p:'Choose a language.',gd_pass_h:'Choose a password',
+    gd_pass_p:'At least 8 characters. It protects this web page on your network. Over the USB cable no login is needed, so you can always get back in that way.',
+    gd_again:'Repeat password',gd_differ:'The two passwords are not the same.',gd_short:'Use at least 8 characters.',
+    gd_net_h:'Network',gd_net_p:'A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under Network.',
+    gd_proj_h:'Project',gd_proj_ok:'The project %nis running, with %c inputs, outputs and other resources. You can go on, or load another one.',
+    gd_proj_run:'Reading the project that is already in the controller. This takes a few minutes. %p',
+    gd_proj_done:'Project found. The program restarts with it…',
+    gd_proj_none:'The controller holds no project. Load one here, or go on and do it later under Project.',
+    gd_proj_fail:'The project could not be used: %e. Load one here, or go on and do it later under Project.',
+    gd_end_h:'Ready',gd_end_p:'The controller runs from the USB stick. The original system in its internal storage is unchanged: without the stick it starts again.',gd_end_p2:'Everything is set up.',gd_end_none:'There is no project yet, so the controller does nothing in the house until you load one under Project.',
+    gd_back:'Back',gd_next:'Next',gd_finish:'Finish',
+    proj_load:'Load another project…',proj_restart:'Restart now',proj_restarting:'Restarting…',proj_byhand:'Saved. Restart the controller to use it.',proj_running:'The new project is running.',
+    src_note:'Projects found in the controller, on its SD card and on USB sticks. The current project is kept as a copy.',
+    src_flash:'The controller’s internal storage',src_flash_note:'the project of the original system',
+    src_sd:'SD card',src_stick:'this USB stick',src_usb:'other USB stick',src_none:'No .vis files found on an SD card or USB stick.',
+    src_pc:'From this computer',src_pick:'Choose .vis file…',src_load:'Load',src_again:'Search again',src_search:'Searching…',src_reading:'Reading… %p',
+    src_confirm:'Load “%f” instead of the current project? The house is not controlled for a moment while the program restarts.',
+    ssh_title:'SSH access',ssh_note:'For experts: a command line on the controller. Only the owner of this key can log in (user root); without a key nobody can.',
+    ssh_key:'Public key',ssh_del:'Remove key',ssh_none:'No key: SSH login is off.',ssh_now:'Allowed:',ssh_confirm:'Remove the key? Nobody can log in with SSH then.',
     tab_dashboard:'Dashboard',tab_network:'Network',tab_wireless:'IHC Wireless',tab_automation:'Automation',
     tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
@@ -716,16 +794,16 @@ const I18N = {
     proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
     proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
     proj_edit_hint:'Click a resource name to rename it. Edits are saved to the project file and take effect after a restart.',
-    proj_restart_note:'Saved to the project file — restart the controller to apply the changes.',
+    proj_restart_note:'Saved to the project file. It is used after a restart.',
     proj_rename_tip:'Click to rename',proj_rename_fail:'Rename failed:',
     proj_expand:'Expand all',proj_collapse:'Collapse all',
-    proj_download:'Download .vis',proj_upload:'Upload .vis…',
-    proj_upload_confirm:'Replace the whole project with “%f”? A backup is kept and the controller must be restarted to apply it.',
-    proj_uploading:'Uploading…',proj_uploaded:'Uploaded — restart the controller to apply.',proj_upload_fail:'Upload failed:',
+    proj_download:'Download .vis',
+    proj_upload_confirm:'Replace the whole project with “%f”? The current one is kept as a copy. The house is not controlled for a moment while the program restarts.',
+    proj_uploading:'Uploading…',proj_upload_fail:'Upload failed:',
     network:'Network / WiFi',wifi_enable:'Enable WiFi',ssid:'Network name (SSID)',password:'Password',
     ipmode:'IP mode',dhcp:'Automatic (DHCP)',static:'Static',ipaddr:'IP address',netmask:'Netmask',
     gateway:'Gateway',dns:'DNS',disable_eth0:'Disable wired port (eth0)',
-    eth0_note:'The onboard wired port is unreliable on this unit; keep it disabled unless you need it.',
+    
     wo_title:'Wired outputs',wo_single:'Send only the output that changes',
     wo_note:'Off: every change sends the state of all 128 outputs, as the original software does. On: a change sends only the output that switches. Several changes at once still go together.',
     time:'Time (NTP)',ntp_enable:'Sync clock over the internet',ntp_servers:'Servers',
@@ -856,6 +934,25 @@ const I18N = {
     drvst_loaded:'Loaded',drvst_unloaded:'Not loaded',drvst_quarantined:'Quarantined',drvst_unmanaged:'Loaded',drvst_archived:'Removed'
   },
   da:{
+    gd_lang_h:'Velkommen',gd_lang_p:'Vælg et sprog.',gd_pass_h:'Vælg en adgangskode',
+    gd_pass_p:'Mindst 8 tegn. Den beskytter denne webside på dit netværk. Via USB-kablet kræves intet login, så du kan altid komme ind igen den vej.',
+    gd_again:'Gentag adgangskode',gd_differ:'De to adgangskoder er ikke ens.',gd_short:'Brug mindst 8 tegn.',
+    gd_net_h:'Netværk',gd_net_p:'Et netværkskabel virker af sig selv. Til WiFi: sæt en USB-WiFi-adapter i, søg og opret forbindelse her. Du kan også lade netværket være nu og gøre det senere under Netværk.',
+    gd_proj_h:'Projekt',gd_proj_ok:'Projektet %nkører med %c indgange, udgange og andre ressourcer. Du kan gå videre eller indlæse et andet.',
+    gd_proj_run:'Læser det projekt, der allerede ligger i controlleren. Det tager nogle minutter. %p',
+    gd_proj_done:'Projektet er fundet. Programmet genstarter med det…',
+    gd_proj_none:'Der er intet projekt i controlleren. Indlæs et her, eller gå videre og gør det senere under Projekt.',
+    gd_proj_fail:'Projektet kunne ikke bruges: %e. Indlæs et her, eller gå videre og gør det senere under Projekt.',
+    gd_end_h:'Klar',gd_end_p:'Controlleren kører fra USB-nøglen. Det originale system i det interne lager er uændret: uden nøglen starter det igen.',gd_end_p2:'Alt er sat op.',gd_end_none:'Der er intet projekt endnu, så controlleren styrer ikke noget i huset, før du indlæser et under Projekt.',
+    gd_back:'Tilbage',gd_next:'Næste',gd_finish:'Afslut',
+    proj_load:'Indlæs et andet projekt…',proj_restart:'Genstart nu',proj_restarting:'Genstarter…',proj_byhand:'Gemt. Genstart controlleren for at bruge det.',proj_running:'Det nye projekt kører.',
+    src_note:'Projekter fundet i controlleren, på dens SD-kort og på USB-nøgler. Det nuværende projekt gemmes som kopi.',
+    src_flash:'Controllerens interne lager',src_flash_note:'det originale systems projekt',
+    src_sd:'SD-kort',src_stick:'denne USB-nøgle',src_usb:'anden USB-nøgle',src_none:'Ingen .vis-filer fundet på SD-kort eller USB-nøgle.',
+    src_pc:'Fra denne computer',src_pick:'Vælg .vis-fil…',src_load:'Indlæs',src_again:'Søg igen',src_search:'Søger…',src_reading:'Læser… %p',
+    src_confirm:'Indlæs “%f” i stedet for det nuværende projekt? Huset styres ikke et øjeblik, mens programmet genstarter.',
+    ssh_title:'SSH-adgang',ssh_note:'For eksperter: en kommandolinje på controlleren. Kun ejeren af denne nøgle kan logge ind (bruger root); uden nøgle kan ingen.',
+    ssh_key:'Offentlig nøgle',ssh_del:'Fjern nøgle',ssh_none:'Ingen nøgle: SSH-login er slået fra.',ssh_now:'Tilladt:',ssh_confirm:'Fjern nøglen? Så kan ingen logge ind med SSH.',
     tab_dashboard:'Oversigt',tab_network:'Netværk',tab_wireless:'IHC Wireless',tab_automation:'Automatik',
     tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
@@ -872,16 +969,16 @@ const I18N = {
     proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
     proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
     proj_edit_hint:'Klik på et ressourcenavn for at omdøbe det. Ændringer gemmes i projektfilen og træder i kraft efter en genstart.',
-    proj_restart_note:'Gemt i projektfilen — genstart controlleren for at anvende ændringerne.',
+    proj_restart_note:'Gemt i projektfilen. Det bruges efter en genstart.',
     proj_rename_tip:'Klik for at omdøbe',proj_rename_fail:'Omdøbning mislykkedes:',
     proj_expand:'Fold alle ud',proj_collapse:'Fold alle sammen',
-    proj_download:'Hent .vis',proj_upload:'Upload .vis…',
-    proj_upload_confirm:'Erstat hele projektet med “%f”? Der beholdes en sikkerhedskopi, og controlleren skal genstartes for at anvende det.',
-    proj_uploading:'Uploader…',proj_uploaded:'Uploadet — genstart controlleren for at anvende.',proj_upload_fail:'Upload mislykkedes:',
+    proj_download:'Hent .vis',
+    proj_upload_confirm:'Erstat hele projektet med “%f”? Det nuværende gemmes som kopi. Huset styres ikke et øjeblik, mens programmet genstarter.',
+    proj_uploading:'Uploader…',proj_upload_fail:'Upload mislykkedes:',
     network:'Netværk / WiFi',wifi_enable:'Aktivér WiFi',ssid:'Netværksnavn (SSID)',password:'Adgangskode',
     ipmode:'IP-tilstand',dhcp:'Automatisk (DHCP)',static:'Statisk',ipaddr:'IP-adresse',netmask:'Netmaske',
     gateway:'Gateway',dns:'DNS',disable_eth0:'Deaktivér kabelport (eth0)',
-    eth0_note:'Den indbyggede kabelport er ustabil på denne enhed; lad den være deaktiveret, medmindre du har brug for den.',
+    
     wo_title:'Kablede udgange',wo_single:'Send kun den udgang, der ændres',
     wo_note:'Fra: hver ændring sender tilstanden for alle 128 udgange, som den originale software gør. Til: en ændring sender kun den udgang, der skifter. Flere ændringer på én gang sendes stadig samlet.',
     time:'Tid (NTP)',ntp_enable:'Synkronisér uret via internettet',ntp_servers:'Servere',
@@ -1012,6 +1109,7 @@ const I18N = {
     drvst_loaded:'Indlæst',drvst_unloaded:'Ikke indlæst',drvst_quarantined:'I karantæne',drvst_unmanaged:'Indlæst',drvst_archived:'Fjernet'
   }
 };
+let booted = false; // the normal page is running, not the first-start guide
 let LANG = localStorage.getItem('ihc_lang') || 'en';
 const t = k => (I18N[LANG] && I18N[LANG][k]) || (I18N.en[k] ?? k);
 
@@ -1030,6 +1128,7 @@ function applyLang(){
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder = t(el.getAttribute('data-i18n-ph')); });
   $('lang').value = LANG;
   populateLED();
+  if (!booted) return; // the guide is showing
   // JS-rendered wireless cards hold t()-localized labels; force them to rebuild
   // in the new language (feed re-localizes itself each poll).
   wlCardSig = '';
@@ -1275,10 +1374,82 @@ $('proj_upload').addEventListener('change', async ()=>{
   try{
     const r=await fetch('api/project/upload',{method:'POST',body:f});
     if(!r.ok) throw new Error(await r.text());
-    $('proj_io_msg').textContent=t('proj_uploaded'); projDirty();
+    await restartDaemon($('proj_io_msg'));
   }catch(err){ $('proj_io_msg').textContent=t('proj_upload_fail')+' '+String(err.message||err); }
   $('proj_upload').value='';
 });
+
+// Loading a project that is already in the controller or on a card or stick.
+const pct=p=>p&&p.bytes_total?Math.floor(100*p.bytes_done/p.bytes_total)+' %':'';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function loadSources(){
+  const box=$('src_list'); $('src_msg').className='msg'; $('src_msg').textContent=t('src_search');
+  let l=[]; try{ l=await getJSON('api/project/load'); }catch(e){}
+  $('src_msg').textContent=''; box.innerHTML='';
+  l.forEach(x=>{
+    const row=document.createElement('div'); row.className='src-row';
+    const name=x.place==='flash'?t('src_flash'):x.name;
+    const info=x.place==='flash'?t('src_flash_note'):t('src_'+x.place)+(x.time?' · '+new Date(x.time).toLocaleDateString(locale()):'')+' · '+fmtBytes(x.size);
+    row.innerHTML=`<span class="src-n">${esc(name)}<small>${esc(info)}</small></span><button class="sec">${esc(t('src_load'))}</button>`;
+    row.querySelector('button').onclick=()=>loadSource(x.id,name);
+    box.appendChild(row);
+  });
+  if(!l.some(x=>x.place!=='flash')){ const d=document.createElement('div'); d.className='msg'; d.textContent=t('src_none'); box.appendChild(d); }
+}
+async function loadSource(id,name){
+  if(!confirm(t('src_confirm').replace('%f',name))) return;
+  const m=$('src_msg'), btns=[...$('proj_src').querySelectorAll('button')];
+  btns.forEach(b=>b.disabled=true); m.className='msg'; m.textContent=t('src_reading').replace('%p','');
+  const tick=setInterval(async()=>{ try{ const s=await getJSON('api/setup'); if(reading) m.textContent=t('src_reading').replace('%p',pct(s.project)); }catch(e){} },2000);
+  let reading=true;
+  try{
+    const r=await fetch('api/project/load',{method:'POST',headers:JH,body:JSON.stringify({id})});
+    reading=false; clearInterval(tick);
+    if(!r.ok) throw new Error(await r.text());
+    await restarted(await r.json(),m);
+  }catch(e){ m.className='msg err'; m.textContent=t('failed')+(e.message||e); }
+  finally{ reading=false; clearInterval(tick); btns.forEach(b=>b.disabled=false); }
+}
+async function restartDaemon(m){
+  const r=await fetch('api/restart',{method:'POST'});
+  if(!r.ok) throw new Error(await r.text());
+  await restarted(await r.json(),m);
+}
+// Wait until the program answers again after a restart.
+async function restarted(res,m){
+  m.className='msg';
+  if(!res.restarting){ m.textContent=t('proj_byhand'); return; }
+  m.textContent=t('proj_restarting');
+  let before=null; try{ before=(await getJSON('api/status')).started_at; }catch(e){}
+  for(let i=0;i<60;i++){
+    await sleep(2000);
+    try{ if((await getJSON('api/status')).started_at!==before){
+      m.className='msg ok'; m.textContent=t('proj_running'); $('proj_banner').hidden=true;
+      if(booted){ loadStatus(); if(TAB==='project') loadProject(); } return; } }catch(e){}
+  }
+  throw new Error(t('proj_byhand'));
+}
+$('proj_load_btn').onclick=()=>{ const h=$('proj_src_home'); h.hidden=!h.hidden; if(!h.hidden) loadSources(); };
+$('src_again').onclick=loadSources;
+$('proj_restart').onclick=async()=>{ $('proj_restart').disabled=true;
+  try{ await restartDaemon($('proj_io_msg')); }catch(e){ $('proj_io_msg').textContent=t('failed')+(e.message||e); }
+  $('proj_restart').disabled=false; };
+
+/* ---------- SSH key ---------- */
+async function loadSSH(){
+  let s={}; try{ s=await getJSON('api/ssh'); }catch(e){}
+  if(!s.supported){ $('sshcard').remove(); return; }
+  showSSH(s);
+}
+function showSSH(s){ $('ssh_now').textContent=s.keys.length?t('ssh_now')+' '+s.keys.join(', '):t('ssh_none'); $('ssh_del').hidden=!s.keys.length; }
+async function setSSH(key){
+  const m=$('msg_ssh'); m.className='msg'; m.textContent=t('saving');
+  const r=await fetch('api/ssh',{method:'POST',headers:JH,body:JSON.stringify({key})});
+  if(!r.ok){ m.className='msg err'; m.textContent=await r.text(); return; }
+  m.className='msg ok'; m.textContent=t('saved'); $('ssh_key').value=''; showSSH(await r.json());
+}
+$('ssh_save').onclick=()=>{ if($('ssh_key').value.trim()) setSSH($('ssh_key').value); };
+$('ssh_del').onclick=()=>{ if(confirm(t('ssh_confirm'))) setSSH(''); };
 
 /* ---------- control (lights / outlets) ---------- */
 let ctlData=null, ctlSig=null, ctlPending={};
@@ -1829,13 +2000,12 @@ function fillStatic(wrap,a){
   const modeSel=wrap.querySelector('.ad-mode'), statBox=wrap.querySelector('.ad-static');
   if(modeSel&&statBox) modeSel.addEventListener('change',()=>{ statBox.hidden=modeSel.value!=='static'; });
 }
-// eth0: enable/disable + DHCP/static (known-bad onboard port).
+// eth0, the built-in port: enable/disable + DHCP/static.
 function toggleForm(a){
   const wrap=document.createElement('div'); wrap.className='ad-cfg';
   wrap.innerHTML=
     `<div class="frow"><label class="switch"><input type="checkbox" class="ad-en" ${a.enabled?'checked':''}><span class="track"></span></label><span>${t('ad_enable')}</span></div>`
    +ipModeRow(a.mode==='static')
-   +`<div class="hint">${t('eth0_note')}</div>`
    +`<div class="actions"><button class="ad-save">${t('save')}</button><span class="msg ad-msg"></span></div>`;
   fillStatic(wrap,a);
   wrap.querySelector('.ad-save').addEventListener('click',()=>saveAdapterBody(
@@ -2273,8 +2443,81 @@ function updateCtlCounts(){
     $('ctl_count').textContent = t('ctl_summary').replace('%on',on).replace('%n',n); }
 }
 
+/* ---------- first-start guide ---------- */
+const GD=['lang','pass','net','proj','end'];
+let gd=null, gdAt=0, gdTimer=0;
+function gdShow(i){
+  gdAt=i; const step=GD[i];
+  document.querySelectorAll('#guide [data-step]').forEach(d=>{ d.hidden=d.dataset.step!==step; });
+  $('gd_dots').innerHTML=GD.map((_,n)=>`<i class="${n<=i?'on':''}"></i>`).join('');
+  $('gd_msg').textContent=''; clearTimeout(gdTimer);
+  $('gd_back').hidden=i===0; $('gd_next').hidden=step==='lang';
+  $('gd_next').textContent=t(step==='end'?'gd_finish':'gd_next');
+  // The adapter list and the project list are the ones of the normal page.
+  if(step==='net'){ $('gd_net').appendChild($('adapters')); loadAdapters(true); }
+  if(step==='end'){
+    const text=t(gd.stick?'gd_end_p':'gd_end_p2'); $('gd_end_p').textContent=text;
+    getJSON('api/setup').then(s=>{ if(!s.project.loaded && !['running','done'].includes(s.project.import)) $('gd_end_p').textContent=t('gd_end_none')+' '+(gd.stick?text:''); }).catch(()=>{});
+  }
+  if(step==='proj'){ $('gd_src').appendChild($('proj_src')); loadSources(); gdProject(); }
+  const f=document.querySelector('#guide [data-step="'+step+'"] input[type=password]'); if(f) f.focus();
+}
+async function gdProject(){
+  clearTimeout(gdTimer);
+  let p=null; try{ p=(await getJSON('api/setup')).project; }catch(e){}
+  if(GD[gdAt]!=='proj') return;
+  if(p) $('gd_proj_p').textContent=
+    p.loaded?t('gd_proj_ok').replace('%n',()=>p.name?'“'+p.name+'” ':'').replace('%c',p.resources):
+    p.import==='running'?t('gd_proj_run').replace('%p',pct(p)):
+    p.import==='done'?t('gd_proj_done'):
+    p.import==='failed'?t('gd_proj_fail').replace('%e',p.error):t('gd_proj_none');
+  gdTimer=setTimeout(gdProject,2000);
+}
+async function gdPost(body){
+  const r=await fetch('api/setup',{method:'POST',headers:JH,body:JSON.stringify(body)});
+  if(!r.ok) throw new Error((await r.text()).trim());
+}
+async function gdPassword(){
+  const user=$('gd_user').value.trim(), p=$('gd_p1').value;
+  if(!p && gd.password_set) return; // chosen earlier
+  if([...p].length<8) throw new Error(t('gd_short'));
+  if(p!==$('gd_p2').value) throw new Error(t('gd_differ'));
+  await gdPost({user,password:p,language:LANG});
+  gd.password_set=true;
+  // Let the browser remember the login, so that it does not ask right away.
+  await new Promise(done=>{ const x=new XMLHttpRequest(); x.onloadend=done; x.open('GET','api/setup',true,user,p); x.send(); });
+}
+async function gdNext(){
+  $('gd_next').disabled=true; $('gd_msg').textContent='';
+  try{
+    if(GD[gdAt]==='pass') await gdPassword();
+    if(GD[gdAt]==='end'){ await gdPost({done:true}); location.reload(); return; }
+    gdShow(gdAt+1);
+  }catch(e){ $('gd_msg').textContent=e.message||e; }
+  finally{ $('gd_next').disabled=false; }
+}
+function startGuide(s){
+  gd=s; $('guide').hidden=false; document.querySelector('main').hidden=true;
+  const logo=document.querySelector('header svg'); if(logo) $('gd_logo').appendChild(logo.cloneNode(true));
+  $('gd_user').value=s.user||'admin';
+  const pick=async l=>{ LANG=l; localStorage.setItem('ihc_lang',l); applyLang(); gdShow(1); };
+  $('gd_en').onclick=()=>pick('en'); $('gd_da').onclick=()=>pick('da');
+  $('gd_next').onclick=gdNext; $('gd_back').onclick=()=>gdShow(gdAt-1);
+  $('gd_form').onsubmit=e=>{ e.preventDefault(); gdNext(); };
+  if(!localStorage.getItem('ihc_lang')) LANG=(navigator.language||'').toLowerCase().startsWith('da')?'da':'en';
+  applyLang();
+  gdShow(s.password_set?2:0); // back here after a reload
+}
+
+(async function(){
+  let s=null; try{ s=await getJSON('api/setup'); }catch(e){}
+  if(s && !s.done) startGuide(s); else bootPage();
+})();
+function bootPage(){
+booted=true;
 applyLang();
 showTab(TAB);
+loadSSH();
 loadStatus(); loadSettings(); loadMetrics(); loadHolidays(); loadLeds(); loadFirmware();
 startEvents();
 setInterval(loadStatus,10000);
@@ -2285,6 +2528,7 @@ setInterval(refreshLogs,5000);
 setInterval(()=>{ if(TAB==='wireless') loadWireless(); },2000);
 setInterval(()=>{ if(TAB==='control') loadOutputs(); },5000);
 setInterval(()=>{ if(TAB==='drivers') loadDrivers(); },6000);
+}
 </script>
 </body>
 </html>

@@ -27,6 +27,7 @@ import (
 	"ihc-fw/internal/northbound"
 	"ihc-fw/internal/ntp"
 	"ihc-fw/internal/project"
+	"ihc-fw/internal/projsrc"
 	"ihc-fw/internal/runtime"
 	"ihc-fw/internal/stockjava"
 	"ihc-fw/internal/sysstat"
@@ -92,6 +93,13 @@ type App struct {
 	wifiMu   sync.Mutex           // serializes WiFi (re)connects: UI apply, boot, roaming
 	clockOK  bool                 // set true after the first successful NTP sync (drives the health LED)
 
+	// Starting without a project, loading another one (setup.go).
+	sources   *projsrc.Finder
+	restartFn func() error // restarts the daemon, nil = not possible
+	importMu  sync.Mutex   // guards imported
+	imported  importState
+	loadMu    sync.Mutex // one project load at a time
+
 	logRing *logbuf.Ring
 	ioRec   *logbuf.IORecorder
 	sampler *sysstat.Sampler
@@ -116,7 +124,7 @@ const ioWait = 10 * time.Second
 // log buffer shown in the web UI (may be nil).
 func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version string, out driver.OutputDriver, in driver.InputSource, wl Wireless, logRing *logbuf.Ring) *App {
 	a := &App{cfg: cfg, cfgPath: cfgPath, proj: p, storage: storageDir, version: version, wl: wl, logRing: logRing,
-		mqttKick: make(chan struct{}, 1)}
+		mqttKick: make(chan struct{}, 1), sources: projsrc.Box(), restartFn: restartDaemon}
 	a.ioRec = logbuf.NewIORecorder(500)
 	a.ioRec.SetEnabled(cfg.IODebug)
 	a.sampler = sysstat.New(storageDir)
@@ -192,6 +200,13 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		ProjectRawFn:     a.projectRaw,
 		ProjectSaveFn:    a.projectSave,
 		ProjectRenameFn:  a.projectRename,
+		ProjectSourcesFn: a.projectSources,
+		ProjectLoadFn:    a.projectLoad,
+		RestartFn:        a.restart,
+		SetupFn:          a.setupView,
+		SetupDoFn:        a.setupDo,
+		SSHFn:            a.sshView,
+		SSHSetFn:         a.sshSet,
 		OutputsFn:        a.outputs,
 		OutputSetFn:      a.setOutput,
 		HAEntitiesFn:     a.haEntities,
@@ -403,6 +418,10 @@ func (a *App) settingsView() web.SettingsView {
 func (a *App) applySettings(p web.SettingsPatch) (web.ApplyResult, error) {
 	a.mu.Lock()
 	c := a.cfg
+	if err := checkWebPatch(c, p); err != nil {
+		a.mu.Unlock()
+		return web.ApplyResult{}, err
+	}
 
 	var netChg, ntpChg, mqttChg, holChg, webChg, addrChg, ioChg, ledChg bool
 	netChg = setB(&c.WiFiEnabled, p.WiFiEnabled) || netChg

@@ -9,7 +9,8 @@ import (
 
 const sigTerm = syscall.SIGTERM
 
-func startDetached(name string, args ...string) error {
+// StartDetached starts a program that goes on when this one ends.
+func StartDetached(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {

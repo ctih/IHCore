@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -92,9 +93,17 @@ func main() {
 	if pp == "" {
 		pp = *storage + "/ihcproject.gz"
 	}
-	p, err := loadProject(pp)
-	if err != nil {
-		log.Fatalf("load project %s: %v", pp, err)
+	p, perr := loadProject(pp)
+	if perr != nil && !os.IsNotExist(perr) {
+		log.Printf("load project %s: %v; trying the copy from before the last change", pp, perr)
+		if q, err := loadProject(pp + ".bak"); err == nil {
+			p, perr = q, nil
+		}
+	}
+	if perr != nil {
+		// Start anyway: the web page can then load a project.
+		log.Printf("load project %s: %v", pp, perr)
+		p = &project.Project{}
 	}
 	log.Printf("project %q: %d resources, %d links, %d programs",
 		p.Customer, len(p.Resources), len(p.Links), len(p.Programs))
@@ -145,6 +154,12 @@ func main() {
 	a.Restarted = startedBefore()
 	a.Start()
 	log.Printf("ihcd %s running", version)
+	switch {
+	case os.IsNotExist(perr):
+		a.ImportProject() // a new stick: use the project the controller already has
+	case perr != nil:
+		a.ProjectError(perr) // never replaced without being asked
+	}
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -197,7 +212,7 @@ func loadProject(path string) (*project.Project, error) {
 		return nil, err
 	}
 	defer f.Close()
-	if len(path) > 3 && path[len(path)-3:] == ".gz" {
+	if strings.HasSuffix(strings.TrimSuffix(path, ".bak"), ".gz") {
 		return project.ParseGzip(f)
 	}
 	return project.Parse(f)

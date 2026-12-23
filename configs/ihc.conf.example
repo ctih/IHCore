@@ -20,8 +20,8 @@ wifi.ip          =                 # static mode only
 wifi.netmask     =
 wifi.gateway     =
 wifi.dns         =
-# The built-in network port (eth0) is off by default. Set to false to use it.
-net.disable_eth0 = true
+# The built-in network port (eth0).
+net.disable_eth0 = false
 
 # ===== Time sync (SNTP; see internal/ntp) ==================================
 ntp.enabled      = true
@@ -45,10 +45,13 @@ ha.exclude       =                 # comma-separated resource ids to hide from H
 # No login over USB/loopback; Basic Auth is required over WiFi/LAN.
 web.enabled      = true
 web.addr         = :80              # default; stock Java isn't running under custom fw so :80 is free
-web.user         = admin           # CHANGE from admin/admin before LAN exposure
-web.pass         = admin
-web.language     = da              # en | da
+web.user         = admin
+web.pass         =                 # chosen in the guide of the web page; blank = no access over WiFi/LAN
+web.language     = en              # en | da
 web.trusted_cidrs =                # extra no-auth CIDRs (USB+loopback are automatic)
+
+# The guide of the web page has been completed. false = it is shown again.
+setup.done       = false
 
 # ===== Status LEDs (front-panel GPIO; see internal/led) ====================
 # Functions: off|on|blink|heartbeat|health|wireless_alarm|wireless_activity|

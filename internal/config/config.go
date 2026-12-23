@@ -6,6 +6,7 @@ package config
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,7 +41,7 @@ type Config struct {
 	WebEnabled      bool
 	WebAddr         string // listen address, e.g. ":80" (default) or "0.0.0.0:8080"
 	WebUser         string // HTTP Basic Auth user for WiFi/LAN access
-	WebPass         string // HTTP Basic Auth password for WiFi/LAN access
+	WebPass         string // HTTP Basic Auth password for WiFi/LAN access; "" = not chosen yet
 	WebLanguage     string // default UI language: "en" or "da"
 	WebTrustedCIDRs string // comma-separated extra no-auth CIDRs (USB+loopback are automatic)
 
@@ -53,7 +54,7 @@ type Config struct {
 	WiFiNetmask    string
 	WiFiGateway    string
 	WiFiDNS        string
-	NetDisableEth0 bool // down the known-bad onboard port so it doesn't fight wlan0
+	NetDisableEth0 bool // switch the built-in network port off
 
 	// Time sync (SNTP; see internal/ntp). Once Java is gone nothing else keeps
 	// the clock in step, so the daemon syncs it itself.
@@ -73,10 +74,14 @@ type Config struct {
 
 	// Diagnostics
 	IODebug bool // record I/O events for the web "I/O activity" view
+
+	// SetupDone: the first-start guide of the web page has been completed.
+	SetupDone bool
 }
 
-// Default returns a Config with all built-in defaults applied. Both Load (as its
-// base) and the daemon (when no config file exists yet) start from this.
+// Default returns the settings of a controller nobody has set up yet: no password,
+// and the web page starts with the guide. The daemon uses it when there is no
+// config file.
 func Default() *Config {
 	return &Config{
 		OpenAPIEndpoint:   "https://192.168.1.10/ws/OpenAPIService",
@@ -87,10 +92,8 @@ func Default() *Config {
 		WebEnabled:        true,
 		WebAddr:           ":80",   // stock Java isn't running under custom fw, so :80 is free and easy to find
 		WebUser:           "admin", // used only for WiFi/LAN; USB needs no login
-		WebPass:           "admin",
-		WebLanguage:       "da",
+		WebLanguage:       "en",
 		WiFiMode:          "dhcp",
-		NetDisableEth0:    true,
 		NTPEnabled:        true,
 		LEDGreen:          "heartbeat",
 		LEDRed:            "wireless_alarm",
@@ -99,17 +102,27 @@ func Default() *Config {
 	}
 }
 
-// Load parses the config file on top of Default(). Unknown keys are ignored;
-// missing keys keep their default.
+// beforeGuide are the defaults from before the first-start guide existed. A file
+// without "setup.done" is from that time and must keep meaning the same.
+func beforeGuide() *Config {
+	c := Default()
+	c.WebPass, c.WebLanguage, c.NetDisableEth0, c.SetupDone = "admin", "da", true, true
+	return c
+}
+
+// Load parses the config file. Unknown keys are ignored; missing keys keep their
+// default.
 func Load(path string) (*Config, error) {
-	f, err := os.Open(path)
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 
-	c := Default()
-	sc := bufio.NewScanner(f)
+	c := beforeGuide()
+	if hasKey(b, "setup.done") {
+		c = Default()
+	}
+	sc := bufio.NewScanner(bytes.NewReader(b))
 	line := 0
 	for sc.Scan() {
 		line++
@@ -214,6 +227,8 @@ func Load(path string) (*Config, error) {
 			c.IOSingle = parseBool(val)
 		case "io.debug":
 			c.IODebug = parseBool(val)
+		case "setup.done":
+			c.SetupDone = parseBool(val)
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -230,7 +245,9 @@ func (c *Config) Save(path string) error {
 	b.WriteString("# IHC firmware configuration — managed by the web UI.\n")
 	b.WriteString("# Hand edits are fine but are overwritten when a setting is saved.\n\n")
 
-	w := func(k, v string) { fmt.Fprintf(&b, "%s = %s\n", k, v) }
+	// one line per setting, whatever is in it
+	line := strings.NewReplacer("\r", " ", "\n", " ")
+	w := func(k, v string) { fmt.Fprintf(&b, "%s = %s\n", k, line.Replace(v)) }
 	wb := func(k string, v bool) { w(k, strconv.FormatBool(v)) }
 
 	b.WriteString("# Network / WiFi\n")
@@ -282,6 +299,9 @@ func (c *Config) Save(path string) error {
 	b.WriteString("\n# Diagnostics\n")
 	wb("io.debug", c.IODebug)
 
+	b.WriteString("\n# The first-start guide has been completed\n")
+	wb("setup.done", c.SetupDone)
+
 	b.WriteString("\n# Open API (legacy southbound)\n")
 	w("openapi.endpoint", c.OpenAPIEndpoint)
 	w("openapi.user", c.OpenAPIUser)
@@ -295,6 +315,16 @@ func (c *Config) Save(path string) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// hasKey reports whether the file sets key.
+func hasKey(file []byte, key string) bool {
+	for _, l := range strings.Split(string(file), "\n") {
+		if k, _, ok := strings.Cut(l, "="); ok && strings.TrimSpace(k) == key {
+			return true
+		}
+	}
+	return false
 }
 
 func parseBool(s string) bool {

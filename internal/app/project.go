@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"ihc-fw/internal/project"
+	"ihc-fw/internal/projsrc"
 )
 
 // projectFile is the gzip'd utcs_project XML the daemon loads at boot.
@@ -264,12 +265,13 @@ func (a *App) projectRaw() (string, error) {
 func (a *App) projectSave(xml string) error {
 	// 1. Validate: it must parse and contain resources, so a broken edit can't
 	// replace a working project.
-	p, err := project.Parse(strings.NewReader(xml))
+	plain, err := projsrc.Plain([]byte(xml)) // an uploaded ihcproject.gz is fine too
 	if err != nil {
-		return fmt.Errorf("invalid project XML: %w", err)
+		return err
 	}
-	if len(p.Resources) == 0 {
-		return fmt.Errorf("project has no resources — refusing to save")
+	xml = string(plain)
+	if _, err := parseProject(xml); err != nil {
+		return err
 	}
 	// 2. Back up the current file.
 	cur := a.projectFile()
@@ -285,9 +287,5 @@ func (a *App) projectSave(xml string) error {
 	if err := zw.Close(); err != nil {
 		return err
 	}
-	tmp := cur + ".tmp"
-	if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, cur)
+	return writeSync(cur, buf.Bytes())
 }

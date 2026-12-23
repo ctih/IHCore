@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"ihc-fw/internal/brand"
 )
 
 type Config struct {
@@ -54,7 +56,8 @@ type Config struct {
 	WiFiNetmask    string
 	WiFiGateway    string
 	WiFiDNS        string
-	NetDisableEth0 bool // switch the built-in network port off
+	NetDisableEth0 bool   // switch the built-in network port off
+	NetName        string // the controller's name, sent to the router with DHCP
 
 	// Time sync (SNTP; see internal/ntp). Once Java is gone nothing else keeps
 	// the clock in step, so the daemon syncs it itself.
@@ -79,6 +82,19 @@ type Config struct {
 	SetupDone bool
 }
 
+// ValidName reports whether s can be a computer's name in a network (one DNS label).
+func ValidName(s string) bool {
+	if s == "" || len(s) > 63 || s[0] == '-' || s[len(s)-1] == '-' {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 // Default returns the settings of a controller nobody has set up yet: no password,
 // and the web page starts with the guide. The daemon uses it when there is no
 // config file.
@@ -94,6 +110,7 @@ func Default() *Config {
 		WebUser:           "admin", // used only for WiFi/LAN; USB needs no login
 		WebLanguage:       "en",
 		WiFiMode:          "dhcp",
+		NetName:           brand.Name,
 		NTPEnabled:        true,
 		LEDGreen:          "heartbeat",
 		LEDRed:            "wireless_alarm",
@@ -203,6 +220,10 @@ func Load(path string) (*Config, error) {
 			c.WiFiDNS = val
 		case "net.disable_eth0":
 			c.NetDisableEth0 = parseBool(val)
+		case "net.name":
+			if ValidName(val) {
+				c.NetName = val
+			}
 		case "ntp.enabled":
 			c.NTPEnabled = parseBool(val)
 		case "ntp.servers":
@@ -260,6 +281,7 @@ func (c *Config) Save(path string) error {
 	w("wifi.gateway", c.WiFiGateway)
 	w("wifi.dns", c.WiFiDNS)
 	wb("net.disable_eth0", c.NetDisableEth0)
+	w("net.name", c.NetName)
 
 	b.WriteString("\n# Time sync (SNTP)\n")
 	wb("ntp.enabled", c.NTPEnabled)

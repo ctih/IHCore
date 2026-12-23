@@ -134,6 +134,22 @@ func TestPasswordNeeded(t *testing.T) {
 	}
 }
 
+func TestNetName(t *testing.T) {
+	a, dir := newApp(t)
+	name := func(s string) web.SettingsPatch { return web.SettingsPatch{NetName: &s} }
+	for _, s := range []string{"", "my house", "a.b"} {
+		if _, err := a.applySettings(name(s)); err == nil || a.settingsView().NetName != "IHCore" {
+			t.Errorf("%q accepted", s)
+		}
+	}
+	if _, err := a.applySettings(name("Summerhouse")); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := config.Load(filepath.Join(dir, "ihc.conf")); err != nil || c.NetName != "Summerhouse" {
+		t.Errorf("%v", err)
+	}
+}
+
 func TestDropDefaultLogin(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "ihc.conf")
 	for pass, want := range map[string]string{"admin": "", "a real one": "a real one"} {

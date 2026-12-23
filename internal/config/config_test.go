@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -17,6 +18,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.WiFiGateway = "192.168.1.1"
 	c.WiFiDNS = "1.1.1.1"
 	c.NetDisableEth0 = true
+	c.NetName = "Summer-house2"
 	c.MQTTHost = "192.168.1.10"
 	c.MQTTPort = 8883
 	c.MQTTUser = "ha"
@@ -47,6 +49,28 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	}
 	if *got != *c {
 		t.Fatalf("round-trip mismatch:\n got  %+v\n want %+v", got, c)
+	}
+}
+
+func TestName(t *testing.T) {
+	if !ValidName(Default().NetName) {
+		t.Errorf("the default name %q cannot be used in a network", Default().NetName)
+	}
+	for _, s := range []string{"a", "IHCore", "house-2", strings.Repeat("x", 63)} {
+		if !ValidName(s) {
+			t.Errorf("%q refused", s)
+		}
+	}
+	for _, s := range []string{"", "-a", "a-", "my house", "a.b", "hus\u00e6", "a_b", "$(x)", strings.Repeat("x", 64)} {
+		if ValidName(s) {
+			t.Errorf("%q accepted", s)
+		}
+	}
+	// A name edited by hand that cannot be used keeps the default.
+	f := filepath.Join(t.TempDir(), "ihc.conf")
+	_ = os.WriteFile(f, []byte("net.name = my house\n"), 0o600)
+	if c, err := Load(f); err != nil || c.NetName != Default().NetName {
+		t.Errorf("%+v, %v", c, err)
 	}
 }
 

@@ -22,6 +22,8 @@ wifi.gateway     =
 wifi.dns         =
 # The built-in network port (eth0).
 net.disable_eth0 = false
+# The controller's name, sent to the router with DHCP: a-z, 0-9 and hyphens.
+net.name         = IHCore
 
 # ===== Time sync (SNTP; see internal/ntp) ==================================
 ntp.enabled      = true

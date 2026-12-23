@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -102,6 +103,34 @@ func RenewDHCP(ifc string) error {
 	return syscall.Kill(pid, syscall.SIGUSR1)
 }
 
+// SetName sets the controller's name in the network. The DHCP clients that are
+// running tell the router right away; the address normally stays the same.
+func SetName(name string) error {
+	if now, err := os.Hostname(); err == nil && now == name {
+		return nil
+	}
+	if err := syscall.Sethostname([]byte(name)); err != nil {
+		return err
+	}
+	// eth0's client belongs to ifplugd (cable detection), which starts it with this script.
+	const eth0Client, eth0Script = "/run/udhcpc.eth0.pid", "/etc/ifplugd/ifplugd.action"
+	if _, err := os.Stat(eth0Client); err == nil {
+		go func() { _, _ = runTool(eth0Script, "eth0", "up") }()
+	}
+	pids, _ := filepath.Glob(dhcpPidFile("*"))
+	for _, f := range pids {
+		ifc := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "ihc-udhcpc."), ".pid")
+		if pid := dhcpPID(ifc); pid > 0 {
+			go func() {
+				_ = syscall.Kill(pid, syscall.SIGKILL) // not SIGTERM: that gives the address back
+				time.Sleep(200 * time.Millisecond)
+				_ = StartDHCP(ifc)
+			}()
+		}
+	}
+	return nil
+}
+
 // StartDHCP makes sure a udhcpc daemon serves ifc and waits for an address.
 // A daemon that already serves this incarnation is asked to renew (an
 // interface bounce drops the default route); otherwise a new one is started.
@@ -136,6 +165,9 @@ func StartDHCP(ifc string) error {
 		return err
 	}
 	args := []string{"-i", ifc, "-s", script, "-p", dhcpPidFile(ifc), "-b", "-t", "4", "-T", "3", "-A", "10", "-R"}
+	if name, err := os.Hostname(); err == nil && script == systemDHCPScript {
+		args = append(args, "-x", "hostname:"+name) // the router can then find us by name
+	}
 	bin := "udhcpc"
 	if _, err := exec.LookPath(bin); err != nil {
 		bin, args = "busybox", append([]string{"udhcpc"}, args...)

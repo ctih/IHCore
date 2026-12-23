@@ -674,6 +674,17 @@
     </div>
   </section>
 
+  <!-- NAME -->
+  <section class="card" data-tab="system">
+    <h2 data-i18n="nn_title">Name in the network</h2>
+    <div class="body">
+      <div class="hint" data-i18n="nn_note">With automatic addresses (DHCP) the controller gives your router this name. Most routers then let you open this page by its name.</div>
+      <div class="frow"><label for="net_name" data-i18n="nn_name">Name</label><input type="text" id="net_name" maxlength="63" spellcheck="false" autocomplete="off"></div>
+      <div class="hint" id="nn_url"></div>
+      <div class="actions"><button data-save="name" data-i18n="save">Save</button><span class="msg" id="msg_name"></span></div>
+    </div>
+  </section>
+
   <!-- WEB -->
   <section class="card" data-tab="system">
     <h2 data-i18n="web">Web interface</h2>
@@ -811,6 +822,8 @@ const I18N = {
     update_now:'Update now',date:'Date',day:'Day',holiday_name:'Holiday',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker host',mqtt_port:'Port',user:'User',
     use_tls:'Use TLS',discovery_prefix:'Discovery prefix',device_name:'Device name',
+    nn_title:'Name in the network',nn_note:'With automatic addresses (DHCP) the controller gives your router this name. Most routers then let you open this page by its name.',
+    nn_name:'Name',nn_url:'Address: %u · letters a–z, digits and hyphens',
     web:'Web interface',web_note:'A login is required over WiFi/LAN. Connections over the USB cable never need a login.',
     listen_addr:'Listen address',login_user:'Login user',login_pass:'Login password',
     logs:'Logs',daemon_log:'Daemon log',io_activity:'I/O activity',io_debug_label:'Record I/O events (debug)',
@@ -986,6 +999,8 @@ const I18N = {
     update_now:'Opdatér nu',date:'Dato',day:'Dag',holiday_name:'Helligdag',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker-vært',mqtt_port:'Port',user:'Bruger',
     use_tls:'Brug TLS',discovery_prefix:'Discovery-præfiks',device_name:'Enhedsnavn',
+    nn_title:'Navn på netværket',nn_note:'Med automatiske adresser (DHCP) giver controlleren din router dette navn. De fleste routere lader dig så åbne denne side med navnet.',
+    nn_name:'Navn',nn_url:'Adresse: %u · bogstaverne a–z, tal og bindestreg',
     web:'Webgrænseflade',web_note:'Login kræves over WiFi/LAN. Forbindelser via USB-kablet kræver aldrig login.',
     listen_addr:'Lytteadresse',login_user:'Loginbruger',login_pass:'Loginadgangskode',
     logs:'Logs',daemon_log:'Daemon-log',io_activity:'I/O-aktivitet',io_debug_label:'Optag I/O-hændelser (fejlfinding)',
@@ -1743,6 +1758,7 @@ async function loadSettings(){
     $('mqtt_user').value = s.mqtt_user||''; $('mqtt_tls').checked = s.mqtt_tls;
     $('mqtt_pass').placeholder = s.mqtt_pass_set ? '••••••••' : t('keepblank');
     $('ha_discovery_prefix').value = s.ha_discovery_prefix||''; $('ha_device_name').value = s.ha_device_name||'';
+    $('net_name').value = s.net_name||''; showName();
     $('web_addr').value = s.web_addr||''; $('web_user').value = s.web_user||'';
     $('web_pass').placeholder = s.web_pass_set ? '••••••••' : t('keepblank');
     if (s.led_green) $('led_green').value = s.led_green;
@@ -1753,6 +1769,8 @@ async function loadSettings(){
     if (s.web_language && !localStorage.getItem('ihc_lang')){ LANG=s.web_language; applyLang(); }
   }catch(e){}
 }
+function showName(){ $('nn_url').textContent=t('nn_url').replace('%u','http://'+($('net_name').value.trim()||'…')+(location.port?':'+location.port:'')+'/'); }
+$('net_name').addEventListener('input',showName);
 /* ---------- save ---------- */
 const PATCH = {
   ntp: ()=>({ntp_enabled:$('ntp_enabled').checked, ntp_servers:$('ntp_servers').value}),
@@ -1760,6 +1778,7 @@ const PATCH = {
   mqtt: ()=>({mqtt_host:$('mqtt_host').value, mqtt_port:parseInt($('mqtt_port').value||'1883',10),
     mqtt_user:$('mqtt_user').value, mqtt_tls:$('mqtt_tls').checked,
     ha_discovery_prefix:$('ha_discovery_prefix').value, ha_device_name:$('ha_device_name').value, ...pw('mqtt_pass')}),
+  name: ()=>({net_name:$('net_name').value.trim()}),
   web: ()=>({web_addr:$('web_addr').value, web_user:$('web_user').value, ...pw('web_pass')}),
   led: ()=>({led_green:$('led_green').value, led_red:$('led_red').value, led_blue:$('led_blue').value,
     led_offline_hours:parseInt($('led_offline_hours').value||'24',10)})
@@ -1769,7 +1788,9 @@ async function save(which){
   const btn = document.querySelector(`button[data-save="${which}"]`); const msg = $('msg_'+which);
   btn.disabled=true; msg.className='msg'; msg.textContent=t('saving');
   try{
-    const res = await (await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify(PATCH[which]())})).json();
+    const r = await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify(PATCH[which]())});
+    if(!r.ok) throw new Error(await r.text());
+    const res = await r.json();
     msg.className='msg ok'; msg.textContent=t('saved')+((res.warnings&&res.warnings.length)?' '+res.warnings.join(' '):'');
     const pid=id_pw(which); if(pid && $(pid)) $(pid).value='';
     loadSettings();

@@ -73,6 +73,8 @@ type SettingsView struct {
 	NTPEnabled bool   `json:"ntp_enabled"`
 	NTPServers string `json:"ntp_servers"`
 
+	NetName string `json:"net_name"`
+
 	HolidayEnabled bool   `json:"holiday_enabled"`
 	HolidayCountry string `json:"holiday_country"`
 
@@ -110,6 +112,8 @@ type SettingsPatch struct {
 	WiFiGateway    *string `json:"wifi_gateway"`
 	WiFiDNS        *string `json:"wifi_dns"`
 	NetDisableEth0 *bool   `json:"net_disable_eth0"`
+
+	NetName *string `json:"net_name"`
 
 	NTPEnabled *bool   `json:"ntp_enabled"`
 	NTPServers *string `json:"ntp_servers"`

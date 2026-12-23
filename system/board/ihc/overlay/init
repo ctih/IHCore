@@ -29,7 +29,6 @@ mount -t devtmpfs dev /dev 2>/dev/null
 mkdir -p /dev/pts && mount -t devpts devpts /dev/pts
 mkdir -p /tmp /run /mnt/stick && mount -t tmpfs tmp /tmp && mount -t tmpfs run /run
 mkdir -p /var && ln -sf /run /var/run 2>/dev/null
-hostname ihcore
 
 # compressed swap in RAM (stock Java needs the room)
 if [ -e /sys/block/zram0 ]; then
@@ -96,6 +95,10 @@ fi
 if [ $FLASH = 0 ] && [ -b /dev/sda7 ]; then
 	mount -t ext4 -o noatime /dev/sda7 /mnt/fsuser-1 || echo "IHC dev: cannot mount /dev/sda7" > /dev/kmsg
 fi
+
+# The name in the network, sent with DHCP. ihcd changes it when the setting changes.
+NAME=$(sed -n 's/^net\.name *= *\([A-Za-z0-9-]*\) *$/\1/p' /mnt/fsuser-1/utcs/controller/storage/ihc.conf 2>/dev/null)
+hostname "${NAME:-IHCore}"
 
 # Internal SD card (stock mounts it here too). It carries the optional kernel
 # modules (ihc-modules/<ver>, built by post-build.sh) and optional firmware

@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -336,8 +337,9 @@ func (a *App) startNetwork() {
 	// enforce the onboard eth0 state and apply every stored per-adapter config
 	// (wlan WiFi association + DHCP/static, and wired adapters).
 	a.mu.Lock()
-	disableEth0 := a.cfg.NetDisableEth0
+	disableEth0, name := a.cfg.NetDisableEth0, a.cfg.NetName
 	a.mu.Unlock()
+	a.setNetName(name)
 	e0 := a.eth0Cfg()
 	a.roamStop = make(chan struct{})
 	netStop := a.roamStop
@@ -372,6 +374,15 @@ func (a *App) startNetwork() {
 	}
 }
 
+func (a *App) setNetName(name string) {
+	if !a.Controller {
+		return // not on the computer that runs the tests
+	}
+	if err := netcfg.SetName(name); err != nil {
+		log.Printf("network: name %q: %v", name, err)
+	}
+}
+
 // clearBootCountWhenHealthy removes the switcher's .bootcount marker after an
 // uptime that proves this start was good. No-op when storage is unset (tests).
 func (a *App) clearBootCountWhenHealthy() {
@@ -402,7 +413,7 @@ func (a *App) settingsView() web.SettingsView {
 	return web.SettingsView{
 		WiFiEnabled: c.WiFiEnabled, WiFiSSID: c.WiFiSSID, WiFiPSKSet: c.WiFiPSK != "",
 		WiFiMode: c.WiFiMode, WiFiIP: c.WiFiIP, WiFiNetmask: c.WiFiNetmask,
-		WiFiGateway: c.WiFiGateway, WiFiDNS: c.WiFiDNS, NetDisableEth0: c.NetDisableEth0,
+		WiFiGateway: c.WiFiGateway, WiFiDNS: c.WiFiDNS, NetDisableEth0: c.NetDisableEth0, NetName: c.NetName,
 		NTPEnabled: c.NTPEnabled, NTPServers: c.NTPServers,
 		HolidayEnabled: c.HolidayEnabled, HolidayCountry: c.HolidayCountry,
 		MQTTHost: c.MQTTHost, MQTTPort: c.MQTTPort, MQTTUser: c.MQTTUser,
@@ -418,7 +429,11 @@ func (a *App) settingsView() web.SettingsView {
 func (a *App) applySettings(p web.SettingsPatch) (web.ApplyResult, error) {
 	a.mu.Lock()
 	c := a.cfg
-	if err := checkWebPatch(c, p); err != nil {
+	err := checkWebPatch(c, p)
+	if err == nil && p.NetName != nil && !config.ValidName(*p.NetName) {
+		err = errors.New("the name can only have the letters a-z, digits and hyphens")
+	}
+	if err != nil {
 		a.mu.Unlock()
 		return web.ApplyResult{}, err
 	}
@@ -433,6 +448,7 @@ func (a *App) applySettings(p web.SettingsPatch) (web.ApplyResult, error) {
 	netChg = setS(&c.WiFiGateway, p.WiFiGateway) || netChg
 	netChg = setS(&c.WiFiDNS, p.WiFiDNS) || netChg
 	netChg = setB(&c.NetDisableEth0, p.NetDisableEth0) || netChg
+	nameChg := setS(&c.NetName, p.NetName)
 
 	ntpChg = setB(&c.NTPEnabled, p.NTPEnabled) || ntpChg
 	ntpChg = setS(&c.NTPServers, p.NTPServers) || ntpChg
@@ -505,6 +521,10 @@ func (a *App) applySettings(p web.SettingsPatch) (web.ApplyResult, error) {
 	if ledChg {
 		a.ledReapply()
 		applied("leds")
+	}
+	if nameChg {
+		a.setNetName(snap.NetName)
+		applied("name")
 	}
 	if netChg {
 		e0 := a.eth0Cfg()

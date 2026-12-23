@@ -52,6 +52,9 @@ func StartDHCP(ifc string) error { return errNoDHCP }
 // RenewDHCP is a stub off the controller.
 func RenewDHCP(ifc string) error { return errNoDHCP }
 
+// SetName is a stub off the controller.
+func SetName(string) error { return errNoDHCP }
+
 // StopDHCP is a stub off the controller.
 func StopDHCP(ifc string) {}
 

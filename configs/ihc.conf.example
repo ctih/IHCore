@@ -61,7 +61,7 @@ setup.done       = false
 led.green        = heartbeat
 led.red          = wireless_alarm
 led.blue         = wireless_activity
-led.offline_hours = 24             # a wireless device silent this long = disconnected
+led.offline_hours = 24             # a wireless dimmer without an answer this long = disconnected (0 = never)
 
 # ===== Diagnostics =========================================================
 io.debug         = false           # record I/O events for the web "I/O activity" view

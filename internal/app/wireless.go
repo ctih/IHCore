@@ -254,9 +254,10 @@ func (r *wlRegistry) allLocked() []*wlDevice {
 	return out
 }
 
-// anyAlarm reports whether any device is low on battery or has gone silent longer
-// than offlineHours (the red "wireless_alarm" condition).
-func (r *wlRegistry) anyAlarm(offlineHours int) bool {
+// anyAlarm reports whether any device is low on battery, or one of the asked devices
+// has not answered for offlineHours (the red "wireless_alarm" condition). The others,
+// such as battery-powered buttons, only send when used: their silence means nothing.
+func (r *wlRegistry) anyAlarm(offlineHours int, asked map[uint64]int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	cutoff := time.Now().Add(-time.Duration(offlineHours) * time.Hour)
@@ -264,7 +265,7 @@ func (r *wlRegistry) anyAlarm(offlineHours int) bool {
 		if d.Battery == 0 {
 			return true
 		}
-		if offlineHours > 0 && !d.LastSeen.IsZero() && d.LastSeen.Before(cutoff) {
+		if _, ok := asked[d.Serial]; ok && offlineHours > 0 && !d.LastSeen.IsZero() && d.LastSeen.Before(cutoff) {
 			return true
 		}
 	}

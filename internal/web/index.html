@@ -668,7 +668,7 @@
       <div class="frow"><label for="led_green" data-i18n="led_green">Green</label><select id="led_green"></select></div>
       <div class="frow"><label for="led_red" data-i18n="led_red">Red</label><select id="led_red"></select></div>
       <div class="frow"><label for="led_blue" data-i18n="led_blue">Blue</label><select id="led_blue"></select></div>
-      <div class="frow"><label for="led_offline_hours" data-i18n="led_offline">Offline alarm (hours)</label>
+      <div class="frow"><label for="led_offline_hours" data-i18n="led_offline">Alarm when a wireless dimmer has not answered for (hours, 0 = never)</label>
         <input type="number" id="led_offline_hours" min="0"></div>
       <div class="actions"><button data-save="led" data-i18n="save">Save</button><span class="msg" id="msg_led"></span></div>
     </div>
@@ -847,9 +847,9 @@ const I18N = {
     wl_help_reset_3:'After replacing the CR2032 battery, the transmitter may need to be paired again.',
     batt_ok:'OK',batt_low:'Low',batt_unknown:'—',
     leds:'Status LEDs',leds_note:'Choose what each front-panel LED shows. The LEDs are on/off only — they cannot fade.',
-    led_green:'Green',led_red:'Red',led_blue:'Blue',led_offline:'Offline alarm (hours)',
+    led_green:'Green',led_red:'Red',led_blue:'Blue',led_offline:'Alarm when a wireless dimmer has not answered for (hours, 0 = never)',
     ledfn_off:'Off',ledfn_on:'On (solid)',ledfn_blink:'Blink',ledfn_heartbeat:'Heartbeat',
-    ledfn_health:'Health (on when healthy)',ledfn_wireless_alarm:'Wireless alarm (low battery / offline)',
+    ledfn_health:'Health (on when healthy)',ledfn_wireless_alarm:'Wireless alarm (low battery / dimmer not answering)',
     ledfn_wireless_activity:'Wireless activity',ledfn_wireless_pairing:'Wireless pairing',ledfn_identify:'Identify (blink)',
     save:'Save',saving:'Saving…',saved:'Saved.',failed:'Failed: ',keepblank:'leave blank to keep',
     ntp_ph:'blank = default pool',mqtt_host_ph:'blank = disabled',
@@ -1024,9 +1024,9 @@ const I18N = {
     wl_help_reset_3:'Efter udskiftning af CR2032-batteriet kan det være nødvendigt at parre senderen igen.',
     batt_ok:'OK',batt_low:'Lav',batt_unknown:'—',
     leds:'Status-LED’er',leds_note:'Vælg hvad hver front-LED viser. LED’erne er kun til/fra — de kan ikke fade.',
-    led_green:'Grøn',led_red:'Rød',led_blue:'Blå',led_offline:'Offline-alarm (timer)',
+    led_green:'Grøn',led_red:'Rød',led_blue:'Blå',led_offline:'Alarm når en trådløs lysdæmper ikke har svaret i (timer, 0 = aldrig)',
     ledfn_off:'Fra',ledfn_on:'Til (fast)',ledfn_blink:'Blink',ledfn_heartbeat:'Hjerteslag',
-    ledfn_health:'Sundhed (tændt når OK)',ledfn_wireless_alarm:'Trådløs alarm (lavt batteri / offline)',
+    ledfn_health:'Sundhed (tændt når OK)',ledfn_wireless_alarm:'Trådløs alarm (lavt batteri / lysdæmper svarer ikke)',
     ledfn_wireless_activity:'Trådløs aktivitet',ledfn_wireless_pairing:'Trådløs parring',ledfn_identify:'Identificér (blink)',
     save:'Gem',saving:'Gemmer…',saved:'Gemt.',failed:'Fejl: ',keepblank:'lad stå tomt for at beholde',
     ntp_ph:'tom = standardpulje',mqtt_host_ph:'tom = deaktiveret',

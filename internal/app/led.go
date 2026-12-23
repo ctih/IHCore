@@ -137,7 +137,7 @@ func (a *App) wirelessAlarm() bool {
 	a.mu.Lock()
 	hrs := a.cfg.LEDOfflineHours
 	a.mu.Unlock()
-	return a.wlReg.anyAlarm(hrs)
+	return a.wlReg.anyAlarm(hrs, a.wirelessDimmers())
 }
 
 // healthy reports whether the controller is in a good state: the clock has been

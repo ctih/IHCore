@@ -58,9 +58,34 @@ func TestWirelessDimmerListed(t *testing.T) {
 	if b := find("640111223344"); b.Dimmer || b.Level != nil || b.Battery != "unknown" {
 		t.Errorf("%+v", b)
 	}
-	if a.wlReg.anyAlarm(24) {
+	if a.wirelessAlarm() {
 		t.Error("a device that was never heard raises the alarm")
 	}
+	// Silence only counts for the dimmer, which answers when asked; a button sends
+	// nothing until it is pressed. A low battery always counts.
+	heard := func(serial uint64, ago time.Duration, battery int) {
+		a.wlReg.seen(serial, 40, battery)
+		a.wlReg.mu.Lock()
+		a.wlReg.devs[serial].LastSeen = time.Now().Add(-ago)
+		a.wlReg.mu.Unlock()
+	}
+	for _, c := range []struct {
+		dimmer, button time.Duration
+		battery        int
+		want           bool
+	}{
+		{0, 30 * 24 * time.Hour, 1, false},
+		{25 * time.Hour, 0, 1, true},
+		{0, 0, 0, true},
+	} {
+		heard(dimmer, c.dimmer, -1)
+		heard(button, c.button, c.battery)
+		if got := a.wirelessAlarm(); got != c.want {
+			t.Errorf("alarm %v for %+v", got, c)
+		}
+	}
+	a.wlReg.remove(dimmer)
+	a.wlReg.remove(button)
 
 	stop := make(chan struct{})
 	go a.askDimmers(stop)

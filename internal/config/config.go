@@ -70,7 +70,7 @@ type Config struct {
 	LEDGreen        string
 	LEDRed          string
 	LEDBlue         string
-	LEDOfflineHours int // a wireless device silent this long counts as disconnected
+	LEDOfflineHours int // a wireless dimmer that has not answered this long counts as disconnected
 
 	// Wired I/O
 	IOSingle bool // send only the output that changes, not the picture of all

@@ -16,22 +16,22 @@ rest of this repository) runs on it unchanged.
 
 ## Build
 
-On Linux (or WSL2), with Buildroot **2026.02.3**:
+GitHub builds it: Actions → Image → Run workflow. Or on your own Linux computer (or WSL2):
 
 ```sh
 # your SSH public key, or nobody can log in with SSH (the file is ignored by git)
 cp ~/.ssh/id_ed25519.pub system/board/ihc/authorized_keys
 
-make -C <buildroot> O=<output> BR2_EXTERNAL=<this repository>/system ihc_defconfig
-make -C <buildroot> O=<output> BR2_EXTERNAL=<this repository>/system all
+system/build.sh ~/ihcore-build
 ```
 
-Firmware files for extra WiFi and network dongles are optional: unpack
+[`build.sh`](build.sh) fetches Buildroot, the sources and
 [linux-firmware](https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git)
-into `fw-src/linux-firmware-<version>` next to `<output>`, and the build picks only the
-files its drivers ask for.
+(for extra WiFi and network adapters; the build picks only the files its drivers ask for),
+checks their checksums and builds everything. After a change, run it again: only what
+changed is built.
 
-| Result in `<output>/images/` | Goes to |
+| Result in `~/ihcore-build/out/images/` | Goes to |
 |---|---|
 | `stick-chain/` | the root of the USB stick's first partition (FAT, `/dev/sda1`) |
 | `sd/ihc-modules/`, `sd/ihc-firmware/` | the root of the SD card: optional drivers, loaded when a device is plugged in |

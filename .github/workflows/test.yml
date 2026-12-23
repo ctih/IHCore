@@ -1,0 +1,46 @@
+# Every push: formatting, tests, and a build for the controller. Takes a few minutes.
+name: Test
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false   # no dependencies outside the standard library
+
+      - name: Formatting
+        run: |
+          bad=$(gofmt -l cmd internal system)
+          [ -z "$bad" ] || { echo "run gofmt on:"; echo "$bad"; exit 1; }
+      - name: Shell scripts
+        run: |
+          git ls-files -z '*.sh' 'system/board/ihc/overlay/init' 'system/board/ihc/overlay/usr/bin/*' \
+            'system/board/ihc/overlay/usr/sbin/*' 'system/board/ihc/overlay/etc/ifplugd/*' |
+            xargs -0 -n1 sh -c 'case "$(head -n1 "$0")" in *bash*) bash -n "$0";; *) dash -n "$0";; esac'
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -race ./internal/...
+      - name: Build for the controller (ARMv5)
+        env: { GOOS: linux, GOARCH: arm, GOARM: '5', CGO_ENABLED: '0' }
+        run: |
+          go vet ./cmd/ihcd ./internal/...
+          go build -trimpath -ldflags "-s -w" -o ihcd ./cmd/ihcd
+          ls -l ihcd

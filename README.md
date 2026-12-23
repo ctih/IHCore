@@ -13,6 +13,19 @@ modern web page and Home Assistant support.
 > It is work in progress. Use it on a controller you can reach and can live without for an
 > evening, and keep a backup of your project.
 
+## Runs from a USB stick: nothing to install
+
+IHCore can run entirely from a USB stick. **You don't have to install anything on the
+controller**: the original system, your project and your settings in its internal storage
+stay as they are.
+
+- **Try it, or keep it that way.** The program, your settings and changes to the project are
+  stored on the stick. It can stay in the controller for good.
+- **Go back at any time.** Pull out the stick and restart: the original system starts again.
+- **Installing is a choice.** If you would rather run without a stick, IHCore can be installed
+  to the internal storage from the web page. That replaces the original system, so it makes a
+  full backup first and asks before it erases anything.
+
 ## What it does
 
 - **Runs your project**: links, function blocks, scenes, long presses, timers and the

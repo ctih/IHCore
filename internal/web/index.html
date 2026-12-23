@@ -264,10 +264,14 @@
   .drv-lib-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
   .drv-lib-tools input{flex:1;min-width:160px;max-width:280px}
   .drv-lib-g{font-size:11.5px;font-weight:600;color:var(--muted);margin:12px 0 2px;text-transform:none;word-break:break-all}
-  .drv-lib-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .drv-lib-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
   .drv-lib-row:last-child{border-bottom:0}
-  .drv-lib-t{flex:1;min-width:0}
+  #fl_drv label{display:flex;align-items:baseline;gap:8px;margin:6px 0;font-size:13px;color:var(--fg)}
+  .frow[hidden]{display:none}
+  #fl_drv input{width:auto;margin:0;flex:none}
+  .drv-lib-t{flex:1 1 240px;min-width:0}
   .drv-lib-t .drv-meta,.drv-lib-t .drv-info{margin-top:1px}
+  .drv-lib-b{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
   .drv-lib-row button{padding:3px 10px;font-size:12px;flex:none}
   .driver.st-archived{opacity:.85;border-style:dashed}
   .drv-sec{margin-top:8px}
@@ -543,7 +547,7 @@
       <details class="proj-room drv-lib" id="drv_lib_box">
         <summary><span data-i18n="drv_lib_h">Driver library</span><span class="cnt" id="drv_lib_cnt"></span></summary>
         <div class="drv-lib-body">
-          <div class="hint" data-i18n="drv_lib_note">Optional drivers kept on the SD card. They use no memory until needed: when matching hardware is plugged in (e.g. a USB WiFi dongle) its driver is loaded automatically. Load one by hand for features without hardware, e.g. ipv6 (Matter) or nfs.</div>
+          <div class="hint" data-i18n="drv_lib_note">Optional drivers in the folder Drivers on the USB stick or SD card. They use no memory until needed: when matching hardware is plugged in (e.g. a USB WiFi dongle) its driver is loaded automatically. Load one by hand for features without hardware, e.g. ipv6 (Matter) or nfs.</div>
           <div class="drv-lib-tools"><input id="drv_lib_q" type="search" data-i18n-ph="drv_lib_filter" placeholder="Filter…"><span class="msg" id="drv_lib_src"></span></div>
           <div id="drv_lib"></div>
         </div>
@@ -730,9 +734,16 @@
         <div class="frow"><label for="fl_with" data-i18n="fl_step3">3. Include stock Java</label>
           <label class="switch" for="fl_with"><input type="checkbox" id="fl_with"><span class="track"></span></label></div>
         <div class="frow"><label for="fl_bk" data-i18n="fl_step4">4. Backup to rely on</label><select id="fl_bk"></select></div>
+        <div id="fl_nosd" hidden>
+          <div class="hint"><b data-i18n="fl_nosd">No SD card found. The drivers stay on the USB stick. Keep the stick plugged in, or copy the drivers you need to internal memory.</b></div>
+          <div class="hint" id="fl_inuse"></div>
+          <div id="fl_drv"></div>
+        </div>
         <div class="actions"><button class="sec" id="fl_check" data-i18n="fl_docheck">Check only</button><button id="fl_install" data-i18n="fl_doinstall">Install…</button>
           <button class="sec" id="fl_restore" data-i18n="fl_dorestore">Restore this backup…</button></div>
       </div>
+      <div class="frow" id="fl_stickrow" hidden><label data-i18n="fl_stick">USB stick</label>
+        <div class="actions" style="margin:0"><button class="sec" id="fl_stickbtn"></button><span class="msg" id="fl_stickmsg"></span></div></div>
       <div id="fl_job" hidden style="margin-top:14px">
         <div id="fl_steps" role="status"></div>
         <div class="actions"><button class="sec" id="fl_cancel" data-i18n="cancel">Cancel</button></div>
@@ -867,7 +878,13 @@ const I18N = {
     fl_javaok:'Fetched.',fl_javano:'Not fetched. Only needed to include stock Java.',
     fl_running:'Working. Do not switch off the controller.',
     fl_done_backup:'The backup is complete and verified.',fl_done_java:'The stock Java files are ready.',fl_done_check:'Everything is ready for the installation. Nothing was written.',
-    fl_done_install:'Installed. Remove the USB stick and restart the controller.',fl_done_restore:'The original system is back. Remove the USB stick and restart the controller.',
+    fl_done_install:'Installed. Remove the USB stick and restart the controller.',
+    fl_done_nosd:'Installed. Leave the USB stick plugged in: it has the drivers and is the spare. Then restart the controller.',
+    fl_nosd:'No SD card found. The drivers stay on the USB stick. Keep the stick plugged in, or copy the drivers you need to internal memory.',
+    fl_inuse:'These drivers are in use now. Without them their devices, for example a WiFi adapter, stop working when the stick is removed. Tick the ones to copy:',
+    fl_noinuse:'No driver from the stick is in use now.',
+    fl_stick:'USB stick',fl_stick_start:'The controller starts from the stick whenever it is plugged in.',fl_stick_spare:'The controller starts from internal memory. The stick is the spare if that fails 3 times.',
+    fl_mkspare:'Use it only as spare',fl_mkstart:'Start from the stick again',fl_done_restore:'The original system is back. Remove the USB stick and restart the controller.',
     fl_askinstall:'This erases the original system in the internal flash. The project and settings on the USB stick are copied in.',
     fl_askagain:'This system is already installed. Installing again replaces everything in the flash, also settings and project changes saved there since, with what is on the USB stick.',
     fl_askrestore:'This overwrites the internal flash with the backup. This system and everything saved in the flash since then is lost.',
@@ -937,8 +954,13 @@ const I18N = {
     drv_parked_internal:'Won’t load at boot — the file is kept in internal storage (no SD card)',
     drv_kept_sd:'Kept on the SD card',drv_kept_internal:'Kept in internal storage (no SD card)',
     drv_lib_h:'Driver library',drv_lib_count:'%l loaded of %n',drv_lib_filter:'Filter…',
-    drv_lib_note:'Optional drivers kept on the SD card. They use no memory until needed: when matching hardware is plugged in (e.g. a USB WiFi dongle) its driver is loaded automatically. Load one by hand for features without hardware, e.g. ipv6 (Matter) or nfs.',
-    drv_lib_onsd:'On the SD card · kernel %r',drv_lib_rootfs:'Kernel %r',drv_lib_ids:'%n hardware ids',
+    drv_lib_note:'Optional drivers in the folder Drivers on the USB stick or SD card. They use no memory until needed: when matching hardware is plugged in (e.g. a USB WiFi dongle) its driver is loaded automatically. Load one by hand for features without hardware, e.g. ipv6 (Matter) or nfs.',
+    drv_lib_sd:'From the SD card · kernel %r',drv_lib_stick:'From the USB stick · kernel %r',drv_lib_flash:'From internal memory only · kernel %r',
+    drv_inflash:'in internal memory',drv_inflash_dep:'in internal memory, needed by another driver',
+    drv_copy:'Copy to internal memory',drv_uncopy:'Remove from internal memory',
+    drv_copy_ask:'Copy %d and what it needs to internal memory? %n files, %s. %f are free. The copy on the USB stick or SD card stays.',
+    drv_copy_none:'Everything %d needs is in internal memory already. Keep it there?',
+    drv_uncopy_ask:'Remove %d from internal memory? The copy on the USB stick or SD card stays.',drv_uncopy_only:'Remove %d from internal memory? No USB stick or SD card with drivers is plugged in now, so this is the only copy the controller can reach.',drv_lib_rootfs:'Kernel %r',drv_lib_ids:'%n hardware ids',
     drv_lib_empty:'No drivers match.',
     drv_other_kernel:'kernel %k',
     drv_other_note:'Built for kernel %k (the controller’s stock system). It is kept for that system and is not used on this kernel.',
@@ -1044,7 +1066,13 @@ const I18N = {
     fl_javaok:'Hentet.',fl_javano:'Ikke hentet. Kun nødvendigt for at tage original Java med.',
     fl_running:'Arbejder. Sluk ikke controlleren.',
     fl_done_backup:'Backuppen er færdig og kontrolleret.',fl_done_java:'Filerne til original Java er klar.',fl_done_check:'Alt er klar til installationen. Intet blev skrevet.',
-    fl_done_install:'Installeret. Fjern USB-stikket og genstart controlleren.',fl_done_restore:'Det originale system er tilbage. Fjern USB-stikket og genstart controlleren.',
+    fl_done_install:'Installeret. Fjern USB-stikket og genstart controlleren.',
+    fl_done_nosd:'Installeret. Lad USB-stikket sidde: det har driverne og er reserven. Genstart derefter controlleren.',
+    fl_nosd:'Intet SD-kort fundet. Driverne bliver på USB-stikket. Lad stikket sidde, eller kopiér de drivere, du skal bruge, til intern hukommelse.',
+    fl_inuse:'Disse drivere er i brug nu. Uden dem holder deres enheder, f.eks. en WiFi-adapter, op med at virke, når stikket fjernes. Sæt hak ved dem, der skal kopieres:',
+    fl_noinuse:'Ingen driver fra stikket er i brug nu.',
+    fl_stick:'USB-stik',fl_stick_start:'Controlleren starter fra stikket, når det sidder i.',fl_stick_spare:'Controlleren starter fra intern hukommelse. Stikket er reserven, hvis det mislykkes 3 gange.',
+    fl_mkspare:'Brug det kun som reserve',fl_mkstart:'Start fra stikket igen',fl_done_restore:'Det originale system er tilbage. Fjern USB-stikket og genstart controlleren.',
     fl_askinstall:'Dette sletter det originale system i den interne flash. Projekt og indstillinger på USB-stikket kopieres ind.',
     fl_askagain:'Systemet er allerede installeret. En ny installation erstatter alt i flashen, også indstillinger og projektændringer gemt der siden, med det, der er på USB-stikket.',
     fl_askrestore:'Dette overskriver den interne flash med backuppen. Dette system og alt, der er gemt i flashen siden, går tabt.',
@@ -1114,8 +1142,13 @@ const I18N = {
     drv_parked_internal:'Indlæses ikke ved opstart — filen gemmes i internt lager (intet SD-kort)',
     drv_kept_sd:'Gemt på SD-kortet',drv_kept_internal:'Gemt i internt lager (intet SD-kort)',
     drv_lib_h:'Driverbibliotek',drv_lib_count:'%l indlæst af %n',drv_lib_filter:'Filtrér…',
-    drv_lib_note:'Valgfrie drivere gemt på SD-kortet. De bruger ingen hukommelse, før de skal bruges: når der sættes passende hardware i (f.eks. en USB-WiFi-dongle), indlæses driveren automatisk. Indlæs en manuelt for funktioner uden hardware, f.eks. ipv6 (Matter) eller nfs.',
-    drv_lib_onsd:'På SD-kortet · kerne %r',drv_lib_rootfs:'Kerne %r',drv_lib_ids:'%n hardware-id’er',
+    drv_lib_note:'Valgfrie drivere i mappen Drivers på USB-stikket eller SD-kortet. De bruger ingen hukommelse, før de skal bruges: når der sættes passende hardware i (f.eks. en USB-WiFi-dongle), indlæses driveren automatisk. Indlæs en manuelt for funktioner uden hardware, f.eks. ipv6 (Matter) eller nfs.',
+    drv_lib_sd:'Fra SD-kortet · kerne %r',drv_lib_stick:'Fra USB-stikket · kerne %r',drv_lib_flash:'Kun fra intern hukommelse · kerne %r',
+    drv_inflash:'i intern hukommelse',drv_inflash_dep:'i intern hukommelse, bruges af en anden driver',
+    drv_copy:'Kopiér til intern hukommelse',drv_uncopy:'Fjern fra intern hukommelse',
+    drv_copy_ask:'Kopiér %d og det, den skal bruge, til intern hukommelse? %n filer, %s. %f er ledige. Kopien på USB-stikket eller SD-kortet bliver.',
+    drv_copy_none:'Alt, hvad %d skal bruge, er allerede i intern hukommelse. Behold det der?',
+    drv_uncopy_ask:'Fjern %d fra intern hukommelse? Kopien på USB-stikket eller SD-kortet bliver.',drv_uncopy_only:'Fjern %d fra intern hukommelse? Der sidder intet USB-stik eller SD-kort med drivere i nu, så det er den eneste kopi, controlleren kan nå.',drv_lib_rootfs:'Kerne %r',drv_lib_ids:'%n hardware-id’er',
     drv_lib_empty:'Ingen drivere passer.',
     drv_other_kernel:'kerne %k',
     drv_other_note:'Bygget til kerne %k (controllerens originale system). Den beholdes til det system og bruges ikke på denne kerne.',
@@ -1828,6 +1861,15 @@ async function loadFlash(){
   $('flcard').dataset.tab='system'; $('flcard').hidden=TAB!=='system';
   $('fl_note').textContent=t(s.ready?'fl_note':(s.booted_from==='usb'?'fl_old':'fl_nousb'));
   $('fl_main').hidden=!s.ready;
+  $('fl_stickrow').hidden=!s.stick||!s.installed;
+  if(s.stick){ const start=s.stick==='start';
+    $('fl_stickmsg').textContent=t(start?'fl_stick_start':'fl_stick_spare');
+    $('fl_stickbtn').textContent=t(start?'fl_mkspare':'fl_mkstart');
+    $('fl_stickbtn').disabled=!!s.job&&s.job.state==='running';
+    $('fl_stickbtn').onclick=()=>flDo({action:'stick',target:start?'spare':'start'}); }
+  const nosd=s.ready&&!s.sd_card;
+  if(nosd&&$('fl_nosd').hidden) flDrivers();
+  $('fl_nosd').hidden=!nosd;
   const j=s.job, run=!!j&&j.state==='running'; flInstalled=s.installed;
   const fill=(el,items,none)=>{ const v=el.value; el.innerHTML='';
     for(const [val,txt] of (items.length?items:[['',none]])){ const o=document.createElement('option'); o.value=val; o.textContent=txt; el.appendChild(o); }
@@ -1852,11 +1894,19 @@ async function loadFlash(){
       return `<div class="msg ${c}">${mark[x.state]} ${esc(x.name)}${pct}${x.detail?` <span style="color:var(--muted)">– ${esc(x.detail)}</span>`:''}</div>`; }).join('');
     const m=$('msg_fl');
     m.className='msg'+(j.state==='done'?' ok':j.state==='failed'?' err':'');
-    m.textContent=run?t('fl_running'):j.state==='failed'?t('failed')+j.error:t('fl_done_'+j.kind);
+    m.textContent=run?t('fl_running'):j.state==='failed'?t('failed')+j.error:t(j.kind==='install'&&!s.sd_card?'fl_done_nosd':'fl_done_'+j.kind);
   }
   flRunning=run;
   if(run) flTimer=setTimeout(loadFlash,1000);
 }
+// Without an SD card: the drivers in use that would be missed without the stick.
+async function flDrivers(){
+  let l; try{ l=await getJSON('api/drivers/library'); }catch(e){ return; }
+  const use=(l.modules||[]).filter(m=>m.loaded&&m.ids);
+  $('fl_inuse').textContent=t(use.length?'fl_inuse':'fl_noinuse');
+  $('fl_drv').innerHTML=use.map(m=>`<label><input type="checkbox" value="${esc(m.name)}"> ${esc(m.name)}${m.info?' – '+esc(m.info):''}</label>`).join('');
+}
+const flPicked=()=>[...$('fl_drv').querySelectorAll('input:checked')].map(x=>x.value);
 async function flDo(req){
   const r=await fetch('api/flash',{method:'POST',headers:JH,body:JSON.stringify(req)});
   if(!r.ok){ $('msg_fl').className='msg err'; $('msg_fl').textContent=await r.text(); return; }
@@ -1864,14 +1914,14 @@ async function flDo(req){
 }
 $('fl_backup').onclick=()=>flDo({action:'backup',target:$('fl_target').value});
 $('fl_java').onclick=()=>flDo({action:'java'});
-$('fl_check').onclick=()=>flDo({action:'check',backup:$('fl_bk').value,java:$('fl_with').checked});
+$('fl_check').onclick=()=>flDo({action:'check',backup:$('fl_bk').value,java:$('fl_with').checked,drivers:flPicked()});
 $('fl_cancel').onclick=()=>flDo({action:'cancel'});
 // Both overwrite the flash: a word has to be typed, a click is not enough.
 function flErase(action,text,word){
   const a=prompt(text+'\n\n'+t('fl_type')+' '+word);
   if(a===null) return;
   if(a.trim().toUpperCase()!==word){ $('msg_fl').className='msg err'; $('msg_fl').textContent=t('fl_notyped'); return; }
-  const id=$('fl_bk').value; flDo({action,backup:id,java:$('fl_with').checked,erase:id});
+  const id=$('fl_bk').value; flDo({action,backup:id,java:$('fl_with').checked,drivers:flPicked(),erase:id});
 }
 $('fl_install').onclick=()=>flErase('install',t(flInstalled?'fl_askagain':'fl_askinstall'),t('fl_wordinstall'));
 $('fl_restore').onclick=()=>flErase('restore',t('fl_askrestore'),t('fl_wordrestore'));
@@ -2336,7 +2386,7 @@ async function drvAction(action,name){
     drvData=await r.json(); renderDrivers();
   }catch(e){ alert(t('failed')+(e.message||e)); }
 }
-/* driver library: the optional modules (SD card), folded away until opened */
+/* driver library: the optional modules (Drivers folder), folded away until opened */
 let libData=null;
 async function loadLibrary(){
   let d; try{ d=await getJSON('api/drivers/library'); }catch(e){ return; }
@@ -2347,7 +2397,7 @@ function renderLibrary(){
   const mods=libData.modules||[];
   const nl=mods.filter(m=>m.loaded).length;
   $('drv_lib_cnt').textContent=mods.length?t('drv_lib_count').replace('%l',nl).replace('%n',mods.length):'';
-  $('drv_lib_src').textContent=libData.release?t(libData.on_sd?'drv_lib_onsd':'drv_lib_rootfs').replace('%r',libData.release):'';
+  $('drv_lib_src').textContent=libData.release?t(libData.place?'drv_lib_'+libData.place:'drv_lib_rootfs').replace('%r',libData.release):'';
   const q=($('drv_lib_q').value||'').trim().toLowerCase();
   const shown=mods.filter(m=>!q||(m.name+' '+(m.info||'')+' '+m.group).toLowerCase().includes(q));
   box.innerHTML='';
@@ -2360,17 +2410,27 @@ function renderLibrary(){
     if(m.ids) meta.push(t('drv_lib_ids').replace('%n',m.ids)+(m.buses&&m.buses.length?' ('+m.buses.join(', ')+')':''));
     r.innerHTML=`<span class="dot${m.loaded?' on':''}"></span><div class="drv-lib-t"><span class="drv-name">${esc(m.name)}</span>`
       +(m.loaded?` <span class="drv-badge loaded">${t('drvst_loaded')}</span>`:'')
+      +(m.in_flash?` <span class="drv-badge">${t(m.kept?'drv_inflash':'drv_inflash_dep')}</span>`:'')
       +(m.info?`<div class="drv-info">${esc(m.info)}</div>`:'')
       +`<div class="drv-meta">${esc(meta.join(' · '))}</div></div>`;
-    r.appendChild(m.loaded
+    const btns=document.createElement('div'); btns.className='drv-lib-b'; r.appendChild(btns);
+    btns.appendChild(m.loaded
       ? drvBtn('drv_unload','sec',()=>{ if(confirm(t('drv_confirm_unload').replace('%d',m.name))) libAction('unload',m.name); })
       : drvBtn('drv_load','',()=>libAction('load',m.name)));
+    if(libData.can_keep){
+      if(m.kept) btns.appendChild(drvBtn('drv_uncopy','sec',()=>{ if(confirm(t(libData.place==='flash'?'drv_uncopy_only':'drv_uncopy_ask').replace('%d',m.name))) libAction('keep',m.name,{on:false}); }));
+      else if(libData.place!=='flash') btns.appendChild(drvBtn('drv_copy','sec',()=>libCopy(m.name)));
+    }
     box.appendChild(r);
   });
 }
-async function libAction(action,name){
+async function libCopy(name){
+  let c; try{ c=await getJSON('api/drivers/library/keep?name='+encodeURIComponent(name)); }catch(e){ alert(t('failed')+(e.message||e)); return; }
+  if(confirm(t(c.files?'drv_copy_ask':'drv_copy_none').replace('%d',name).replace('%n',c.files).replace('%s',fmtBytes(c.bytes)).replace('%f',fmtBytes(c.free)))) libAction('keep',name,{on:true});
+}
+async function libAction(action,name,more){
   try{
-    const r=await fetch('api/drivers/library/'+action,{method:'POST',headers:JH,body:JSON.stringify({name})});
+    const r=await fetch('api/drivers/library/'+action,{method:'POST',headers:JH,body:JSON.stringify({name,...more})});
     if(!r.ok) throw new Error(await r.text());
     libData=await r.json(); renderLibrary(); loadDrivers();
   }catch(e){ alert(t('failed')+(e.message||e)); loadLibrary(); }

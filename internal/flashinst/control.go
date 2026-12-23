@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -16,6 +17,7 @@ type State struct {
 	Installed  bool       `json:"installed"`
 	JavaFiles  bool       `json:"java_files"` // stock Java has been fetched
 	SDCard     bool       `json:"sd_card"`
+	Stick      string     `json:"stick"` // "start", "spare" or "": what the USB stick does
 	Targets    []Target   `json:"targets"`
 	Backups    []Manifest `json:"backups"`
 	Job        *Job       `json:"job,omitempty"`
@@ -27,6 +29,7 @@ func (in *Installer) State() State {
 	if env, err := in.Sys.EnvGet(); err == nil {
 		s.Installed = env["ihc_flash"] == "1"
 	}
+	s.SDCard, s.Stick = in.Sys.SDCard() != "", in.stickRole()
 	if s.BootedFrom != "usb" {
 		return s
 	}
@@ -35,7 +38,6 @@ func (in *Installer) State() State {
 		s.Ready = true
 	}
 	s.JavaFiles = in.haveJava()
-	s.SDCard = in.Sys.SDCard() != ""
 	s.Targets = append(s.Targets, in.Sys.Targets()...)
 	s.Backups = append(s.Backups, in.Backups()...)
 	return s
@@ -47,10 +49,12 @@ func (in *Installer) haveJava() bool {
 
 // Request is one command from the web page or the command line.
 type Request struct {
-	Action string `json:"action"` // backup, java, check, install, restore, cancel
-	Target string `json:"target"` // backup: where to
+	Action string `json:"action"` // backup, java, check, install, restore, stick, cancel
+	Target string `json:"target"` // backup: where to; stick: "start" or "spare"
 	Backup string `json:"backup"` // check, install, restore: which one
 	Java   bool   `json:"java"`   // check, install: include stock Java
+	// check, install: drivers to copy to the internal flash
+	Drivers []string `json:"drivers"`
 	// Erase must repeat the backup's id for the actions that overwrite the
 	// flash, so that no stray request can start them.
 	Erase string `json:"erase"`
@@ -67,11 +71,13 @@ func (in *Installer) Do(r Request) error {
 	case "java":
 		return in.FetchJava()
 	case "check":
-		return in.Install(r.Backup, r.Java, true)
+		return in.Install(r.Backup, r.Java, r.Drivers, true)
 	case "install":
-		return in.Install(r.Backup, r.Java, false)
+		return in.Install(r.Backup, r.Java, r.Drivers, false)
 	case "restore":
 		return in.Restore(r.Backup)
+	case "stick":
+		return in.SetStick(r.Target)
 	case "cancel":
 		return in.Cancel()
 	}
@@ -81,9 +87,10 @@ func (in *Installer) Do(r Request) error {
 const usage = `ihcflash status
 ihcflash backup <sd|usb>
 ihcflash java                               fetch the stock Java files
-ihcflash check   <backup> [java]            dry run, writes nothing
-ihcflash install <backup> [java] --erase    overwrites the internal flash
+ihcflash check   <backup> [java] [driver=NAME ...]           dry run, writes nothing
+ihcflash install <backup> [java] [driver=NAME ...] --erase   overwrites the internal flash
 ihcflash restore <backup> [partition] --erase
+ihcflash stick   <start|spare>              what the USB stick is for
 `
 
 // CLI runs one command and prints the progress. It returns the exit code.
@@ -105,7 +112,7 @@ func (in *Installer) CLI(args []string, out io.Writer) int {
 	}
 	if arg(0) == "status" {
 		s := in.State()
-		fmt.Fprintf(out, "ready %v, started from %q, installed %v, java files %v, sd card %v\n", s.Ready, s.BootedFrom, s.Installed, s.JavaFiles, s.SDCard)
+		fmt.Fprintf(out, "ready %v, started from %q, installed %v, java files %v, sd card %v, stick %q\n", s.Ready, s.BootedFrom, s.Installed, s.JavaFiles, s.SDCard, s.Stick)
 		for _, t := range s.Targets {
 			fmt.Fprintf(out, "target %s: %s, %d MB free\n", t.ID, t.Name, t.Free>>20)
 		}
@@ -117,7 +124,12 @@ func (in *Installer) CLI(args []string, out io.Writer) int {
 		}
 		return 0
 	}
-	req := Request{Action: arg(0), Target: arg(1), Backup: arg(1), Java: arg(2) == "java"}
+	req := Request{Action: arg(0), Target: arg(1), Backup: arg(1), Java: slices.Contains(words, "java")}
+	for _, w := range words {
+		if d, ok := strings.CutPrefix(w, "driver="); ok {
+			req.Drivers = append(req.Drivers, d)
+		}
+	}
 	if erase {
 		req.Erase = req.Backup
 	}
@@ -131,7 +143,7 @@ func (in *Installer) CLI(args []string, out io.Writer) int {
 	default:
 		err = in.Do(req)
 	}
-	if err == nil {
+	if err == nil && req.Action != "stick" {
 		err = in.follow(out)
 	}
 	if err != nil {

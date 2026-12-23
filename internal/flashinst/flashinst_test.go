@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"ihc-fw/internal/kmod/kmodtest"
 	"ihc-fw/internal/nand"
 	"ihc-fw/internal/nand/nandsim"
 )
@@ -48,10 +49,19 @@ type box struct {
 	chip  *nandsim.Sim
 	env   map[string]string
 	from  string
-	stick string // images
+	stick string // boot partition of the stick
 	sd    string
 	ubi   string // content of the new data area
+	free  int64  // on the SD card
 	in    *Installer
+}
+
+// images is where the stick has the system now.
+func (b *box) images() string {
+	if d := filepath.Join(b.stick, stickStart); hasSystem(d) {
+		return d
+	}
+	return filepath.Join(b.stick, stickSpare)
 }
 
 func uimage(kind byte, load uint32, size int, fill byte) []byte {
@@ -81,7 +91,7 @@ func newBox(t *testing.T) *box {
 	log.SetOutput(io.Discard)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	b := &box{t: t, chip: nandsim.New("chip", 1024), from: "usb",
-		stick: t.TempDir(), sd: t.TempDir(), ubi: t.TempDir(),
+		stick: t.TempDir(), sd: t.TempDir(), ubi: t.TempDir(), free: 1 << 30,
 		env: map[string]string{"bootcmd": "run load_script; autoscr 0x22000000", "bootfail": "2", "max_bootfail": "6", "produsb": "1"}}
 	for _, i := range []int{175, 179, 759, 884} { // as on the test box
 		b.chip.Bad[i] = true
@@ -106,7 +116,10 @@ func newBox(t *testing.T) *box {
 		im   image
 		size int
 	}{{imgKernel, 3*block + 5}, {imgInitrd, 2 * block}, {imgScript, 900}, {imgUBoot, block + 1}} {
-		put(t, filepath.Join(b.stick, f.im.file), string(uimage(f.im.kind, f.im.load, f.size, byte(f.im.at>>16)+3)))
+		put(t, filepath.Join(b.stick, stickStart, f.im.file), string(uimage(f.im.kind, f.im.load, f.size, byte(f.im.at>>16)+3)))
+	}
+	if err := os.Rename(kmodtest.Folder(t, "#2"), filepath.Join(b.stick, driversDir)); err != nil {
+		t.Fatal(err)
 	}
 	put(t, filepath.Join(b.sd, "ihc-boot", "uImage"), "old kernel")
 
@@ -137,7 +150,10 @@ func newBox(t *testing.T) *box {
 			return true, nil
 		},
 		BootedFrom: func() string { return b.from },
-		Images:     func() (string, func(), error) { return b.stick, func() {}, nil },
+		Images:     func() (string, func(), error) { return b.images(), func() {}, nil },
+		Stick:      func() string { return b.stick },
+		StickWrite: func(f func(string) error) error { return f(b.stick) },
+		Free:       func(string) int64 { return b.free },
 		SDCard:     func() string { return b.sd },
 		Targets:    func() []Target { return []Target{{ID: "sd", Name: "SD card", Dir: b.sd, Free: 1 << 30}} },
 		NewDataArea: func() (string, func() error, error) {
@@ -194,7 +210,7 @@ func (b *box) untouched(orig []byte, when string) {
 func (b *box) startable(when string, java bool) {
 	b.t.Helper()
 	for _, im := range []image{imgKernel, imgInitrd, imgScript, imgUBoot} {
-		want, _ := os.ReadFile(filepath.Join(b.stick, im.file))
+		want, _ := os.ReadFile(filepath.Join(b.images(), im.file))
 		d, _ := b.in.Sys.Open(im.part, false)
 		got, _, err := nand.ReadImage(d, im.at, im.limit, len(want))
 		if err != nil || !bytes.Equal(got, want) {
@@ -222,7 +238,7 @@ func TestInstallAndRestore(t *testing.T) {
 
 	// The dry run writes nothing.
 	ops := b.chip.Ops
-	if err := b.do(b.in.Install(id, true, true)); err != nil {
+	if err := b.do(b.in.Install(id, true, nil, true)); err != nil {
 		t.Fatal(err)
 	}
 	if b.chip.Ops != ops || !maps.Equal(b.env, origEnv) {
@@ -230,7 +246,7 @@ func TestInstallAndRestore(t *testing.T) {
 	}
 
 	for _, java := range []bool{true, false} {
-		if err := b.do(b.in.Install(id, java, false)); err != nil {
+		if err := b.do(b.in.Install(id, java, nil, false)); err != nil {
 			t.Fatal(err)
 		}
 		b.startable("installed", java)
@@ -263,7 +279,7 @@ func TestInstallPowerCut(t *testing.T) {
 	cut := func(after int) (finished bool) {
 		b.env = maps.Clone(clean)
 		b.chip.PowerAfter = b.chip.Ops + after
-		err := b.do(b.in.Install(id, true, false))
+		err := b.do(b.in.Install(id, true, nil, false))
 		b.chip.PowerAfter = 0
 		when := "cut"
 		if err == nil {
@@ -292,7 +308,7 @@ func TestInstallPowerCut(t *testing.T) {
 			t.Errorf("cut after %d of %d had no effect", n, total)
 		}
 	}
-	if err := b.do(b.in.Install(id, true, false)); err != nil {
+	if err := b.do(b.in.Install(id, true, nil, false)); err != nil {
 		t.Fatal("second try:", err)
 	}
 	b.startable("second try", true)
@@ -324,7 +340,7 @@ func TestRefusals(t *testing.T) {
 			t.Fatalf("%s: something was written", what)
 		}
 	}
-	install := func() error { return b.in.Install(id, true, false) }
+	install := func() error { return b.in.Install(id, true, nil, false) }
 
 	// requests from the web page must repeat the backup's name
 	for _, a := range []string{"install", "restore"} {
@@ -332,7 +348,7 @@ func TestRefusals(t *testing.T) {
 		refuse(a+" with a wrong confirmation", func() error { return b.in.Do(Request{Action: a, Backup: id, Erase: "sd/other"}) })
 		refuse(a+" without a backup", func() error { return b.in.Do(Request{Action: a}) })
 	}
-	refuse("unknown backup", func() error { return b.in.Install("sd/none", true, false) })
+	refuse("unknown backup", func() error { return b.in.Install("sd/none", true, nil, false) })
 	refuse("restore of the boot loader", func() error { return b.in.RestorePart(id, "Bootloader") })
 	b.from = "nand"
 	refuse("not started from the stick", install)
@@ -340,7 +356,7 @@ func TestRefusals(t *testing.T) {
 	b.from = "usb"
 
 	for _, im := range []image{imgKernel, imgInitrd, imgScript, imgUBoot} {
-		name := filepath.Join(b.stick, im.file)
+		name := filepath.Join(b.images(), im.file)
 		good, _ := os.ReadFile(name)
 		bad := bytes.Clone(good)
 		bad[len(bad)-1] ^= 1

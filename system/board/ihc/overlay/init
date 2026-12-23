@@ -18,8 +18,7 @@
 #  - ihcd (cmd/ihcd) and all settings are on the data area, mounted at
 #    /mnt/fsuser-1: the internal flash (UBIFS, MTD "data") once installed there
 #    (ihcflash=1) and not booted from the stick, else the stick's ext4 partition
-#    /dev/sda7. ihcd starts by itself from the flash, and from the stick when
-#    that holds the flag file ihcd.start. `ihc-ihcd start|stop|status|log`
+#    IHC-DATA. `ihc-ihcd start|stop|status|log`
 #  - The board's external watchdog (PC4) is kicked by the kernel (gpio-wdt).
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
@@ -63,75 +62,72 @@ CHAIN=0; grep -q 'ihcuboot=' /proc/cmdline && CHAIN=1
 BOOTDEV=$(sed -n 's/.*ihcboot=\([a-z]*\).*/\1/p' /proc/cmdline)
 NEED_STICK=1; [ $CHAIN = 1 ] && [ "$BOOTDEV" != usb ] && NEED_STICK=0
 FLASH=0; [ "$BOOTDEV" != usb ] && grep -q 'ihcflash=1' /proc/cmdline && FLASH=1
+
+# The stick's partitions by label: IHC-BOOT (FAT) and IHC-DATA (ext4). Sticks made
+# before there was an image have neither; there it is partition 1 and 7.
+part() { blkid /dev/sd* 2>/dev/null | sed -n "s|^\(/dev/[a-z0-9]*\):.*LABEL=\"$1\".*|\1|p" | head -n1; }
+sticks() {
+	SBOOT=$(part IHC-BOOT); SDATA=$(part IHC-DATA)
+	if [ -z "$SBOOT$SDATA" ] && [ -b /dev/sda1 ] && [ -b /dev/sda7 ]; then
+		SBOOT=/dev/sda1; SDATA=/dev/sda7
+	fi
+}
 wait=40; [ $NEED_STICK = 0 ] && wait=10; [ $FLASH = 1 ] && wait=0
-n=0
-while [ ! -b /dev/sda1 ] && [ $n -lt $wait ]; do sleep 1; n=$((n+1)); done
-if [ -b /dev/sda1 ] && mount -t vfat /dev/sda1 /mnt/stick; then
+n=0; sticks
+while [ -z "$SBOOT" ] && [ $n -lt $wait ]; do sleep 1; n=$((n+1)); sticks; done
+if [ -n "$SBOOT" ] && mount -t vfat "$SBOOT" /mnt/stick; then
 	if [ $CHAIN = 0 ]; then
 		mv /mnt/stick/uImage /mnt/stick/uImage.booted || fail "cannot disarm (rename uImage)"
 		sync
 	fi
 elif [ $NEED_STICK = 1 ]; then
-	fail "USB stick /dev/sda1 missing or not mountable after ${n}s"
+	fail "USB stick (partition IHC-BOOT) missing or not mountable after ${n}s"
 else
 	echo "IHC dev: no USB stick (booted from $BOOTDEV)" > /dev/kmsg
 fi
-# ihcd starts by itself only when the stick carries this flag file
-IHCD_AUTO=0; [ -f /mnt/stick/ihcd.start ] && IHCD_AUTO=1
+# ihcd starts by itself, unless the stick has a file with this name
+IHCD_AUTO=1; [ -f /mnt/stick/ihcd.off ] && IHCD_AUTO=0
 
 # User data (ihcd binary + controller storage) is mounted where the stock box
 # has it.
 mkdir -p /mnt/fsuser-1
 if [ $FLASH = 1 ]; then
 	m=$(sed -n 's/^mtd\([0-9]*\):.*"data"$/\1/p' /proc/mtd)
-	if ubiattach -m "$m" /dev/ubi_ctrl >/dev/null && mount -t ubifs -o noatime ubi0:data /mnt/fsuser-1; then
-		IHCD_AUTO=1
-	else
+	if ! { ubiattach -m "$m" /dev/ubi_ctrl >/dev/null && mount -t ubifs -o noatime ubi0:data /mnt/fsuser-1; }; then
 		echo "IHC dev: cannot mount the data area in flash (mtd$m)" > /dev/kmsg
 		FLASH=0
-		n=0; while [ ! -b /dev/sda7 ] && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); done
+		n=0; sticks; while [ -z "$SDATA" ] && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); sticks; done
 	fi
 fi
-if [ $FLASH = 0 ] && [ -b /dev/sda7 ]; then
-	mount -t ext4 -o noatime /dev/sda7 /mnt/fsuser-1 || echo "IHC dev: cannot mount /dev/sda7" > /dev/kmsg
+if [ $FLASH = 0 ] && [ -n "$SDATA" ]; then
+	mount -t ext4 -o noatime "$SDATA" /mnt/fsuser-1 || echo "IHC dev: cannot mount $SDATA" > /dev/kmsg
 fi
 
 # The name in the network, sent with DHCP. ihcd changes it when the setting changes.
 NAME=$(sed -n 's/^net\.name *= *\([A-Za-z0-9-]*\) *$/\1/p' /mnt/fsuser-1/utcs/controller/storage/ihc.conf 2>/dev/null)
 hostname "${NAME:-IHCore}"
 
-# Internal SD card (stock mounts it here too). It carries the optional kernel
-# modules (ihc-modules/<ver>, built by post-build.sh) and optional firmware
-# (ihc-firmware/). The modules are used only when their build stamp equals
-# this kernel's `uname -v`: modules from another build could crash it.
+# Internal SD card (stock mounts it here too).
 mkdir -p /mnt/mmcblk0p1
 n=0; while [ ! -b /dev/mmcblk0p1 ] && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); done
-SDMODS=none
-if mount -t vfat -o noatime /dev/mmcblk0p1 /mnt/mmcblk0p1 2>/dev/null; then
-	KV=$(uname -r); M=/mnt/mmcblk0p1/ihc-modules/$KV
-	if [ -f $M/modules.dep ] && [ "$(cat $M/ihc-build-id 2>/dev/null)" = "$(uname -v)" ]; then
-		mount --bind $M /lib/modules/$KV && SDMODS=sd
-	elif [ -d $M ]; then
-		SDMODS=stale
-		echo "IHC dev: SD modules are from another build, not used" > /dev/kmsg
-	fi
-	[ -d /mnt/mmcblk0p1/ihc-firmware ] && \
-		printf %s /mnt/mmcblk0p1/ihc-firmware > /sys/module/firmware_class/parameters/path
-else
-	echo "IHC dev: no SD card (mmcblk0p1)" > /dev/kmsg
-fi
-# Hotplug: mdev listens for kernel uevents and loads the driver of every new
-# device by its modalias (/etc/mdev.conf). Then "coldplug" the devices that
-# were already there at boot. Built-in drivers are simply skipped.
+mount -t vfat -o noatime /dev/mmcblk0p1 /mnt/mmcblk0p1 2>/dev/null || echo "IHC dev: no SD card (mmcblk0p1)" > /dev/kmsg
+
+# The controller's own USB port (usb0, set up below) uses drivers from the RAM file
+# system, so it works whatever is in the Drivers folder: load them before that
+# folder takes the place of /lib/modules. Same identity as the stock gadget (VID
+# 0x16DE / PID 0x0070, no serial), so the PC reuses its "IHC USB-forbindelse"
+# adapter (10.18.93.1).
+modprobe g_ether idVendor=0x16de idProduct=0x0070 iManufacturer="LK" iProduct="IHC Visual Controller"
+
+# Hotplug: mdev listens for kernel uevents and loads the driver of every new device
+# by its modalias (/etc/mdev.conf). ihc-drivers finds the Drivers folder and does
+# the same for the devices that were already there. Built-in drivers are skipped.
 mdev -d
-find /sys/devices -name modalias -exec cat {} + 2>/dev/null | sort -u | \
-	xargs -n1 modprobe -q -b 2>/dev/null
+/usr/sbin/ihc-drivers
 
 # --- 2. network -----------------------------------------------------------
 ifconfig lo 127.0.0.1 up
-# USB device port: same identity as the stock gadget (VID 0x16DE / PID 0x0070,
-# no serial), so the PC reuses its "IHC USB-forbindelse" adapter (10.18.93.1).
-modprobe g_ether idVendor=0x16de idProduct=0x0070 iManufacturer="LK" iProduct="IHC Visual Controller"
+# USB device port (driver loaded above)
 n=0; while [ ! -e /sys/class/net/usb0 ] && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); done
 ifconfig usb0 10.18.93.2 netmask 255.255.255.252 up
 # Ethernet: DHCP whenever the cable has link (busybox ifplugd, as on stock;
@@ -158,7 +154,7 @@ grep -q ' /mnt/fsuser-1 ' /proc/mounts && mkdir -p /mnt/fsuser-1/ihc/ssh && K=/m
 [ -s $K/dropbear_rsa_host_key ] || dropbearkey -t rsa -s 2048 -f $K/dropbear_rsa_host_key >/dev/null 2>&1
 dropbear -s -g -P /run/dropbear.pid -r $K/dropbear_ed25519_host_key -r $K/dropbear_rsa_host_key
 
-# --- 4. boot log to the stick (/run without one), then release it ---------
+# --- 4. boot log to the stick (/run without one) --------------------------
 LOG=/run/IHC-NEWBOOT-RESULT.txt; grep -q ' /mnt/stick ' /proc/mounts && LOG=/mnt/stick/IHC-NEWBOOT-RESULT.txt
 sleep 5
 {
@@ -169,14 +165,16 @@ sleep 5
 	echo "--- RF PGM (PA27) must be low:"; devmem 0xFFFFF43C 32
 	echo "--- watchdog"; ls -l /dev/watchdog* 2>&1
 	echo "--- mmc"; cat /sys/bus/mmc/devices/*/name 2>/dev/null
-	echo "--- SD modules: $SDMODS"; pidof mdev; cat /proc/modules
+	echo "--- drivers from: $(cat /run/ihc-drivers 2>/dev/null || echo nowhere)"; pidof mdev; cat /proc/modules
 	echo "--- i2c"; ls /sys/bus/i2c/devices
 	echo "--- ihcd prerequisites"; ls -l /dev/spidev* /dev/ttyS2 /dev/rtc* 2>&1
 	grep fsuser-1 /proc/mounts; df -k /mnt/fsuser-1; echo "ihcd autostart: $IHCD_AUTO"
 	echo "--- dmesg"; dmesg
 } > $LOG 2>&1
 sync
-umount /mnt/stick 2>/dev/null
+# The stick stays mounted for its Drivers folder, but read-only: it can be pulled out
+# at any time without damage.
+mount -o remount,ro /mnt/stick 2>/dev/null
 
 # No SSH = no way in: do not keep the house offline for the whole session.
 if ! pidof dropbear >/dev/null; then

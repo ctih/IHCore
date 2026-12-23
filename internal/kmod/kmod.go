@@ -118,22 +118,26 @@ type DriverView struct {
 }
 
 // LibraryMod is one module in the kernel's module library (/lib/modules/<release>;
-// on the new kernel that is the SD card's ihc-modules/<release>): the optional
-// drivers, loaded on demand when matching hardware appears (hotplug) or by hand.
+// on the new kernel that is the Drivers folder in use): the optional drivers,
+// loaded on demand when matching hardware appears (hotplug) or by hand.
 type LibraryMod struct {
 	Name   string   `json:"name"`
-	Group  string   `json:"group"` // dir under kernel/, e.g. "drivers/net/wireless/ralink/rt2x00"
+	Group  string   `json:"group"` // its folder: "wifi", "network", "serial", "other"
 	Size   int64    `json:"size"`
 	Loaded bool     `json:"loaded"`
 	Info   string   `json:"info,omitempty"`  // modinfo description
 	Buses  []string `json:"buses,omitempty"` // device buses it binds by modalias (usb, sdio, of, …)
 	IDs    int      `json:"ids"`             // hardware ids (modaliases) it handles
+
+	InFlash bool `json:"in_flash,omitempty"` // a copy that fits this kernel is in the internal memory
+	Kept    bool `json:"kept,omitempty"`     // … because the user chose it, not because another needs it
 }
 
 // Library is the module library of the running kernel.
 type Library struct {
 	Release string       `json:"release"`
-	OnSD    bool         `json:"on_sd"` // the tree is the SD card copy (build stamp matched)
+	Place   string       `json:"place"`    // where the Drivers folder in use is: "sd", "stick", "flash"; "" = none
+	CanKeep bool         `json:"can_keep"` // running from the internal memory: single drivers can be copied there
 	Modules []LibraryMod `json:"modules"`
 }
 

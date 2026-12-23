@@ -234,6 +234,10 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		DriverLibUnloadFn: func(name string) error {
 			return a.driverPublish(a.drv.LibraryUnload(name))
 		},
+		DriverLibCostFn: func(name string) (any, error) { return a.drv.LibraryKeepCost(name) },
+		DriverLibKeepFn: func(name string, on bool) error {
+			return a.driverPublish(a.drv.LibraryKeep(name, on))
+		},
 		AdaptersFn:     a.adaptersView,
 		ApplyAdapterFn: a.applyAdapter,
 		WifiScanFn:     func(iface string) (any, error) { return netcfg.ScanWiFi(iface) },

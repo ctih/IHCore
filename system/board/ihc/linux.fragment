@@ -131,9 +131,9 @@ CONFIG_MMC_ATMELMCI=y
 # CONFIG_CRYPTO_USER_API_SKCIPHER is not set
 # ---------------------------------------------------------------------------
 # OPTIONAL drivers = MODULES. They are NOT in the initramfs (RAM): post-build.sh
-# moves every .ko except the USB gadget ones to images/sd/ihc-modules/<ver>,
-# which goes on the internal SD card. /init bind-mounts it on /lib/modules/<ver>
-# and runs mdev as a hotplug daemon: a device that is plugged in (or present at
+# moves every .ko except the USB gadget ones to images/Drivers, the folder on the
+# USB stick and the SD card. ihc-drivers mounts it on /lib/modules/<release>, and
+# mdev runs as a hotplug daemon: a device that is plugged in (or present at
 # boot) gets its driver loaded by modalias. Nothing is loaded unless needed.
 # ---------------------------------------------------------------------------
 # IPv6: not used today (DHCP/MQTT/HA/NTP are IPv4); `modprobe ipv6` turns it on.
@@ -146,7 +146,7 @@ CONFIG_NFS_V4=m
 CONFIG_USB_SERIAL_CP210X=m
 CONFIG_USB_SERIAL_CH341=m
 # USB WiFi dongles other than the built-in RTL8188EU (rtl8xxxu). Most need a
-# firmware blob in /lib/firmware (or the SD card's ihc-firmware/) to work.
+# firmware blob in /lib/firmware (or in Drivers/firmware) to work.
 # CONFIG_WLAN_VENDOR_ADMTEK is not set
 CONFIG_WLAN_VENDOR_ATH=y
 CONFIG_ATH9K_HTC=m

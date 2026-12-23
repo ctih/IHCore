@@ -55,7 +55,8 @@ only the standard library.
 | `cmd/` | besides `ihcd`: small test and diagnostic programs |
 | `configs/` | example settings |
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
-| `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |
+| [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
+| other `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |
 
 ## Status
 

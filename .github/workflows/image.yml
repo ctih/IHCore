@@ -50,9 +50,9 @@ jobs:
       - name: Sizes and checksums
         run: |
           cd ~/work-ihcore/out/images
-          find stick-chain sd -type f | sort | xargs -d '\n' sha256sum > "$RUNNER_TEMP/sha256sums.txt"
-          ls -l stick-chain stick-chain/ihc; find sd -name '*.ko' | wc -l
-          tar -cJf "$RUNNER_TEMP/ihcore-system.tar.xz" stick-chain sd
+          find stick-chain Drivers -type f | sort | xargs -d '\n' sha256sum > "$RUNNER_TEMP/sha256sums.txt"
+          ls -l stick-chain stick-chain/ihc; find Drivers -name '*.ko' | wc -l
+          tar -cJf "$RUNNER_TEMP/ihcore-system.tar.xz" stick-chain Drivers
           df -h / | tail -n1
 
       - uses: actions/upload-artifact@v7

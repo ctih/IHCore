@@ -237,6 +237,8 @@ type Options struct {
 	DriverLibraryFn       func() any                                // kernel module library (GET)
 	DriverLibLoadFn       func(name string) error                   // modprobe a library module
 	DriverLibUnloadFn     func(name string) error                   // modprobe -r a library module
+	DriverLibCostFn       func(name string) (any, error)            // what a copy in the internal memory takes
+	DriverLibKeepFn       func(name string, on bool) error          // copy a library module to the internal memory, or remove that copy
 
 	// Multi-adapter network. All optional.
 	AdaptersFn     func() any // every interface + state (GET)
@@ -325,6 +327,7 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/drivers/library", s.handleDriverLibrary)
 	mux.HandleFunc("/api/drivers/library/load", s.handleDriverLibLoad)
 	mux.HandleFunc("/api/drivers/library/unload", s.handleDriverLibUnload)
+	mux.HandleFunc("/api/drivers/library/keep", s.handleDriverLibKeep)
 	mux.HandleFunc("/api/adapters", s.handleAdapters)
 	mux.HandleFunc("/api/adapters/apply", s.handleAdapterApply)
 	mux.HandleFunc("/api/wifi/scan", s.handleWifiScan)
@@ -829,6 +832,40 @@ func (s *Server) handleDriverLibLoad(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) handleDriverLibUnload(w http.ResponseWriter, r *http.Request) {
 	s.libAction(w, r, s.opt.DriverLibUnloadFn)
+}
+
+// handleDriverLibKeep tells what a copy of a driver in the internal memory takes
+// (GET ?name=), makes it or removes it (POST name, on).
+func (s *Server) handleDriverLibKeep(w http.ResponseWriter, r *http.Request) {
+	if s.opt.DriverLibCostFn == nil || s.opt.DriverLibKeepFn == nil {
+		http.Error(w, "unavailable", http.StatusNotImplemented)
+		return
+	}
+	if r.Method == http.MethodGet {
+		c, err := s.opt.DriverLibCostFn(r.URL.Query().Get("name"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, c)
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+		On   *bool  `json:"on"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	if body.Name == "" || body.On == nil {
+		http.Error(w, "missing 'name' or 'on'", http.StatusBadRequest)
+		return
+	}
+	if err := s.opt.DriverLibKeepFn(body.Name, *body.On); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	jsonFromFn(w, s.opt.DriverLibraryFn)
 }
 
 // libAction runs a name-keyed library operation and returns the refreshed library.

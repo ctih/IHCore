@@ -8,16 +8,19 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
 // Library lists every module in the running kernel's module tree with its
-// live state. On the new kernel that tree is the SD card's ihc-modules/<release>
-// (bind-mounted by /init when its build stamp matches); on stock it is the
-// rootfs /lib/modules/<release>.
+// live state. On the new kernel that tree is a Drivers folder (mounted there by
+// ihc-drivers when its build stamp matches); on stock it is the rootfs
+// /lib/modules/<release>.
 func (m *Manager) Library() Library {
 	root := m.modRoot
 	if root == "" {
@@ -28,8 +31,15 @@ func (m *Manager) Library() Library {
 		return lib
 	}
 	lib.Release = filepath.Base(root)
-	if _, err := os.Stat(filepath.Join(root, "ihc-build-id")); err == nil {
-		lib.OnSD = true
+	lib.Place = m.place()
+	flash := m.flashDir()
+	lib.CanKeep = flash != ""
+	kept := map[string]bool{}
+	fits := flash != "" && stamp(flash) != "" && stamp(flash) == stamp(root)
+	if fits {
+		for _, n := range Kept(flash) {
+			kept[n] = true
+		}
 	}
 	ab, _ := os.ReadFile(filepath.Join(root, "modules.alias"))
 	aliases := parseModulesAlias(ab)
@@ -44,7 +54,11 @@ func (m *Manager) Library() Library {
 		if rerr != nil || strings.HasPrefix(rel, "..") {
 			rel, _ = filepath.Rel(root, filepath.Dir(p))
 		}
-		lm := LibraryMod{Name: name, Group: filepath.ToSlash(rel)}
+		lm := LibraryMod{Name: name, Group: filepath.ToSlash(rel), Kept: kept[name]}
+		if fits {
+			_, err := os.Stat(filepath.Join(flash, rel, d.Name()))
+			lm.InFlash = err == nil
+		}
 		if fi, e := d.Info(); e == nil {
 			lm.Size = fi.Size()
 		}
@@ -108,6 +122,150 @@ func (m *Manager) LibraryUnload(name string) error {
 	}
 	return nil
 }
+
+const placeFile = "/run/ihc-drivers" // written by ihc-drivers
+
+// place says which Drivers folder is in use.
+func (m *Manager) place() string {
+	f := m.placeFile
+	if f == "" {
+		f = placeFile
+	}
+	b, _ := os.ReadFile(f)
+	return strings.TrimSpace(string(b))
+}
+
+// flashDir is the Drivers folder in the internal memory, "" if the system does not
+// run from there.
+func (m *Manager) flashDir() string {
+	if m.flash != "" {
+		return m.flash
+	}
+	const data = "/mnt/fsuser-1"
+	b, _ := os.ReadFile("/proc/mounts")
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Fields(l); len(f) > 2 && f[1] == data && f[2] == "ubifs" {
+			return filepath.Join(data, FlashFolder)
+		}
+	}
+	return ""
+}
+
+// KeepCost is what copying a driver to the internal memory takes.
+type KeepCost struct {
+	Files int   `json:"files"`
+	Bytes int64 `json:"bytes"`
+	Free  int64 `json:"free"`
+}
+
+// keepSource is where drivers can be copied from.
+func (m *Manager) keepSource() (string, error) {
+	switch m.place() {
+	case "sd", "stick":
+		if m.modRoot != "" {
+			return m.modRoot, nil
+		}
+		return modulesRoot(), nil
+	}
+	return "", errors.New("the complete Drivers folder is not here: insert the SD card or the USB stick that has it")
+}
+
+// LibraryKeepCost says what LibraryKeep would add for a driver.
+func (m *Manager) LibraryKeepCost(name string) (KeepCost, error) {
+	var c KeepCost
+	dst := m.flashDir()
+	if dst == "" {
+		return c, errNotFlash
+	}
+	src, err := m.keepSource()
+	if err != nil {
+		return c, err
+	}
+	return keepCost(src, dst, append(Kept(dst), name))
+}
+
+var errNotFlash = errors.New("the system does not run from the internal memory")
+
+func keepCost(src, dst string, names []string) (KeepCost, error) {
+	var c KeepCost
+	need, err := FolderNeed(src, names)
+	if err != nil {
+		return c, err
+	}
+	same := stamp(dst) == stamp(src)
+	for _, f := range need.Files {
+		a, err := os.Stat(filepath.Join(src, f))
+		if err != nil {
+			return c, err
+		}
+		if b, err := os.Stat(filepath.Join(dst, f)); err == nil && same && a.Size() == b.Size() {
+			continue
+		}
+		c.Files++
+		c.Bytes += a.Size()
+	}
+	var s syscall.Statfs_t
+	for d := dst; ; d = filepath.Dir(d) { // the folder may not exist yet
+		if err := syscall.Statfs(d, &s); err == nil {
+			c.Free = int64(s.Bavail) * int64(s.Bsize)
+			return c, nil
+		} else if d == filepath.Dir(d) {
+			return c, err
+		}
+	}
+}
+
+// keepRoom is left free in the internal memory for the project and settings.
+const keepRoom = 8 << 20
+
+// LibraryKeep copies a driver with everything it needs to the internal memory, or
+// removes that copy. The copy on the SD card or stick is never touched.
+func (m *Manager) LibraryKeep(name string, on bool) error {
+	if !validModName(name) {
+		return fmt.Errorf("invalid module name %q", name)
+	}
+	name = strings.ReplaceAll(name, "-", "_")
+	m.keepMu.Lock()
+	defer m.keepMu.Unlock()
+	dst := m.flashDir()
+	if dst == "" {
+		return errNotFlash
+	}
+	names := Kept(dst)
+	src, err := m.keepSource()
+	if on {
+		if err != nil {
+			return err
+		}
+		names = append(names, name)
+		c, err := keepCost(src, dst, names)
+		if err != nil {
+			return err
+		}
+		if c.Bytes+keepRoom > c.Free {
+			return fmt.Errorf("not enough room in the internal memory: %d KB needed, %d KB free", c.Bytes>>10, max(0, c.Free-keepRoom)>>10)
+		}
+	} else {
+		if err != nil {
+			src = dst // enough to remove something
+		}
+		names = slices.DeleteFunc(names, func(n string) bool { return n == name })
+	}
+	if err := SetKept(src, dst, names); err != nil {
+		return err
+	}
+	// The folder in use may have to change; the kernel's copy of a loaded driver stays.
+	if _, err := os.Stat(driversTool); err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if out, err := exec.CommandContext(ctx, driversTool).CombinedOutput(); err != nil {
+			return errors.New(firstLine(out, err))
+		}
+	}
+	return nil
+}
+
+const driversTool = "/usr/sbin/ihc-drivers"
 
 // runningRelease is the running kernel release ("" if unknown).
 func runningRelease() string {

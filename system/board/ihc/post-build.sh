@@ -21,13 +21,14 @@ for t in iwconfig iwlist iwpriv; do
 	fi
 done
 
-# Optional drivers live on the internal SD card, not in the RAM initramfs.
-# The whole module tree (+ index files) goes to images/sd/ihc-modules/<ver>;
-# the initramfs keeps only the USB gadget modules (the usb0 SSH lifeline).
-# /init bind-mounts the SD copy on /lib/modules/<ver> only if its build stamp
-# equals `uname -v`, so modules of another build are never loaded.
+# Optional drivers are not in the RAM initramfs: the whole module tree moves to
+# images/modules/<release>, and drivers.py makes images/Drivers from it, for the USB
+# stick and the SD card. The initramfs keeps only the USB gadget modules (usb0, the
+# way in over the USB cable). ihc-drivers mounts a Drivers folder on
+# /lib/modules/<release> only if its build stamp equals `uname -v`, so drivers of
+# another build are never loaded.
 # (On an incremental build without a kernel re-install the target is already
-# stripped: then the existing SD tree is left as it is.)
+# stripped: then images/modules is left as it is.)
 KDIR=$(ls -d "$BUILD_DIR"/linux-[0-9]* 2>/dev/null | grep -v headers | head -n1)
 for d in "$T"/lib/modules/*; do
 	[ -d "$d/kernel" ] || continue
@@ -36,44 +37,20 @@ for d in "$T"/lib/modules/*; do
 		stamp=$(sed -n 's/^#define UTS_VERSION "\(.*\)"$/\1/p' "$KDIR/include/generated/utsversion.h")
 		[ -n "$stamp" ] || { echo "post-build: no UTS_VERSION in $KDIR" >&2; exit 1; }
 		echo "$stamp" > "$d/ihc-build-id"
-		dst="$BINARIES_DIR/sd/ihc-modules/$v"
+		dst="$BINARIES_DIR/modules/$v"
 		rm -rf "$dst"; mkdir -p "$(dirname "$dst")"
 		cp -a "$d" "$dst"
-		rm -f "$dst/build" "$dst/source"   # symlinks: vfat has none
+		rm -f "$dst/build" "$dst/source"
 		find "$d/kernel" -name '*.ko*' ! -path '*/drivers/usb/gadget/*' -delete
 		find "$d/kernel" -type d -empty -delete
 		echo "post-build: $(find "$dst" -name '*.ko*' | wc -l) modules -> $dst ($(du -sh "$dst" | cut -f1)), stamp '$stamp'"
 	fi
 done
 
-# Firmware for the SD drivers: exactly the files the modules (and the built-in
-# drivers, e.g. rtl8xxxu for other Realtek chips) declare with MODULE_FIRMWARE,
-# taken from linux-firmware (downloaded + sha256-checked once into
-# ../fw-src, see README.md). Goes to images/sd/ihc-firmware/; /init points
-# the kernel's firmware_class.path at it. Symlinks are resolved (vfat).
+# Firmware: exactly the files the drivers ask for, from linux-firmware (fetched by
+# build.sh into ../fw-src).
 FWSRC=$(ls -d "$BASE_DIR"/../fw-src/linux-firmware-* 2>/dev/null | tail -n1)
-SDM=$(ls -d "$BINARIES_DIR"/sd/ihc-modules/* 2>/dev/null | tail -n1)
-if [ -n "$FWSRC" ] && [ -n "$SDM" ]; then
-	FWDST="$BINARIES_DIR/sd/ihc-firmware"
-	rm -rf "$FWDST"; mkdir -p "$FWDST"
-	list=$( { find "$SDM" -name '*.ko' -exec strings -a {} \; | sed -n 's/^firmware=//p'
-		tr '\0' '\n' < "$SDM/modules.builtin.modinfo" | sed -n 's/^[^.]*\.firmware=//p'; } | sort -u)
-	n=0; miss=""
-	for f in $list; do
-		src="$FWSRC/$f"
-		if [ ! -e "$src" ]; then
-			# linux-firmware creates some names as links at install time
-			# (WHENCE "Link: name -> target", target relative to name's dir)
-			t=$(sed -n "s|^Link: $f -> ||p" "$FWSRC/WHENCE" | head -n1)
-			[ -n "$t" ] && src="$FWSRC/$(dirname "$f")/$t"
-		fi
-		if [ -e "$src" ]; then
-			mkdir -p "$FWDST/$(dirname "$f")"
-			cp -L "$src" "$FWDST/$f"; n=$((n+1))
-		else
-			miss="$miss $f"
-		fi
-	done
-	echo "post-build: $n firmware files -> $FWDST ($(du -sh "$FWDST" | cut -f1)) from $(basename "$FWSRC")"
-	[ -z "$miss" ] || echo "post-build: firmware not in linux-firmware:$miss"
-fi
+TREE=$(ls -d "$BINARIES_DIR"/modules/* | tail -n1)
+HERE=$(dirname "$0")
+NAME=$(sed -n 's/^const Name = "\(.*\)"$/\1/p' "$HERE/../../../internal/brand/brand.go")
+python3 "$HERE/drivers.py" "$TREE" "$FWSRC" "$HOST_DIR/sbin/depmod" "$NAME" "$BINARIES_DIR/Drivers"

@@ -26,6 +26,10 @@ type Manager struct {
 	modRoot      string // kernel module tree override ("" = /lib/modules/<release>); tests
 	sdMount      string // SD card mount point for parked drivers
 	internalPark string // fallback park dir when no SD card is mounted
+	placeFile    string // tests; "" = /run/ihc-drivers
+	flash        string // tests; the Drivers folder in the internal memory
+
+	keepMu sync.Mutex // one change of that folder at a time
 
 	cmu       sync.Mutex                 // guards the modinfo/path caches below
 	infoCache map[string]modInfoCacheEnt // .ko path -> parsed modinfo (keyed by mtime+size)
@@ -473,6 +477,9 @@ func (m *Manager) park(e *Entry) error {
 	src := m.homePath(*e)
 	if src == "" {
 		return fmt.Errorf("driver %q has no file", e.Name)
+	}
+	if e.Source == SourceSystem && m.place() == "stick" {
+		return errors.New("this driver is in the Drivers folder of the USB stick, where it cannot be switched off or removed")
 	}
 	dir, err := m.parkDir()
 	if err != nil {

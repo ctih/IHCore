@@ -17,6 +17,7 @@ type ModInfo struct {
 	License    string   `json:"license,omitempty"`
 	Depends    []string `json:"depends,omitempty"`
 	Params     int      `json:"params,omitempty"` // number of module parameters
+	Firmware   []string `json:"-"`                // firmware files it may ask for
 }
 
 // parseModInfoData parses the raw bytes of a .modinfo section — NUL-separated
@@ -54,6 +55,8 @@ func parseModInfoData(d []byte) ModInfo {
 			if v != "" {
 				mi.Depends = strings.Split(v, ",")
 			}
+		case "firmware":
+			mi.Firmware = append(mi.Firmware, v)
 		case "parm":
 			// parm entries are "name:description"; count distinct names.
 			name := v

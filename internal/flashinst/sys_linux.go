@@ -1,6 +1,7 @@
 package flashinst
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -44,7 +45,8 @@ func command(name string, args ...string) error {
 const (
 	workDir  = "/run/ihc-flash"
 	sdDir    = "/mnt/mmcblk0p1"
-	stickDev = "/dev/sda1" // boot partition of the USB stick
+	stickDir = "/mnt/stick" // the boot partition, mounted read-only by /init or ihc-drivers
+	stickDev = "/dev/sda1"  // the same with an older /init that does not mount it
 )
 
 func mounted(dir string) bool {
@@ -73,7 +75,35 @@ func BoxSys() Sys {
 			}
 			return ""
 		},
+		Stick: func() string {
+			if mounted(stickDir) {
+				return stickDir
+			}
+			return ""
+		},
+		StickWrite: func(f func(string) error) error {
+			if !mounted(stickDir) {
+				return errors.New("no USB stick")
+			}
+			if err := command("mount", "-o", "remount,rw", stickDir); err != nil {
+				return err
+			}
+			err := f(stickDir)
+			syscall.Sync()
+			if e := command("mount", "-o", "remount,ro", stickDir); err == nil {
+				err = e
+			}
+			return err
+		},
+		Free: free,
 		Images: func() (string, func(), error) {
+			if mounted(stickDir) {
+				dir := filepath.Join(stickDir, stickStart)
+				if !hasSystem(dir) {
+					dir = filepath.Join(stickDir, stickSpare)
+				}
+				return dir, func() {}, nil
+			}
 			dir := workDir + "/stick"
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				return "", nil, err

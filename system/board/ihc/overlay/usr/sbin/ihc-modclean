@@ -4,7 +4,7 @@
 # modprobe it runs on every device addition.
 #
 # A module is removed only if mdev could load it again (it is in this
-# kernel's modules.dep, i.e. the SD card's driver library), it is a device
+# kernel's modules.dep, i.e. in the Drivers folder), it is a device
 # driver with no device bound, and nothing uses it (refcount 0). modprobe -r
 # then also removes its dependencies that became unused. USB gadget modules
 # (the usb0 lifeline) and drivers kept in ihcd's Driver Manager are never

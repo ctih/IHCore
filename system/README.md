@@ -11,6 +11,7 @@ rest of this repository) runs on it unchanged.
 | `board/ihc/linux.fragment`, `busybox.fragment` | kernel and busybox settings |
 | `board/ihc/uboot/` | the U-Boot board port; `external.mk` copies it into the U-Boot source |
 | `board/ihc/overlay/` | `/init` and the helper programs (`ihc-ihcd`, `ihc-stock`, `ihc-switch`, `ihc-java`) |
+| [`build-driver.sh`](build-driver.sh) | builds a driver that is not part of Linux, see [`docs/drivers.md`](../docs/drivers.md) |
 | `tools/` | `regdump` and `pinwatch`: read-only looks at the chip's registers and pins |
 | [`BOARD.md`](BOARD.md) | the hardware, the stock boot chain and the flash layout |
 
@@ -33,16 +34,17 @@ changed is built.
 
 | Result in `~/ihcore-build/out/images/` | Goes to |
 |---|---|
-| `stick-chain/` | the root of the USB stick's first partition (FAT, `/dev/sda1`) |
-| `sd/ihc-modules/`, `sd/ihc-firmware/` | the root of the SD card: optional drivers, loaded when a device is plugged in |
+| `stick-chain/` | the root of the USB stick's first partition |
+| `Drivers/` | the same place: optional drivers, loaded when a device is plugged in |
 
-Drivers on the SD card only fit the kernel they were built with. `/init` compares the
-build stamp and ignores them when it differs, so copy both after every kernel build.
+Drivers only fit the kernel they were built with. `ihc-drivers` compares the build stamp and
+ignores the folder when it differs, so copy both after every build.
 
 ## USB stick
 
-- partition 1, FAT: `stick-chain/`, plus an empty file `ihcd.start` to start ihcd by itself
-- partition 7, ext4: the data area, mounted at `/mnt/fsuser-1`. It holds `ihc/ihcd` and
+- FAT, label `IHC-BOOT`, the first partition: `stick-chain/` and `Drivers/`. An empty file
+  `ihcd.off` keeps ihcd from starting
+- ext4, label `IHC-DATA`: the data area, mounted at `/mnt/fsuser-1`. It holds `ihc/ihcd` and
   `utcs/controller/storage` (project and settings) in the same places as the stock system
 
 Without the stick the controller starts its stock system again. Nothing in its internal

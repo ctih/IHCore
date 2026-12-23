@@ -279,7 +279,7 @@ func TestDriversAndAdapters(t *testing.T) {
 		DriverUnloadFn:   func(name string) error { return nil },
 		DriverAutoloadFn: func(name string, on bool) error { autoload.name, autoload.on = name, on; return nil },
 		DriverLibraryFn: func() any {
-			return map[string]any{"release": "6.18.69", "on_sd": true, "modules": []map[string]any{{"name": "rt2800usb", "loaded": libLoaded == "rt2800usb"}}}
+			return map[string]any{"release": "6.18.69", "place": "sd", "modules": []map[string]any{{"name": "rt2800usb", "loaded": libLoaded == "rt2800usb"}}}
 		},
 		DriverLibLoadFn:   func(name string) error { libLoaded = name; return nil },
 		DriverLibUnloadFn: func(name string) error { libLoaded = ""; return nil },
@@ -345,7 +345,7 @@ func TestDriversAndAdapters(t *testing.T) {
 	// Module library: list, load (returns the refreshed library), unload, bad body.
 	var lib map[string]any
 	decode(t, serve(srv, "GET", "/api/drivers/library", "127.0.0.1", ""), &lib)
-	if lib["release"] != "6.18.69" || lib["on_sd"] != true {
+	if lib["release"] != "6.18.69" || lib["place"] != "sd" {
 		t.Fatalf("library wrong: %+v", lib)
 	}
 	decode(t, serve(srv, "POST", "/api/drivers/library/load", "127.0.0.1", `{"name":"rt2800usb"}`), &lib)

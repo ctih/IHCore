@@ -1,6 +1,6 @@
 #!/bin/sh
 # ihc-ihcd start|stop|restart|status|log -- run the ihcd daemon on 6.18.
-# Binary and storage come from the stick's ext4 partition (sda7), mounted at
+# Binary and storage are on the data area (stick or internal flash), mounted at
 # /mnt/fsuser-1 so every path is the same as on the stock box.
 # When stock Java is chosen (ihc-switch), ihcd runs as `ihcd -standby`: it starts
 # and watches Java and looks after network, clock and watchdog.

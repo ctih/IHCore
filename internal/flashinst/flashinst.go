@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"ihc-fw/internal/kmod"
 	"ihc-fw/internal/nand"
 )
 
@@ -35,6 +36,12 @@ type Sys struct {
 	Images func() (dir string, done func(), err error)
 	// SDCard is the SD card's directory, "" without a card.
 	SDCard func() string
+	// Stick is where the USB stick's boot partition is mounted, "" without a stick.
+	Stick func() string
+	// StickWrite makes that partition writable while f runs.
+	StickWrite func(f func(dir string) error) error
+	// Free is the room left on the file system of dir.
+	Free func(dir string) int64
 	// Targets lists where a backup can go.
 	Targets func() []Target
 	// NewDataArea makes a file system on the erased "data" partition and mounts
@@ -462,14 +469,17 @@ func checkImage(im image, b []byte) error {
 const maxData = 80 << 20
 
 // Install puts 6.18 into the internal flash. With dry set it only does the
-// checks. backupID names the backup that makes it reversible.
-func (in *Installer) Install(backupID string, java, dry bool) error {
+// checks. backupID names the backup that makes it reversible. The named drivers are
+// copied to the internal flash; all others stay on the stick and the SD card.
+func (in *Installer) Install(backupID string, java bool, drivers []string, dry bool) error {
 	bk, err := in.backup(backupID)
 	if err != nil {
 		return err
 	}
 	imgs := map[string][]byte{}
 	var plan copyPlan
+	var drv driverPlan
+	card := in.Sys.SDCard() != ""
 	noJava := func(rel string) bool { return !java && (rel == "stock" || rel == flagRel) }
 
 	steps := []step{
@@ -512,12 +522,21 @@ func (in *Installer) Install(backupID string, java, dry bool) error {
 				if err != nil {
 					return err
 				}
-				if im.part == partSystem && !dry {
-					b = nil // 9 MB: read again when it is written
+				if im.part == partSystem {
+					drv.spare += int64(len(b))
+					if !dry {
+						b = nil // 9 MB: read again when it is written
+					}
 				}
 				imgs[im.file] = b
 			}
-			r.detail("%d files, %d MB of data", len(plan.items), plan.bytes>>20)
+			if err := in.planDrivers(&drv, drivers); err != nil {
+				return err
+			}
+			if sum := plan.bytes + drv.keep.Bytes; sum > maxData {
+				return fmt.Errorf("%d MB of data and drivers do not fit", sum>>20)
+			}
+			r.detail("%d files, %d MB of data", len(plan.items), (plan.bytes+drv.keep.Bytes)>>20)
 			return nil
 		}},
 		{name: "Check the backup", run: func(ctx context.Context, r *reporter) error { return in.verify(ctx, r, bk) }},
@@ -526,6 +545,11 @@ func (in *Installer) Install(backupID string, java, dry bool) error {
 		return in.start("check", steps)
 	}
 
+	if card { // while nothing in the flash has changed yet
+		steps = append(steps, step{name: "Copy the drivers to the SD card", run: func(ctx context.Context, r *reporter) error {
+			return in.driversToCard(ctx, r, drv)
+		}})
+	}
 	steps = append(steps,
 		step{name: "Switch off the stock rescue mode", critical: true, run: func(context.Context, *reporter) error {
 			return in.setEnv(envNoRescue)
@@ -546,12 +570,15 @@ func (in *Installer) Install(backupID string, java, dry bool) error {
 				return err
 			}
 			err = copyAll(ctx, r, plan, in.Data, dir, noJava)
+			if err == nil && len(drivers) > 0 {
+				err = kmod.SetKept(drv.src, filepath.Join(dir, kmod.FlashFolder), drivers)
+			}
 			if e := done(); err == nil {
 				err = e
 			}
 			return err
 		}},
-		step{name: "Spare copy on the SD card", critical: true, run: func(ctx context.Context, r *reporter) error {
+		step{name: "Spare copy", critical: true, run: func(ctx context.Context, r *reporter) error {
 			return in.spare(ctx, r)
 		}},
 		in.writeStep(imgUBoot, imgs),
@@ -560,6 +587,12 @@ func (in *Installer) Install(backupID string, java, dry bool) error {
 			return in.setEnv(envInstall)
 		}},
 	)
+	if !card {
+		// The stick stays plugged in for its drivers, so it must not start the box.
+		steps = append(steps, step{name: "Make the USB stick the spare", critical: true, run: func(context.Context, *reporter) error {
+			return in.setStick(true)
+		}})
+	}
 	return in.start("install", steps)
 }
 
@@ -629,7 +662,7 @@ func (in *Installer) writeStep(im image, imgs map[string][]byte) step {
 func (in *Installer) spare(ctx context.Context, r *reporter) error {
 	sd := in.Sys.SDCard()
 	if sd == "" {
-		r.detail("no SD card: there will be no automatic spare")
+		r.detail("no SD card: the USB stick will be the spare")
 		return nil
 	}
 	src, done, err := in.Sys.Images()

@@ -51,7 +51,7 @@ echo 255 > /sys/class/leds/led-blue/brightness 2>/dev/null
 say "$(/usr/bin/ihc-ihcd stop 2>&1 | tail -1)"
 killall mdev ihcrecovery 2>/dev/null
 sync
-for m in /mnt/fsuser-1 /mnt/stick /lib/modules/$(uname -r) /mnt/mmcblk0p1; do
+for m in /lib/modules/$(uname -r) /mnt/fsuser-1 /mnt/stick /mnt/mmcblk0p1; do
 	release $m
 done
 sync

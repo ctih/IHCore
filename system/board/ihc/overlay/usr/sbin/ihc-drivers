@@ -1,0 +1,66 @@
+#!/bin/sh
+# ihc-drivers: use the first Drivers folder that fits this kernel, then load the
+# drivers of the devices that are there.
+#   1. SD card   2. USB stick (partition IHC-BOOT)   3. internal memory: the
+#   drivers copied there one by one
+# /init runs it at the start and mdev whenever a USB disk comes or goes, so a
+# stick that carries the drivers may be plugged in later. The name of the source
+# (sd, stick, flash) is in /run/ihc-drivers for ihcd; nothing there = none.
+KV=$(uname -r)
+LIB=/lib/modules/$KV
+STATE=/run/ihc-drivers
+SD=/mnt/mmcblk0p1
+STICK=/mnt/stick
+DATA=/mnt/fsuser-1
+
+n=0 # one at a time
+while ! mkdir /run/ihc-drivers.lock 2>/dev/null; do
+	[ $n -ge 30 ] && exit 1
+	sleep 1; n=$((n+1))
+done
+trap 'rmdir /run/ihc-drivers.lock' EXIT
+
+# Drivers of another build could crash the kernel: the build stamp must match.
+fits() { [ -f "$1/modules.dep" ] && [ "$(cat "$1/ihc-build-id" 2>/dev/null)" = "$(uname -v)" ]; }
+
+# Is the disk mounted on $1 still there? (What was read before stays readable.)
+alive() {
+	d=$(sed -n "s|^\(/dev/[^ ]*\) $1 .*|\1|p" /proc/mounts | tail -n1)
+	[ -n "$d" ] && [ -b "$d" ]
+}
+
+now=$(cat $STATE 2>/dev/null)
+if ! alive $STICK; then
+	if grep -q " $STICK " /proc/mounts; then # pulled out
+		umount -l $STICK
+		[ "$now" = stick ] && now=gone
+	fi
+	# Read-only: a stick can then be pulled out at any time.
+	p=$(blkid /dev/sd* 2>/dev/null | sed -n 's|^\(/dev/[a-z0-9]*\):.*LABEL="IHC-BOOT".*|\1|p' | head -n1)
+	[ -n "$p" ] && mount -t vfat -o ro "$p" $STICK
+fi
+
+best=; dir=
+if alive $SD && fits $SD/Drivers; then best=sd; dir=$SD/Drivers
+elif alive $STICK && fits $STICK/Drivers; then best=stick; dir=$STICK/Drivers
+elif fits $DATA/ihc/Drivers; then best=flash; dir=$DATA/ihc/Drivers
+fi
+[ "$best" = "$now" ] && exit 0
+
+grep -q " $LIB " /proc/mounts && umount -l "$LIB"
+fw=/lib/firmware
+if [ -n "$best" ]; then
+	mkdir -p "$LIB"
+	mount --bind "$dir" "$LIB" || { rm -f $STATE; exit 1; }
+	[ -d "$dir/firmware" ] && fw=$dir/firmware
+	echo $best > $STATE
+else
+	rm -f $STATE
+fi
+printf %s $fw > /sys/module/firmware_class/parameters/path
+echo "ihc-drivers: ${dir:-no Drivers folder for this kernel}" > /dev/kmsg
+[ -n "$best" ] || exit 0
+
+# Devices that were there before their driver.
+find /sys/devices -name modalias -exec cat {} + 2>/dev/null | sort -u | xargs -n1 modprobe -q -b 2>/dev/null
+exit 0

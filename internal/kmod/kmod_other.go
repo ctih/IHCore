@@ -46,3 +46,10 @@ func (m *Manager) Library() Library { return Library{} }
 func (m *Manager) LibraryLoad(name string) error { return errUnsupported }
 
 func (m *Manager) LibraryUnload(name string) error { return errUnsupported }
+
+// KeepCost is what copying a driver to the internal memory takes.
+type KeepCost struct{}
+
+func (m *Manager) LibraryKeepCost(name string) (KeepCost, error) { return KeepCost{}, errUnsupported }
+
+func (m *Manager) LibraryKeep(name string, on bool) error { return errUnsupported }

@@ -32,18 +32,29 @@ system/build.sh ~/ihcore-build
 checks their checksums and builds everything. After a change, run it again: only what
 changed is built.
 
-| Result in `~/ihcore-build/out/images/` | Goes to |
+| Result in `~/ihcore-build/out/images/` | What |
 |---|---|
-| `stick-chain/` | the root of the USB stick's first partition |
+| `ihcore.img.xz` | the whole USB stick, for a stick of 1 GB or more |
+| `stick-chain/` | the files that start the controller, for the stick's first partition |
 | `Drivers/` | the same place: optional drivers, loaded when a device is plugged in |
+
+[`image.sh`](image.sh) makes the stick's file and needs Go 1.25 for `ihcd`. After a change to
+`ihcd` alone, run only that: it takes less than a minute.
 
 Drivers only fit the kernel they were built with. `ihc-drivers` compares the build stamp and
 ignores the folder when it differs, so copy both after every build.
 
 ## USB stick
 
-- FAT, label `IHC-BOOT`, the first partition: `stick-chain/` and `Drivers/`. An empty file
-  `ihcd.off` keeps ihcd from starting
+Write `ihcore.img.xz` with [Raspberry Pi Imager](https://www.raspberrypi.com/software/)
+(*Use custom*, no need to unpack; answer *No* to its question about settings). It works on
+Windows, Mac and Linux, erases the stick and checks what it wrote. If Windows then offers to
+format a disk, click *Cancel*: that is the part of the stick only the controller can read.
+
+The stick is ready after writing. It has two partitions:
+
+- FAT, label `IHC-BOOT`, the first partition: `stick-chain/` and `Drivers/`. Your own
+  `.vis` projects can go here too. An empty file `ihcd.off` keeps ihcd from starting
 - ext4, label `IHC-DATA`: the data area, mounted at `/mnt/fsuser-1`. It holds `ihc/ihcd` and
   `utcs/controller/storage` (project and settings) in the same places as the stock system
 

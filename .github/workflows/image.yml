@@ -17,13 +17,17 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false   # no dependencies outside the standard library
 
       - name: Room and tools
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends bc cpio file rsync unzip wget \
-            bison flex libssl-dev libgnutls28-dev >/dev/null
+            bison flex libssl-dev libgnutls28-dev e2fsprogs xz-utils >/dev/null
           nproc; free -h; df -h /
 
       - name: Downloads from an earlier build
@@ -44,7 +48,7 @@ jobs:
           set -o pipefail
           export IHC_CCACHE=$HOME/work-ihcore/ccache
           system/build.sh "$HOME/work-ihcore" 2>&1 | tee "$RUNNER_TEMP/build.log" |
-            grep --line-buffered -E '>>>|post-(build|image):|[Ee]rror|download|checksum|result:' ||
+            grep --line-buffered -E '>>>|post-(build|image):|[Ee]rror|download|checksum|image.sh:|result:' ||
             { tail -n 150 "$RUNNER_TEMP/build.log"; exit 1; }
 
       - name: Sizes and checksums
@@ -52,14 +56,15 @@ jobs:
           cd ~/work-ihcore/out/images
           find stick-chain Drivers -type f | sort | xargs -d '\n' sha256sum > "$RUNNER_TEMP/sha256sums.txt"
           ls -l stick-chain stick-chain/ihc; find Drivers -name '*.ko' | wc -l
-          tar -cJf "$RUNNER_TEMP/ihcore-system.tar.xz" stick-chain Drivers
+          cat ihcore.img.xz.sha256; cp ihcore.img.xz ihcore.img.xz.sha256 "$RUNNER_TEMP/"
           df -h / | tail -n1
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ihcore-system
+          name: ihcore-image
           path: |
-            ${{ runner.temp }}/ihcore-system.tar.xz
+            ${{ runner.temp }}/ihcore.img.xz
+            ${{ runner.temp }}/ihcore.img.xz.sha256
             ${{ runner.temp }}/sha256sums.txt
           retention-days: 14
           compression-level: 0

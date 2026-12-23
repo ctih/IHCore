@@ -45,6 +45,7 @@ func command(name string, args ...string) error {
 const (
 	workDir  = "/run/ihc-flash"
 	sdDir    = "/mnt/mmcblk0p1"
+	dataDir  = "/mnt/fsuser-1"
 	stickDir = "/mnt/stick" // the boot partition, mounted read-only by /init or ihc-drivers
 	stickDev = "/dev/sda1"  // the same with an older /init that does not mount it
 )
@@ -52,6 +53,17 @@ const (
 func mounted(dir string) bool {
 	b, _ := os.ReadFile("/proc/mounts")
 	return strings.Contains(string(b), " "+dir+" ")
+}
+
+// onStick: is dir a partition of a USB disk?
+func onStick(dir string) bool {
+	b, _ := os.ReadFile("/proc/mounts")
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Fields(l); len(f) > 1 && f[1] == dir && strings.HasPrefix(f[0], "/dev/sd") {
+			return true
+		}
+	}
+	return false
 }
 
 func free(dir string) int64 {
@@ -124,9 +136,11 @@ func BoxSys() Sys {
 			if mounted(sdDir) {
 				ts = append(ts, Target{ID: "sd", Name: "SD card", Dir: sdDir, Free: free(sdDir)})
 			}
-			// a storage partition of the stick that somebody mounted here
+			// the stick: a storage partition that somebody mounted, or the data area
 			if d := "/mnt/usb-storage"; mounted(d) {
 				ts = append(ts, Target{ID: "usb", Name: "USB stick", Dir: d, Free: free(d)})
+			} else if onStick(dataDir) {
+				ts = append(ts, Target{ID: "usb", Name: "USB stick", Dir: dataDir, Free: free(dataDir)})
 			}
 			return ts
 		},

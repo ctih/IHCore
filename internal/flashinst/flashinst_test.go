@@ -128,6 +128,7 @@ func newBox(t *testing.T) *box {
 	put(t, filepath.Join(d, flagRel), "")
 	put(t, filepath.Join(d, "ihc/ihcd"), strings.Repeat("program", 10000))
 	put(t, filepath.Join(d, "ihc/ihcd.prev"), "old program")
+	put(t, filepath.Join(d, backupDir, "20260101-000000", "userFS.nand"), "a backup on the stick")
 	put(t, filepath.Join(d, "stock/mnt/fsuser-1/j8/bin/java"), "java")
 
 	b.in = &Installer{Data: d, Version: "test", Sys: Sys{
@@ -218,7 +219,7 @@ func (b *box) startable(when string, java bool) {
 		}
 	}
 	for f, want := range map[string]bool{
-		"utcs/controller/storage/ihcproject.gz": true, "ihc/ihcd": true, "ihc/ihcd.prev": false,
+		"utcs/controller/storage/ihcproject.gz": true, "ihc/ihcd": true, "ihc/ihcd.prev": false, backupDir: false,
 		"stock/mnt/fsuser-1/j8/bin/java": java, flagRel: java,
 	} {
 		if exists(filepath.Join(b.ubi, f)) != want {

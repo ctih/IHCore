@@ -50,4 +50,6 @@ if [ -n "${IHC_CCACHE:-}" ]; then
 	mk olddefconfig
 fi
 mk all
+if command -v go >/dev/null; then "$here/image.sh" "$work"
+else echo "no Go here, so no image of the USB stick: install it and run system/image.sh"; fi
 echo "result: $work/out/images"

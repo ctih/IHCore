@@ -1,9 +1,14 @@
 # The whole Linux system for the controller. Started by hand (Actions -> Image -> Run
 # workflow): it takes hours the first time, and less once the compiled files are cached.
+#
+# A version tag (v1.2.3) also makes a DRAFT release with the image and the signed update.
+# Nobody sees a draft: publishing it is done by hand, and offers it to all controllers.
 name: Image
 
 on:
   workflow_dispatch:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
@@ -47,6 +52,7 @@ jobs:
         run: |
           set -o pipefail
           export IHC_CCACHE=$HOME/work-ihcore/ccache
+          case "$GITHUB_REF" in refs/tags/v*) export IHC_VERSION="${GITHUB_REF#refs/tags/v}";; esac
           system/build.sh "$HOME/work-ihcore" 2>&1 | tee "$RUNNER_TEMP/build.log" |
             grep --line-buffered -E '>>>|post-(build|image):|[Ee]rror|download|checksum|image.sh:|result:' ||
             { tail -n 150 "$RUNNER_TEMP/build.log"; exit 1; }
@@ -57,6 +63,7 @@ jobs:
           find stick-chain Drivers -type f | sort | xargs -d '\n' sha256sum > "$RUNNER_TEMP/sha256sums.txt"
           ls -l stick-chain stick-chain/ihc; find Drivers -name '*.ko' | wc -l
           cat ihcore.img.xz.sha256; cp ihcore.img.xz ihcore.img.xz.sha256 "$RUNNER_TEMP/"
+          mkdir -p update; cp -r update "$RUNNER_TEMP/"
           df -h / | tail -n1
 
       - uses: actions/upload-artifact@v7
@@ -66,6 +73,7 @@ jobs:
             ${{ runner.temp }}/ihcore.img.xz
             ${{ runner.temp }}/ihcore.img.xz.sha256
             ${{ runner.temp }}/sha256sums.txt
+            ${{ runner.temp }}/update
           retention-days: 14
           compression-level: 0
       - uses: actions/upload-artifact@v7
@@ -86,3 +94,37 @@ jobs:
         with:
           path: ~/work-ihcore/ccache
           key: ccache-${{ github.run_id }}
+
+  # The only job that may write to the repository and that sees the signing key. It runs
+  # nothing but our own code from the standard library.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ihcore-image
+          path: files
+      - name: Sign the update
+        env:
+          IHC_SIGN_KEY: ${{ secrets.IHC_SIGN_KEY }}
+        run: go run ./cmd/mkupdate sign files/update
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          (cd files && sha256sum -c ihcore.img.xz.sha256)
+          awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "IHCore $v" --notes-file notes.md \
+            files/ihcore.img.xz files/ihcore.img.xz.sha256 \
+            "files/update/ihcore-$v-update.tar.gz" files/update/ihcore-update.txt

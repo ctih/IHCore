@@ -34,6 +34,10 @@ func (a *App) markBootHealthy(stop <-chan struct{}) {
 		return
 	case <-time.After(healthyAfter):
 	}
+	// An update that is being tried is accepted first: the next start is then normal.
+	if err := a.flash.Commit(); err != nil {
+		log.Printf("update: %v", err)
+	}
 	env, err := ubootenv.Get()
 	if err != nil {
 		log.Printf("boot: cannot read the U-Boot environment: %v", err)

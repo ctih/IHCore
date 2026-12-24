@@ -98,6 +98,7 @@ type App struct {
 	// Starting without a project, loading another one (setup.go).
 	sources   *projsrc.Finder
 	stick     stick.Grower
+	upd       updates      // guarded by mu
 	restartFn func() error // restarts the daemon, nil = not possible
 	importMu  sync.Mutex   // guards imported
 	imported  importState
@@ -258,6 +259,8 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		},
 		StickFn:     func() any { return a.stick.State() },
 		StickGrowFn: a.stickGrow,
+		UpdateFn:    a.updateView,
+		UpdateDoFn:  a.updateDo,
 		FlashFn:     func() any { return a.flash.State() },
 		FlashDoFn: func(b []byte) error {
 			var r flashinst.Request
@@ -312,6 +315,9 @@ func (a *App) Start() {
 	}
 
 	a.startNetwork()
+	if a.Controller {
+		go a.updateLoop(a.roamStop)
+	}
 
 	if a.cfg.NTPEnabled {
 		a.startNTPLoop()

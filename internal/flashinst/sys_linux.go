@@ -1,14 +1,17 @@
 package flashinst
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"ihc-fw/internal/nand"
 	"ihc-fw/internal/ubootenv"
@@ -145,6 +148,28 @@ func BoxSys() Sys {
 			return ts
 		},
 		NewDataArea: newDataArea,
+		Kernel: func() string {
+			b, _ := os.ReadFile("/proc/sys/kernel/version")
+			return strings.TrimSpace(string(b))
+		},
+		PrevBoot: func() bool {
+			b, _ := os.ReadFile("/proc/cmdline")
+			return strings.Contains(string(b)+" ", " ihcprev=1 ")
+		},
+		Try: func(prog string) (string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, prog, "-version").Output()
+			return strings.TrimSpace(string(out)), err
+		},
+		Restart: func() {
+			// It ends ihcd, so it must not end with it.
+			c := exec.Command("/usr/bin/ihc-stock", "update")
+			c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+			if err := c.Start(); err != nil {
+				log.Printf("restart: %v", err)
+			}
+		},
 		DropCache: func() {
 			syscall.Sync()
 			_ = os.WriteFile("/proc/sys/vm/drop_caches", []byte("1"), 0)

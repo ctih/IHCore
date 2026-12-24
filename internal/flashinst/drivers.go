@@ -186,8 +186,14 @@ func (in *Installer) setStick(spare bool) error {
 			}
 			return errors.New("there is no system on the USB stick")
 		}
-		if err := os.RemoveAll(to); err != nil { // an older copy
-			return err
+		old := []string{to} // an older copy
+		if spare {          // and what an update left there, which U-Boot would start
+			old = append(old, from+sfxPrev, from+sfxNew, filepath.Join(dir, driversDir+sfxPrev), filepath.Join(dir, driversDir+sfxNew))
+		}
+		for _, d := range old {
+			if err := os.RemoveAll(d); err != nil {
+				return err
+			}
 		}
 		return os.Rename(from, to)
 	})

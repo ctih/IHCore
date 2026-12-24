@@ -1,0 +1,48 @@
+#!/bin/sh
+# ihc-update boot|watch: look after an update that is being tried.
+#
+# An update is on trial until ihcd has run well for a minute (internal/flashinst,
+# update.go). /init calls `boot` before anything of the version is used: if another
+# system than the new one has started, the old version is put back. `watch` waits for
+# the new ihcd to confirm the update and otherwise goes back and restarts.
+# The program of the version before the update does the work: it is known to run.
+D=/mnt/fsuser-1/ihc
+LOG=/tmp/ihcupdate.log
+WAIT=240
+
+trial() { grep -q '"state": "trial"' $D/update/state.json 2>/dev/null; }
+say() { echo "IHC dev: update: $*" > /dev/kmsg; }
+old() {
+	p=$D/ihcd.prev; [ -x $p ] || p=$D/ihcd
+	ln -sf $p /run/ihcupdate
+	/run/ihcupdate "$@" >> $LOG 2>&1
+}
+
+trial || exit 0
+case "$1" in
+boot)
+	old boot "$(cat /lib/modules/$(uname -r)/ihc-build-id 2>/dev/null)"; rc=$?
+	say "start: $rc"
+	# going back leaves the stick read-only; /init still writes its log there
+	grep -q ' /mnt/stick ' /proc/mounts && mount -o remount,rw /mnt/stick
+	case $rc in
+	3) : > /run/ihc-update.trial ;;
+	4) exec /usr/bin/ihc-stock update ;;
+	esac
+	;;
+watch)
+	[ -f /run/ihc-update.trial ] || exit 0
+	n=0; gone=0
+	while trial; do
+		sleep 5; n=$((n+5))
+		# ihcd may restart itself (another project), so it can be away for a while
+		if /usr/bin/ihc-ihcd status | grep -q '^ihcd running'; then gone=0; else gone=$((gone+5)); fi
+		[ $n -lt $WAIT ] && [ $gone -lt 45 ] && continue
+		say "not confirmed after ${n}s, going back"
+		old rollback unhealthy || { say "going back failed: $(tail -n1 $LOG)"; exit 1; }
+		exec /usr/bin/ihc-stock update
+	done
+	say "confirmed"
+	;;
+*) echo "usage: ihc-update boot|watch"; exit 2 ;;
+esac

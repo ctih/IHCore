@@ -23,7 +23,7 @@ const flagRel = "utcs/controller/storage/" + stockjava.Flag
 // skipData: what the data area on the stick has but the flash does not need.
 func skipData(rel string) bool {
 	base := filepath.Base(rel)
-	return rel == "lost+found" || rel == "ihc/ihcd.prev" || rel == "stock.new" || rel == kmod.FlashFolder || rel == backupDir ||
+	return rel == "lost+found" || rel == progFile+".prev" || rel == progFile+".new" || rel == updateDir || rel == "stock.new" || rel == kmod.FlashFolder || rel == kmod.FlashFolder+sfxNew || rel == kmod.FlashFolder+sfxPrev || rel == backupDir ||
 		// the storage directory shows up here a second time while Java runs
 		strings.HasPrefix(rel, "stock/mnt/fsuser-1/utcs/controller/storage/") ||
 		(!strings.Contains(rel, "/") && strings.HasPrefix(base, "ihcd-") && strings.HasSuffix(base, ".log"))

@@ -12,6 +12,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -34,9 +35,15 @@ import (
 	"ihc-fw/internal/spi"
 )
 
-const version = "0.3-dev"
+// version is set by the release build (-ldflags "-X main.version=1.2.3").
+var version = "0.3-dev"
 
 func main() {
+	// An update asks the new program for its version before it is used.
+	if len(os.Args) == 2 && os.Args[1] == "-version" {
+		fmt.Println(version)
+		return
+	}
 	// The 6.18 image starts the same program under this name as its recovery
 	// page: a second binary would cost another 8 MB of flash.
 	if filepath.Base(os.Args[0]) == "ihcrecovery" {
@@ -46,6 +53,10 @@ func main() {
 	// And under this one as the installer for the internal flash.
 	if filepath.Base(os.Args[0]) == "ihcflash" {
 		flashinst.Main("/mnt/fsuser-1", version)
+	}
+	// Here /init asks about an update that is being tried.
+	if filepath.Base(os.Args[0]) == "ihcupdate" {
+		os.Exit(flashinst.UpdateMain("/mnt/fsuser-1", version, os.Args[1:], os.Stdout))
 	}
 	cfgPath := flag.String("config", "", "config file (key=value)")
 	storage := flag.String("storage", ".", "storage directory (project gz, holidays.json)")

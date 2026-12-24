@@ -5,6 +5,10 @@
 #
 # Builds ihcd (needs Go) and writes ihcore.img.xz with its checksum to
 # <work folder>/out/images. Takes about a minute; the Linux system is not built again.
+#
+# IHC_VERSION=1.2.3 makes that version, with the files of its update (not signed, see
+# cmd/mkupdate) in images/update. IHC_TEST_KEY=<public key> makes an ihcd that also
+# accepts updates signed with your own key: for tests, not for others.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -17,7 +21,8 @@ img="$out/images"
 	{ echo "no finished build in $out: run system/build.sh first" >&2; exit 1; }
 command -v go >/dev/null || { echo "Go is needed to build ihcd: https://go.dev/dl" >&2; exit 1; }
 name=$(sed -n 's/^const Name = "\(.*\)"$/\1/p' "$repo/internal/brand/brand.go")
-version=$(sed -n 's/^const version = "\(.*\)"$/\1/p' "$repo/cmd/ihcd/main.go")
+version=${IHC_VERSION:-$(sed -n 's/^var version = "\(.*\)"$/\1/p' "$repo/cmd/ihcd/main.go")}
+[ -n "$version" ] || { echo "no version in cmd/ihcd/main.go" >&2; exit 1; }
 file=$(echo "$name" | tr '[:upper:]' '[:lower:]').img
 export PATH="$out/host/bin:$out/host/sbin:$PATH:/usr/sbin:/sbin"
 
@@ -30,7 +35,8 @@ sed -e "s/@NAME@/$name/; s/@VERSION@/$version/" -e 's/$/\r/' "$here/board/ihc/st
 # The stock recovery system flashes any image that has a matching *.md5 next to it.
 if find "$w/root/boot" | grep -iE '\.md5$|produsb\.sh$'; then echo "forbidden file on the stick" >&2; exit 1; fi
 
-(cd "$repo" && GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$w/root/data/ihc/ihcd" ./cmd/ihcd)
+(cd "$repo" && GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 go build -trimpath \
+	-ldflags "-s -w -X main.version=$version -X ihc-fw/internal/update.extraKey=${IHC_TEST_KEY:-}" -o "$w/root/data/ihc/ihcd" ./cmd/ihcd)
 chmod -R u=rwX,go=rX "$w/root"
 
 # fakeroot: everything on the stick belongs to root
@@ -47,6 +53,16 @@ rmdir "$w/back/data/lost+found"
 diff -r "$w/root" "$w/back" || { echo "the image differs from what was put in" >&2; exit 1; }
 echo "image.sh: $(find "$w/back" -type f | wc -l) files read back and compared"
 [ ! -s "$out/target/root/.ssh/authorized_keys" ] || echo "image.sh: your SSH key is in this image: do not give it to others"
+
+# The update has the same files. Development versions have none.
+rm -rf "$img/update"
+if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+	mkdir "$img/update"
+	uboot=$(sed -n 's/^ihc_ver=//p' "$here/board/ihc/uboot/board/lk/ihc-firefox/ihc_firefox.env")
+	(cd "$repo" && go run ./cmd/mkupdate make -version "$version" -boot "$w/root/boot" -ihcd "$w/root/data/ihc/ihcd" \
+		-uboot "$uboot" -changelog CHANGELOG.md -out "$img/update")
+fi
+[ -z "${IHC_TEST_KEY:-}" ] || echo "image.sh: this image accepts updates signed with your test key: do not give it to others"
 
 mv "$w/out/stick.img" "$img/$file"
 xz -T0 -6 -kf "$img/$file"

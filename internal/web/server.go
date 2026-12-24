@@ -255,6 +255,10 @@ type Options struct {
 	StickFn     func() any
 	StickGrowFn func() (any, error)
 
+	// UpdateFn and UpdateDoFn show and control updates (JSON; see internal/app/update.go).
+	UpdateFn   func() any
+	UpdateDoFn func(body []byte) error
+
 	// Installation to the internal flash. Optional.
 	FlashFn   func() any              // situation, backups, running job (GET)
 	FlashDoFn func(body []byte) error // start or cancel a job (POST)
@@ -313,6 +317,7 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/setup", s.handleSetup)
 	mux.HandleFunc("/api/restart", s.handleRestart)
 	mux.HandleFunc("/api/ssh", s.handleSSH)
+	mux.HandleFunc("/api/update", s.handleUpdate)
 	mux.HandleFunc("/api/outputs", s.handleOutputs)
 	mux.HandleFunc("/api/outputs/set", s.handleOutputSet)
 	mux.HandleFunc("/api/ha/entities", s.handleHAEntities)
@@ -487,6 +492,28 @@ func (s *Server) handleStick(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, v)
+	default:
+		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
+	}
+}
+
+// handleUpdate reports (GET) or controls (POST) updates.
+func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case s.opt.UpdateFn == nil || s.opt.UpdateDoFn == nil:
+		http.Error(w, "not available", http.StatusNotImplemented)
+	case r.Method == http.MethodGet:
+		writeJSON(w, s.opt.UpdateFn())
+	case r.Method == http.MethodPost:
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<10))
+		if err == nil {
+			err = s.opt.UpdateDoFn(body)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		writeJSON(w, s.opt.UpdateFn())
 	default:
 		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
 	}

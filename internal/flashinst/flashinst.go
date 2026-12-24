@@ -49,6 +49,19 @@ type Sys struct {
 	NewDataArea func() (dir string, done func() error, err error)
 	// DropCache makes the next read of a file come from the medium.
 	DropCache func()
+
+	// For updates (update.go):
+
+	// Kernel is the running kernel's build (uname -v).
+	Kernel func() string
+	// PrevBoot: U-Boot started the version before the update.
+	PrevBoot func() bool
+	// Try starts a program just to ask for its version.
+	Try func(prog string) (string, error)
+	// Restart shuts the box down cleanly and starts it again.
+	Restart func()
+	// Op is called before each change; nil except in tests.
+	Op func() error
 }
 
 // Target is a place for backups.
@@ -70,7 +83,7 @@ type Step struct {
 
 // Job is the running or last job.
 type Job struct {
-	Kind  string `json:"kind"` // backup, java, check, install, restore
+	Kind  string `json:"kind"` // backup, java, check, install, restore, update
 	State string `json:"state"`
 	Error string `json:"error,omitempty"`
 	// CanCancel: the running step may be interrupted
@@ -90,6 +103,18 @@ type Installer struct {
 	job    *Job
 	cancel context.CancelFunc
 	safe   bool // the running step may be cancelled
+	held   bool // no job may start now
+}
+
+// hold keeps jobs from starting; it fails while one is running.
+func (in *Installer) hold(on bool) bool {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if on && (in.held || in.job != nil && in.job.State == "running") {
+		return false
+	}
+	in.held = on
+	return true
 }
 
 // ErrBusy: a job is running.
@@ -109,6 +134,10 @@ type reporter struct {
 
 func (r *reporter) detail(format string, a ...any) {
 	s := fmt.Sprintf(format, a...)
+	if r.in == nil { // not part of a job
+		log.Printf("flash: %s", s)
+		return
+	}
 	r.in.mu.Lock()
 	r.in.job.Steps[r.i].Detail = s
 	name := r.in.job.Steps[r.i].Name
@@ -117,6 +146,9 @@ func (r *reporter) detail(format string, a ...any) {
 }
 
 func (r *reporter) progress(done, total int64) {
+	if r.in == nil {
+		return
+	}
 	r.in.mu.Lock()
 	r.in.job.Steps[r.i].Done, r.in.job.Steps[r.i].Total = done, total
 	r.in.mu.Unlock()
@@ -166,7 +198,7 @@ func (in *Installer) Wait() error {
 func (in *Installer) start(kind string, steps []step) error {
 	in.mu.Lock()
 	defer in.mu.Unlock()
-	if in.job != nil && in.job.State == "running" {
+	if in.held || in.job != nil && in.job.State == "running" {
 		return ErrBusy
 	}
 	ctx, cancel := context.WithCancel(context.Background())

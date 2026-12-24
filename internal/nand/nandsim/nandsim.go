@@ -46,13 +46,17 @@ func New(name string, blocks int) *Sim {
 		Bad: map[int]bool{}, FailWrite: map[int]bool{}, FailErase: map[int]bool{},
 		Stuck: map[int]bool{}, Uncorrected: map[int]bool{}, Erased: map[int]int{},
 	}
-	for i := range s.data {
-		s.data[i] = 0xff
-	}
-	for i := range s.oob {
-		s.oob[i] = 0xff
-	}
+	erased(s.data)
+	erased(s.oob)
 	return s
+}
+
+// erased sets all bytes to 0xff, in big steps: a loop is very slow with -race.
+func erased(b []byte) {
+	b[0] = 0xff
+	for i := 1; i < len(b); i *= 2 {
+		copy(b[i:], b[:i])
+	}
 }
 
 // SetReadOnly makes the partition read-only.
@@ -128,12 +132,8 @@ func (s *Sim) EraseBlock(b int) error {
 		return ErrIO
 	}
 	s.Erased[b]++
-	for i := b * blockSize; i < (b+1)*blockSize; i++ {
-		s.data[i] = 0xff
-	}
-	for i := b * pages * oobSize; i < (b+1)*pages*oobSize; i++ {
-		s.oob[i] = 0xff
-	}
+	erased(s.data[b*blockSize : (b+1)*blockSize])
+	erased(s.oob[b*pages*oobSize : (b+1)*pages*oobSize])
 	return nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"ihc-fw/internal/config"
+	"ihc-fw/internal/flashinst"
 	"ihc-fw/internal/kmod"
 	"ihc-fw/internal/netcfg"
 )
@@ -13,9 +14,10 @@ import (
 // application controls the house: drivers, network, clock and the healthy-boot
 // mark. It has no engine, no web server and no MQTT, and does not touch the
 // radio, the wired I/O or the LEDs: those are Java's then.
-func NewStandby(cfg *config.Config, storageDir string) *App {
+func NewStandby(cfg *config.Config, storageDir, version string) *App {
 	return &App{
-		cfg: cfg, storage: storageDir, Controller: true,
+		cfg: cfg, storage: storageDir, Controller: true, version: version,
+		flash:       &flashinst.Installer{Sys: flashinst.BoxSys(), Data: dataDir, Version: version},
 		drv:         kmod.New(filepath.Join(storageDir, "drivers"), filepath.Join(storageDir, "drivers.json")),
 		netAdapters: netcfg.LoadAdapterStore(filepath.Join(storageDir, "netadapters.json")),
 	}

@@ -25,6 +25,10 @@ net.disable_eth0 = false
 # The controller's name, sent to the router with DHCP: a-z, 0-9 and hyphens.
 net.name         = IHCore
 
+# ===== Updates (see docs/updates.md) =======================================
+update.check     = true              # look for a new version once a day; nothing about the controller is sent
+update.url       =                   # where the releases are; blank = GitHub
+
 # ===== Time sync (SNTP; see internal/ntp) ==================================
 ntp.enabled      = true
 ntp.servers      =                 # comma-separated hosts; blank = built-in pool

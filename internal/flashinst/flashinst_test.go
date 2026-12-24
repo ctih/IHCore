@@ -229,6 +229,7 @@ func (b *box) startable(when string, java bool) {
 }
 
 func TestInstallAndRestore(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	orig := bytes.Clone(b.chip.Data())
 	origEnv := maps.Clone(b.env)
@@ -272,6 +273,7 @@ func TestInstallAndRestore(t *testing.T) {
 // start the box (stock boot loader and script intact), the new settings may
 // only be there when everything is, and a second try must work.
 func TestInstallPowerCut(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	orig := bytes.Clone(b.chip.Data())
 	id := b.backup()
@@ -329,6 +331,7 @@ func TestInstallPowerCut(t *testing.T) {
 }
 
 func TestRefusals(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	id := b.backup()
 	ops, env := b.chip.Ops, maps.Clone(b.env)
@@ -387,6 +390,7 @@ func TestRefusals(t *testing.T) {
 }
 
 func TestBackupRefusals(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	b.in.Sys.Targets = func() []Target { return []Target{{ID: "sd", Name: "SD card", Dir: b.sd, Free: 50 << 20}} }
 	if err := b.do(b.in.Backup("sd")); err == nil {
@@ -401,6 +405,7 @@ func TestBackupRefusals(t *testing.T) {
 }
 
 func TestJavaFile(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ part, path, want string }{
 		{"rootFS", "lib/libc.so.6", "lib/libc.so.6"},
 		{"rootFS", "lib/modules/2.6.38/x.ko", ""},

@@ -22,7 +22,7 @@ func runStandby(cfg *config.Config, storage string, wd *os.File) {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
-	a := app.NewStandby(cfg, storage)
+	a := app.NewStandby(cfg, storage, version)
 	a.StartStandby()
 
 	quit, ended := make(chan struct{}), make(chan struct{})

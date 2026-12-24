@@ -37,6 +37,7 @@ changed is built.
 | `ihcore.img.xz` | the whole USB stick, for a stick of 1 GB or more |
 | `stick-chain/` | the files that start the controller, for the stick's first partition |
 | `Drivers/` | the same place: optional drivers, loaded when a device is plugged in |
+| `update/` | the files of the update, if `IHC_VERSION` was set: see [`docs/updates.md`](../docs/updates.md) |
 
 [`image.sh`](image.sh) makes the stick's file and needs Go 1.25 for `ihcd`. After a change to
 `ihcd` alone, run only that: it takes less than a minute.

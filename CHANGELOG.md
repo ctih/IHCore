@@ -1,0 +1,15 @@
+# Changes
+
+What is new in each version. The points of a version are shown on the controller's web
+page when it is offered as an update, so write them for people who use a controller.
+
+## 0.4.0
+
+- First version with a ready-made image for a USB stick: write it, start the controller
+  from it and follow the guide on the web page. Nothing in the controller is changed.
+- The project in the controller is found and used by itself. Other projects can be loaded
+  from the SD card, a USB stick or your computer.
+- New versions are shown on the web page and installed with one click. If a new version
+  does not run well, the controller goes back to the old one by itself.
+- Drivers for USB adapters are in the folder Drivers and load when an adapter is plugged in.
+- The rest of a larger USB stick can be used with one click.

@@ -35,6 +35,7 @@ func sameTree(t *testing.T, when, a, b string) {
 // With an SD card the whole folder goes there, and nothing but it; the stick keeps
 // its copy and still starts the box.
 func TestDriversToCard(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	id := b.backup()
 	stick, card := filepath.Join(b.stick, driversDir), filepath.Join(b.sd, driversDir)
@@ -79,6 +80,7 @@ func TestDriversToCard(t *testing.T) {
 }
 
 func TestDriversRefusals(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	id := b.backup()
 	ops, env := b.chip.Ops, maps.Clone(b.env)
@@ -125,6 +127,7 @@ func TestDriversRefusals(t *testing.T) {
 // Without an SD card the drivers stay on the stick, which becomes the spare. The
 // flash only gets the drivers that were named.
 func TestInstallWithoutCard(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	id := b.backup() // on a card that is taken out afterwards
 	b.in.Sys.SDCard = func() string { return "" }
@@ -178,6 +181,7 @@ func TestInstallWithoutCard(t *testing.T) {
 
 // The last step makes the stick the spare. Until then the stick starts the box.
 func TestNoCardPowerCut(t *testing.T) {
+	t.Parallel()
 	b := newBox(t)
 	id := b.backup()
 	b.in.Sys.SDCard = func() string { return "" }

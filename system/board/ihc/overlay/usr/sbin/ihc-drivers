@@ -3,6 +3,7 @@
 # drivers of the devices that are there.
 #   1. SD card   2. USB stick (partition IHC-BOOT)   3. internal memory: the
 #   drivers copied there one by one
+# Drivers-prev is the folder from before an update, for when the old system starts again.
 # /init runs it at the start and mdev whenever a USB disk comes or goes, so a
 # stick that carries the drivers may be plugged in later. The name of the source
 # (sd, stick, flash) is in /run/ihc-drivers for ihcd; nothing there = none.
@@ -41,10 +42,14 @@ if ! alive $STICK; then
 fi
 
 best=; dir=
-if alive $SD && fits $SD/Drivers; then best=sd; dir=$SD/Drivers
-elif alive $STICK && fits $STICK/Drivers; then best=stick; dir=$STICK/Drivers
-elif fits $DATA/ihc/Drivers; then best=flash; dir=$DATA/ihc/Drivers
-fi
+for name in Drivers Drivers-prev; do
+	if alive $SD && fits $SD/$name; then best=sd; dir=$SD/$name
+	elif alive $STICK && fits $STICK/$name; then best=stick; dir=$STICK/$name
+	elif fits $DATA/ihc/$name; then best=flash; dir=$DATA/ihc/$name
+	else continue
+	fi
+	break
+done
 [ "$best" = "$now" ] && exit 0
 
 grep -q " $LIB " /proc/mounts && umount -l "$LIB"

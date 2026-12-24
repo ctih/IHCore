@@ -445,6 +445,11 @@
     </div>
   </section>
 
+  <!-- UPDATE AVAILABLE -->
+  <section class="card" data-tab="" id="updnote" hidden>
+    <div class="body"><div class="actions" style="margin:0"><b id="updnote_t"></b><button id="up_show" data-i18n="up_show">Show</button></div></div>
+  </section>
+
   <section class="card" data-tab="dashboard">
     <h2 data-i18n="status">Status</h2>
     <div class="body">
@@ -641,6 +646,31 @@
     </div>
   </section>
 
+  <!-- VERSION AND UPDATES -->
+  <section class="card" data-tab="" id="updcard" hidden>
+    <h2 data-i18n="up_title">Version and updates</h2>
+    <div class="body">
+      <div class="netline"><b id="up_now"></b> <span id="up_state" role="status"></span></div>
+      <div class="msg" id="up_last"></div>
+      <div id="up_new" hidden>
+        <h3 id="up_h" style="margin:10px 0 4px"></h3>
+        <ul id="up_notes" style="margin:0 0 10px;padding-left:20px"></ul>
+        <div class="hint" data-i18n="up_note" style="margin-top:0">Project and settings stay. The lights cannot be controlled for one to two minutes while the controller restarts.</div>
+        <div class="msg warn" id="up_nospare" data-i18n="up_nospare" hidden></div>
+        <div class="msg warn" id="up_blocked" hidden></div>
+        <div class="actions"><button id="up_install" data-i18n="up_install">Download and install</button></div>
+      </div>
+      <div class="msg warn" id="up_uboot" data-i18n="up_uboot" hidden></div>
+      <div id="up_run" hidden style="margin-top:10px"><div class="meter" id="up_bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="msg" id="up_step"></div></div>
+      <div class="msg" id="msg_up" role="status"></div>
+      <div class="frow"><label for="up_auto" data-i18n="up_auto">Look for a new version once a day</label>
+        <label class="switch" for="up_auto"><input type="checkbox" id="up_auto"><span class="track"></span></label></div>
+      <div class="hint" data-i18n="up_auto_note">Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.</div>
+      <div class="actions"><button class="sec" id="up_check" data-i18n="up_check">Check now</button><button class="sec" id="up_back" hidden></button></div>
+    </div>
+  </section>
+
   <!-- TIME -->
   <section class="card" data-tab="system">
     <h2 data-i18n="time">Time (NTP)</h2>
@@ -823,6 +853,18 @@ const I18N = {
     status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',
     system:'System',cpu:'CPU',load:'Load',memory:'Memory',storage:'Storage',
     disk_data:'Internal memory',disk_usb:'USB stick',disk_sd:'SD card',disk_system:'System disk',
+    up_title:'Version and updates',up_ver:'Version %v',up_newest:'This is the newest version.',up_none:'No version has been published yet.',
+    up_sig:'The answer is not signed by IHCore, so it is not used.',up_checked:'Last looked: %t',up_never:'Not looked for a new version yet.',up_check:'Check now',up_checking:'Looking…',
+    up_auto:'Look for a new version once a day',up_auto_note:'Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.',
+    up_avail:'Version %v is available',up_install:'Download and install',up_show:'Show',
+    up_note:'Project and settings stay. The lights cannot be controlled for one to two minutes while the controller restarts.',
+    up_nospare:'There is no spare copy on an SD card or USB stick. If the new version does not start, only a newly written USB stick helps. Put in an SD card first, or go on without.',
+    up_asknospare:'Install without a spare copy?',up_uboot:'This version also has a new start program (U-Boot). An update does not change that: it needs a newly written USB stick. Everything else is updated.',
+    up_blocked:'Updates cannot be installed here: %e',up_restart:'Installed. The controller restarts now; this page comes back by itself.',
+    up_trial:'Version %v is being tried. It is accepted when it has run well for a minute.',up_ok:'Updated from %f to %v (%t).',
+    up_failed:'Version %v was not kept (%t): %r. The controller is back on %f.',up_backdone:'You went back from %v to %f (%t).',up_back:'Go back to %f',
+    up_askback:'Go back to version %f? The controller restarts and the lights cannot be controlled for one to two minutes.',
+    up_r:{nostart:'it did not start',interrupted:'the change was interrupted',unhealthy:'its control program did not run well'},up_steps:{},
     stk_title:'USB stick',stk_part:'The controller uses %s of this %d stick.',stk_all:'The controller uses the whole stick (%d).',stk_grow:'Use the whole stick',
     stk_busy:'Extending: %p %. Leave the stick plugged in and the controller switched on.',stk_done:'Done. The controller can now use the whole stick.',
     stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes a minute or two.',
@@ -1014,6 +1056,19 @@ const I18N = {
     status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',
     system:'System',cpu:'CPU',load:'Belastning',memory:'Hukommelse',storage:'Lager',
     disk_data:'Intern hukommelse',disk_usb:'USB-stik',disk_sd:'SD-kort',disk_system:'Systemdisk',
+    up_title:'Version og opdateringer',up_ver:'Version %v',up_newest:'Dette er den nyeste version.',up_none:'Der er ikke udgivet en version endnu.',
+    up_sig:'Svaret er ikke signeret af IHCore, så det bruges ikke.',up_checked:'Sidst undersøgt: %t',up_never:'Der er ikke søgt efter en ny version endnu.',up_check:'Søg nu',up_checking:'Søger…',
+    up_auto:'Søg efter en ny version en gang om dagen',up_auto_note:'Der spørges kun efter versionen; intet om dit hus sendes. En ny version installeres aldrig af sig selv.',
+    up_avail:'Version %v er klar',up_install:'Hent og installer',up_show:'Vis',
+    up_note:'Projekt og indstillinger bevares. Lyset kan ikke styres i et til to minutter, mens controlleren genstarter.',
+    up_nospare:'Der er ingen reservekopi på et SD-kort eller USB-stik. Hvis den nye version ikke starter, hjælper kun et nyskrevet USB-stik. Sæt et SD-kort i først, eller fortsæt uden.',
+    up_asknospare:'Installer uden en reservekopi?',up_uboot:'Denne version har også et nyt startprogram (U-Boot). Det ændrer en opdatering ikke: det kræver et nyskrevet USB-stik. Alt andet opdateres.',
+    up_blocked:'Opdateringer kan ikke installeres her: %e',up_restart:'Installeret. Controlleren genstarter nu; siden kommer selv tilbage.',
+    up_trial:'Version %v prøves. Den godkendes, når den har kørt godt i et minut.',up_ok:'Opdateret fra %f til %v (%t).',
+    up_failed:'Version %v blev ikke beholdt (%t): %r. Controlleren er tilbage på %f.',up_backdone:'Du gik tilbage fra %v til %f (%t).',up_back:'Gå tilbage til %f',
+    up_askback:'Gå tilbage til version %f? Controlleren genstarter, og lyset kan ikke styres i et til to minutter.',
+    up_r:{nostart:'den startede ikke',interrupted:'skiftet blev afbrudt',unhealthy:'dens styreprogram kørte ikke godt'},
+    up_steps:{'Check the system':'Kontrollerer systemet','Download':'Henter','Write the new version next to the old one':'Skriver den nye version ved siden af den gamle','Check the spare copy of the old version':'Kontrollerer reservekopien af den gamle version','Change to the new version':'Skifter til den nye version','Restart':'Genstarter'},
     stk_title:'USB-stik',stk_part:'Controlleren bruger %s af dette stik på %d.',stk_all:'Controlleren bruger hele stikket (%d).',stk_grow:'Brug hele stikket',
     stk_busy:'Udvider: %p %. Lad stikket sidde, og lad controlleren være tændt.',stk_done:'Færdig. Controlleren kan nu bruge hele stikket.',
     stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System. Intet går tabt, og det tager et minut eller to.',
@@ -1204,6 +1259,7 @@ function applyLang(){
   if (typeof haData !== 'undefined' && haData) renderHAList();
   if (typeof adData !== 'undefined' && adData) renderAdapters();
   if (typeof drvData !== 'undefined' && drvData) renderDrivers();
+  if (typeof upData !== 'undefined' && upData) showUpdate(upData);
 }
 
 /* ---------- tabs ---------- */
@@ -1222,7 +1278,7 @@ function showTab(name){
   if(name==='control') loadOutputs();
   if(name==='ha') loadHAEntities();
   if(name==='drivers') loadDrivers();
-  if(name==='system') loadFlash();
+  if(name==='system'){ loadFlash(); loadUpdate(); }
 }
 document.querySelectorAll('.tabbtn').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tabsel)));
 
@@ -1513,6 +1569,67 @@ async function setSSH(key){
   if(!r.ok){ m.className='msg err'; m.textContent=await r.text(); return; }
   m.className='msg ok'; m.textContent=t('saved'); $('ssh_key').value=''; showSSH(await r.json());
 }
+/* ---------- updates ---------- */
+let upTimer=0, upData=null, upWait=false;
+const upFill=(s,l)=>t(s).replace('%v',()=>l.to||l.version).replace('%f',()=>l.from||'').replace('%t',()=>l.time?new Date(l.time).toLocaleString(locale()):'');
+async function loadUpdate(){
+  let s=null; try{ s=await getJSON('api/update'); }catch(e){}
+  if(s) showUpdate(s);
+  else if(upData){ clearTimeout(upTimer); upTimer=setTimeout(loadUpdate,2000); } // restarting: ask again
+}
+function showUpdate(s){
+  if(upData && upData.version!==s.version){ location.reload(); return; } // this page belongs to the other version
+  upData=s; clearTimeout(upTimer);
+  const n=s.latest, j=s.job, run=!!j&&j.state==='running', l=s.last, away=upWait||(!!j&&j.state==='done');
+  $('updcard').dataset.tab='system'; $('updcard').hidden=TAB!=='system';
+  const offer=s.new&&!run&&!away&&l.state!=='trial';
+  $('updnote').dataset.tab=offer?'dashboard':''; $('updnote').hidden=!offer||TAB!=='dashboard';
+  $('up_now').textContent=t('up_ver').replace('%v',()=>s.version);
+  $('up_state').textContent=s.checking?t('up_checking'):!s.checked?t('up_never'):
+    (s.error?{none:t('up_none'),signature:t('up_sig')}[s.error]||t('failed')+s.error:s.new?'':t('up_newest'))+' '+t('up_checked').replace('%t',new Date(s.checked).toLocaleString(locale()));
+  $('up_new').hidden=!s.new||away||l.state==='trial';
+  if(s.new){
+    const h=t('up_avail').replace('%v',()=>n.version); $('up_h').textContent=h+(n.date?' ('+n.date+')':''); $('updnote_t').textContent=h;
+    $('up_notes').innerHTML=(n.notes||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+    $('up_nospare').hidden=!s.no_spare;
+    $('up_blocked').hidden=!s.blocked; $('up_blocked').textContent=t('up_blocked').replace('%e',()=>s.blocked||'');
+    $('up_install').hidden=run; $('up_install').disabled=!!s.blocked;
+  }
+  $('up_uboot').hidden=!s.uboot;
+  // progress: all steps count the same
+  $('up_run').hidden=!run;
+  const m=$('msg_up');
+  if(run){
+    const i=j.steps.findIndex(x=>x.state==='running'), x=j.steps[i];
+    if(x){ const p=Math.floor(100*(i+(x.total?x.done/x.total:0))/j.steps.length);
+      $('up_bar').setAttribute('aria-valuenow',p); $('up_bar').firstElementChild.style.width=p+'%';
+      $('up_step').textContent=(t('up_steps')[x.name]||x.name)+(x.total?' '+Math.floor(100*x.done/x.total)+' %':''); }
+    m.textContent='';
+  } else if(away){ m.className='msg'; m.textContent=t('up_restart'); }
+  else if(j&&j.state==='failed'){ m.className='msg err'; m.textContent=t('failed')+j.error; }
+  const w=$('up_last');
+  w.className='msg'+(l.state==='failed'?' warn':l.state==='ok'?' ok':'');
+  w.textContent=away||run?'':l.state==='trial'?upFill('up_trial',l):l.state==='ok'?upFill('up_ok',l):l.state==='back'?upFill('up_backdone',l):
+    l.state==='failed'?upFill('up_failed',l).replace('%r',()=>t('up_r')[l.reason]||l.reason):'';
+  $('up_back').hidden=!s.can_back||run||away; $('up_back').textContent=upFill('up_back',l);
+  $('up_check').disabled=s.checking||run||away; $('up_auto').checked=s.auto;
+  if(run||away||s.checking||l.state==='trial') upTimer=setTimeout(loadUpdate,run?1000:3000);
+}
+async function upDo(body){
+  const m=$('msg_up'); m.className='msg'; m.textContent='';
+  try{
+    const r=await fetch('api/update',{method:'POST',headers:JH,body:JSON.stringify(body)});
+    if(!r.ok) throw new Error((await r.text()).trim());
+    if(body.action==='back') upWait=true;
+    showUpdate(await r.json()); return true;
+  }catch(e){ m.className='msg err'; m.textContent=t('failed')+(e.message||e); }
+}
+$('up_check').onclick=async()=>{ $('up_state').textContent=t('up_checking'); $('up_check').disabled=true; if(!await upDo({action:'check'})) loadUpdate(); $('up_check').disabled=false; };
+$('up_install').onclick=()=>{ const s=upData; if(s.no_spare&&!confirm(t('up_asknospare'))) return; upDo({action:'install',version:s.latest.version,no_spare:s.no_spare}); };
+$('up_back').onclick=()=>{ if(confirm(upFill('up_askback',upData.last))) upDo({action:'back'}); };
+$('up_auto').onchange=()=>upDo({action:'auto',on:$('up_auto').checked});
+$('up_show').onclick=()=>showTab('system');
+
 /* USB stick: the image is small, the rest of the stick can be added */
 let stkTimer=0;
 // 'Done' stays, also over a reload, until it has been on the screen. The card then goes
@@ -1923,7 +2040,7 @@ async function loadFlash(){
   const nosd=s.ready&&!s.sd_card;
   if(nosd&&$('fl_nosd').hidden) flDrivers();
   $('fl_nosd').hidden=!nosd;
-  const j=s.job, run=!!j&&j.state==='running'; flInstalled=s.installed;
+  const j=s.job&&s.job.kind!=='update'?s.job:null, run=!!j&&j.state==='running'; flInstalled=s.installed;
   const fill=(el,items,none)=>{ const v=el.value; el.innerHTML='';
     for(const [val,txt] of (items.length?items:[['',none]])){ const o=document.createElement('option'); o.value=val; o.textContent=txt; el.appendChild(o); }
     if(items.some(i=>i[0]===v)) el.value=v; };
@@ -2659,7 +2776,7 @@ function bootPage(){
 booted=true;
 applyLang();
 showTab(TAB);
-loadSSH(); loadStick();
+loadSSH(); loadStick(); loadUpdate();
 loadStatus(); loadSettings(); loadMetrics(); loadHolidays(); loadLeds(); loadFirmware();
 startEvents();
 setInterval(loadStatus,10000);
@@ -2667,6 +2784,8 @@ setInterval(()=>{ if(TAB==='dashboard'){ loadMetrics(); loadLeds(); } },5000);
 setInterval(()=>{ if(TAB==='network') liveAdapters(); },5000);
 setInterval(()=>{ if(TAB==='network') loadAdapters(); },30000);
 setInterval(refreshLogs,5000);
+setInterval(loadUpdate,3600000);
+setInterval(()=>{ if(TAB==='system') loadUpdate(); },15000);
 setInterval(()=>{ if(TAB==='wireless') loadWireless(); },2000);
 setInterval(()=>{ if(TAB==='control') loadOutputs(); },5000);
 setInterval(()=>{ if(TAB==='drivers') loadDrivers(); },6000);

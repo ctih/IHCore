@@ -38,6 +38,8 @@ stay as they are.
 - **Network**: wired and several USB adapters, WiFi with a connect guide, WPA3 on the new
   Linux system.
 - **Services**: time from the internet, public-holiday calendar, status LEDs.
+- **Updates**: a new version is shown on the web page and installed with one click. If it
+  does not run well, the controller goes back to the old one by itself.
 - **Way back**: the stock application can be started again from the web page.
 
 The daemon is one static program without Java or other dependencies, written in Go using
@@ -56,6 +58,8 @@ only the standard library.
 | `configs/` | example settings |
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
 | [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
+| [`docs/updates.md`](docs/updates.md) | updates: how they work and how a version is released |
+| [`CHANGELOG.md`](CHANGELOG.md) | what is new in each version |
 | other `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |
 
 ## Status

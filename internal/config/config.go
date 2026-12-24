@@ -59,6 +59,10 @@ type Config struct {
 	NetDisableEth0 bool   // switch the built-in network port off
 	NetName        string // the controller's name, sent to the router with DHCP
 
+	// Updates (see internal/update)
+	UpdateCheck bool   // look for a new version once a day
+	UpdateURL   string // where the releases are; "" = GitHub
+
 	// Time sync (SNTP; see internal/ntp). Once Java is gone nothing else keeps
 	// the clock in step, so the daemon syncs it itself.
 	NTPEnabled bool
@@ -116,6 +120,7 @@ func Default() *Config {
 		LEDRed:            "wireless_alarm",
 		LEDBlue:           "wireless_activity",
 		LEDOfflineHours:   24,
+		UpdateCheck:       true,
 	}
 }
 
@@ -224,6 +229,10 @@ func Load(path string) (*Config, error) {
 			if ValidName(val) {
 				c.NetName = val
 			}
+		case "update.check":
+			c.UpdateCheck = parseBool(val)
+		case "update.url":
+			c.UpdateURL = val
 		case "ntp.enabled":
 			c.NTPEnabled = parseBool(val)
 		case "ntp.servers":
@@ -283,6 +292,9 @@ func (c *Config) Save(path string) error {
 	wb("net.disable_eth0", c.NetDisableEth0)
 	w("net.name", c.NetName)
 
+	b.WriteString("\n# Updates: look for a new version once a day (nothing about the controller is sent)\n")
+	wb("update.check", c.UpdateCheck)
+	w("update.url", c.UpdateURL)
 	b.WriteString("\n# Time sync (SNTP)\n")
 	wb("ntp.enabled", c.NTPEnabled)
 	w("ntp.servers", c.NTPServers)

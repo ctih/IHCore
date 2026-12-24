@@ -1,0 +1,2 @@
+# Public keys that updates are signed with, one per line (cmd/mkupdate keygen). An
+# update is accepted when one of them fits. No key here: no update is accepted.

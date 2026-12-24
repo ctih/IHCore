@@ -112,6 +112,9 @@ mkdir -p /mnt/mmcblk0p1
 n=0; while [ ! -b /dev/mmcblk0p1 ] && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); done
 mount -t vfat -o noatime /dev/mmcblk0p1 /mnt/mmcblk0p1 2>/dev/null || echo "IHC dev: no SD card (mmcblk0p1)" > /dev/kmsg
 
+# After an update: is this the version that should be tried?
+/usr/sbin/ihc-update boot
+
 # The controller's own USB port (usb0, set up below) uses drivers from the RAM file
 # system, so it works whatever is in the Drivers folder: load them before that
 # folder takes the place of /lib/modules. Same identity as the stock gadget (VID
@@ -189,5 +192,8 @@ fi
 # the old way, step 1 disarmed the stick, so the next boot is stock.
 led led-red 255
 echo "IHC dev: SSH up, staying on 6.18 (no session timer)" > /dev/kmsg
-[ "$IHCD_AUTO" = 1 ] && /usr/bin/ihc-ihcd start > /dev/kmsg 2>&1
+if [ "$IHCD_AUTO" = 1 ]; then
+	/usr/bin/ihc-ihcd start > /dev/kmsg 2>&1
+	/usr/sbin/ihc-update watch &
+fi
 while :; do sleep 3600; done

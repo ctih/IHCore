@@ -3,6 +3,7 @@ package stick
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"testing"
 )
 
@@ -67,5 +68,40 @@ func TestWithSize(t *testing.T) {
 	}
 	if !bytes.Equal(old, mbrOf(boot, data)) {
 		t.Error("the original changed")
+	}
+}
+
+func TestGrower(t *testing.T) {
+	size, step, ended, calls := int64(1), make(chan error), make(chan bool), 0
+	g := &Grower{
+		Done: func(Info, error) { ended <- true },
+		read: func(string) Info { return Info{Supported: true, Size: size, Disk: 10, CanGrow: size < 10} },
+		grow: func(string) (Info, error) { calls++; return Info{}, <-step },
+	}
+	if i := g.State(); i.Growing || !i.CanGrow {
+		t.Fatalf("before: %+v", i)
+	}
+	if i := g.Start(); !i.Growing {
+		t.Fatalf("started: %+v", i)
+	}
+	if i := g.Start(); !i.Growing { // pressed twice
+		t.Fatalf("again: %+v", i)
+	}
+	step <- errors.New("no luck")
+	<-ended
+	if i := g.State(); i.Growing || i.Error != "no luck" || calls != 1 {
+		t.Fatalf("failed: %+v, %d calls", i, calls)
+	}
+	if i := g.Start(); !i.Growing || i.Error != "" {
+		t.Fatalf("second try: %+v", i)
+	}
+	size = 10
+	step <- nil
+	<-ended
+	if i := g.State(); i.Growing || i.CanGrow || i.Error != "" {
+		t.Fatalf("done: %+v", i)
+	}
+	if i := g.Start(); i.Growing || calls != 2 {
+		t.Fatalf("nothing left to do: %+v, %d calls", i, calls)
 	}
 }

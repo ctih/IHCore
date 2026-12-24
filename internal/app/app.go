@@ -97,7 +97,7 @@ type App struct {
 
 	// Starting without a project, loading another one (setup.go).
 	sources   *projsrc.Finder
-	stickMu   sync.Mutex
+	stick     stick.Grower
 	restartFn func() error // restarts the daemon, nil = not possible
 	importMu  sync.Mutex   // guards imported
 	imported  importState
@@ -128,6 +128,10 @@ const ioWait = 10 * time.Second
 func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version string, out driver.OutputDriver, in driver.InputSource, wl Wireless, logRing *logbuf.Ring) *App {
 	a := &App{cfg: cfg, cfgPath: cfgPath, proj: p, storage: storageDir, version: version, wl: wl, logRing: logRing,
 		mqttKick: make(chan struct{}, 1), sources: projsrc.Box(), restartFn: restartDaemon}
+	a.stick.Dir = dataDir
+	a.stick.Done = func(i stick.Info, err error) {
+		log.Printf("stick: data area now %d of %d MB: %v", i.Size>>20, i.Disk>>20, err)
+	}
 	a.ioRec = logbuf.NewIORecorder(500)
 	a.ioRec.SetEnabled(cfg.IODebug)
 	a.sampler = sysstat.New(storageDir)
@@ -252,7 +256,7 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 			}
 			return stockjava.Switch(to, storageDir)
 		},
-		StickFn:     func() any { return stick.Read(dataDir) },
+		StickFn:     func() any { return a.stick.State() },
 		StickGrowFn: a.stickGrow,
 		FlashFn:     func() any { return a.flash.State() },
 		FlashDoFn: func(b []byte) error {
@@ -757,11 +761,7 @@ func (a *App) stickGrow() (any, error) {
 	if j := a.flash.Job(); j != nil && j.State == "running" {
 		return nil, flashinst.ErrBusy
 	}
-	a.stickMu.Lock()
-	defer a.stickMu.Unlock()
-	info, err := stick.Grow(dataDir)
-	log.Printf("stick: data area now %d of %d MB: %v", info.Size>>20, info.Disk>>20, err)
-	return info, err
+	return a.stick.Start(), nil
 }
 
 func (a *App) metrics() any { return a.sampler.Sample() }

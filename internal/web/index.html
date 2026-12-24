@@ -391,7 +391,7 @@
         <p data-i18n="gd_net_p">A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under Network.</p>
         <div id="gd_net"></div></div>
       <div data-step="proj"><h3 data-i18n="gd_proj_h">Project</h3><p id="gd_proj_p" role="status"></p><div id="gd_src"></div></div>
-      <div data-step="stick"><h3 data-i18n="stk_title">USB stick</h3><p data-i18n="stk_guide">The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes less than a minute.</p><div id="gd_stk"></div></div>
+      <div data-step="stick"><h3 data-i18n="stk_title">USB stick</h3><p data-i18n="stk_guide">The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes a minute or two.</p><div id="gd_stk"></div></div>
       <div data-step="end"><h3 data-i18n="gd_end_h">Ready</h3><p id="gd_end_p"></p></div>
       <div class="gd-nav"><button class="sec" id="gd_back" data-i18n="gd_back">Back</button><span class="msg err" id="gd_msg"></span><span class="spacer"></span><button id="gd_next" data-i18n="gd_next">Next</button></div>
     </div></div>
@@ -706,6 +706,7 @@
     <h2 data-i18n="stk_title">USB stick</h2>
     <div class="body"><div id="stk">
       <div class="netline" id="stk_use"></div>
+      <div id="stk_run" hidden><div class="meter" id="stk_bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
       <div class="actions" id="stk_act" hidden><button id="stk_grow" data-i18n="stk_grow">Use the whole stick</button></div>
       <div class="msg" id="msg_stk" role="status"></div>
     </div></div>
@@ -823,8 +824,8 @@ const I18N = {
     system:'System',cpu:'CPU',load:'Load',memory:'Memory',storage:'Storage',
     disk_data:'Internal memory',disk_usb:'USB stick',disk_sd:'SD card',disk_system:'System disk',
     stk_title:'USB stick',stk_part:'The controller uses %s of this %d stick.',stk_all:'The controller uses the whole stick (%d).',stk_grow:'Use the whole stick',
-    stk_busy:'Working. Leave the stick plugged in…',stk_done:'Done. The controller can now use the whole stick.',
-    stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes less than a minute.',
+    stk_busy:'Extending: %p %. Leave the stick plugged in and the controller switched on.',stk_done:'Done. The controller can now use the whole stick.',
+    stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes a minute or two.',
     project_title:'IHC project',proj_customer:'Customer',proj_installer:'Installer',
     proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
     proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
@@ -1014,8 +1015,8 @@ const I18N = {
     system:'System',cpu:'CPU',load:'Belastning',memory:'Hukommelse',storage:'Lager',
     disk_data:'Intern hukommelse',disk_usb:'USB-stik',disk_sd:'SD-kort',disk_system:'Systemdisk',
     stk_title:'USB-stik',stk_part:'Controlleren bruger %s af dette stik på %d.',stk_all:'Controlleren bruger hele stikket (%d).',stk_grow:'Brug hele stikket',
-    stk_busy:'Arbejder. Lad stikket sidde…',stk_done:'Færdig. Controlleren kan nu bruge hele stikket.',
-    stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System. Intet går tabt, og det tager under et minut.',
+    stk_busy:'Udvider: %p %. Lad stikket sidde, og lad controlleren være tændt.',stk_done:'Færdig. Controlleren kan nu bruge hele stikket.',
+    stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System. Intet går tabt, og det tager et minut eller to.',
     project_title:'IHC-projekt',proj_customer:'Kunde',proj_installer:'Installatør',
     proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
     proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
@@ -1513,21 +1514,38 @@ async function setSSH(key){
   m.className='msg ok'; m.textContent=t('saved'); $('ssh_key').value=''; showSSH(await r.json());
 }
 /* USB stick: the image is small, the rest of the stick can be added */
+let stkTimer=0;
+// 'Done' stays, also over a reload, until it has been on the screen. The card then goes
+// away with the next change of tab.
+const stkNews=on=>on?localStorage.setItem('ihc_stk','1'):localStorage.removeItem('ihc_stk');
+const stkSeen=new IntersectionObserver(es=>{
+  if(!es.some(e=>e.isIntersecting)) return;
+  stkSeen.disconnect(); stkNews(false); $('stkcard').dataset.tab='';
+});
 async function loadStick(){
   let s=null; try{ s=await getJSON('api/stick'); }catch(e){}
   if(s) showStick(s);
   return s;
 }
 function showStick(s){
-  const c=$('stkcard'); c.dataset.tab=s.supported?'system':''; c.hidden=!s.supported||TAB!=='system';
+  const news=!!localStorage.getItem('ihc_stk');
+  const c=$('stkcard'), on=s.supported&&(s.can_grow||s.growing||news); c.dataset.tab=on?'system':''; c.hidden=!on||TAB!=='system';
   $('stk_use').textContent=t(s.can_grow?'stk_part':'stk_all').replace('%s',fmtBytes(s.size)).replace('%d',fmtBytes(s.disk));
-  $('stk_act').hidden=!s.can_grow;
+  $('stk_act').hidden=!s.can_grow||s.growing; $('stk_run').hidden=!s.growing;
+  const m=$('msg_stk'), p=Math.floor(100*s.size/s.disk)||0;
+  clearTimeout(stkTimer);
+  if(s.growing){
+    $('stk_bar').setAttribute('aria-valuenow',p); $('stk_bar').firstElementChild.style.width=p+'%';
+    m.className='msg'; m.textContent=t('stk_busy').replace('%p',p); stkNews(true);
+    stkTimer=setTimeout(async()=>{ if(!await loadStick()) showStick(s); },1000); // no answer: ask again
+  } else if(s.error){ m.className='msg err'; m.textContent=t('failed')+s.error; stkNews(false); }
+  else if(news&&!s.can_grow){ m.className='msg ok'; m.textContent=t('stk_done'); stkSeen.disconnect(); stkSeen.observe(m); }
 }
 $('stk_grow').onclick=async()=>{
-  const b=$('stk_grow'), m=$('msg_stk'); b.disabled=true; m.className='msg'; m.textContent=t('stk_busy');
+  const b=$('stk_grow'), m=$('msg_stk'); b.disabled=true; m.textContent='';
   try{
     const r=await fetch('api/stick',{method:'POST'}); if(!r.ok) throw new Error(await r.text());
-    showStick(await r.json()); m.className='msg ok'; m.textContent=t('stk_done');
+    showStick(await r.json());
   }catch(e){ m.className='msg err'; m.textContent=t('failed')+(e.message||e); }
   finally{ b.disabled=false; }
 };

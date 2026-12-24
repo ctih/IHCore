@@ -5,6 +5,7 @@ package stick
 import (
 	"encoding/binary"
 	"errors"
+	"sync"
 )
 
 // Info says how much of the stick the data area uses.
@@ -13,6 +14,65 @@ type Info struct {
 	Size      int64 `json:"size"`      // bytes of the data area
 	Disk      int64 `json:"disk"`      // bytes of the whole stick
 	CanGrow   bool  `json:"can_grow"`
+
+	Growing bool   `json:"growing,omitempty"` // Size rises meanwhile
+	Error   string `json:"error,omitempty"`   // why the last try failed
+}
+
+// Grower grows the data area in the background; a large, slow stick takes a minute.
+type Grower struct {
+	Dir  string
+	Done func(Info, error) // called when it ends
+
+	mu      sync.Mutex
+	growing bool
+	err     error
+	read    func(string) Info // for tests
+	grow    func(string) (Info, error)
+}
+
+// State describes the stick and what is being done to it.
+func (g *Grower) State() Info {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.state()
+}
+
+func (g *Grower) state() Info {
+	read := Read
+	if g.read != nil {
+		read = g.read
+	}
+	i := read(g.Dir)
+	i.Growing = g.growing
+	if g.err != nil {
+		i.Error = g.err.Error()
+	}
+	return i
+}
+
+// Start begins to grow, unless that is running already or there is nothing to gain.
+func (g *Grower) Start() Info {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if i := g.state(); g.growing || !i.CanGrow {
+		return i
+	}
+	grow := Grow
+	if g.grow != nil {
+		grow = g.grow
+	}
+	g.growing, g.err = true, nil
+	go func() {
+		i, err := grow(g.Dir)
+		g.mu.Lock()
+		g.growing, g.err = false, err
+		g.mu.Unlock()
+		if g.Done != nil {
+			g.Done(i, err)
+		}
+	}()
+	return g.state()
 }
 
 const (

@@ -15,3 +15,6 @@ define IHC_UBOOT_ADD_BOARD
 			$(@D)/arch/arm/dts/Makefile
 endef
 UBOOT_POST_PATCH_HOOKS += IHC_UBOOT_ADD_BOARD
+# The kernel names who built it, and where. Not the name of somebody's computer.
+export KBUILD_BUILD_USER = ihcore
+export KBUILD_BUILD_HOST = ihcore

@@ -1,2 +1,5 @@
 # Public keys that updates are signed with, one per line (cmd/mkupdate keygen). An
 # update is accepted when one of them fits. No key here: no update is accepted.
+#
+# 2026-12-24, the first one:
+y5EfzLc9YCWu7FtOeJMR/OpVCNDj76xQKQYctkWWj7U=

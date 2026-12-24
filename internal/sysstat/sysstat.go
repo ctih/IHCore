@@ -22,14 +22,14 @@ type Metrics struct {
 	StorageUsed    uint64  `json:"storage_used"` // the controller data partition (legacy tile)
 	StorageTotal   uint64  `json:"storage_total"`
 	StoragePercent float64 `json:"storage_percent"`
-	// Disks lists each mounted filesystem worth showing: the controller data
-	// partition, the removable SD card (if present) and the system root.
+	// Disks lists what is worth showing: the controller data (unless it is on the USB
+	// stick), USB sticks, the SD card and the system root.
 	Disks []DiskInfo `json:"disks"`
 }
 
 // DiskInfo is usage for one filesystem.
 type DiskInfo struct {
-	Name    string  `json:"name"` // "Data" | "SD card" | "System"
+	Name    string  `json:"name"` // "Data" | "USB stick" | "SD card" | "System"
 	Path    string  `json:"path"`
 	Used    uint64  `json:"used"`
 	Total   uint64  `json:"total"`
@@ -48,6 +48,41 @@ type Sampler struct {
 
 // New returns a Sampler measuring free space on storageDir (and "/").
 func New(storageDir string) *Sampler { return &Sampler{StorageDir: storageDir} }
+
+// usbDisks finds the mounted USB disks in /proc/mounts: for each one a directory per
+// partition. onUSB says whether dir is on one of them; that disk comes first.
+func usbDisks(mounts, dir string) (disks [][]string, onUSB bool) {
+	index := map[string]int{}
+	seen := map[string]bool{}
+	best, home := "", ""
+	for _, l := range strings.Split(mounts, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 2 {
+			continue
+		}
+		dev, at := f[0], f[1]
+		if len(at) >= len(best) && (at == "/" || dir == at || strings.HasPrefix(dir, at+"/")) {
+			best, home = at, dev
+		}
+		if !strings.HasPrefix(dev, "/dev/sd") || seen[dev] {
+			continue // the same partition may be mounted twice
+		}
+		seen[dev] = true
+		disk := strings.TrimRight(dev, "0123456789")
+		i, ok := index[disk]
+		if !ok {
+			i = len(disks)
+			index[disk] = i
+			disks = append(disks, nil)
+		}
+		disks[i] = append(disks[i], at)
+	}
+	if i, ok := index[strings.TrimRight(home, "0123456789")]; ok {
+		disks[0], disks[i] = disks[i], disks[0]
+		return disks, true
+	}
+	return disks, false
+}
 
 type cpuSample struct{ total, idle uint64 }
 

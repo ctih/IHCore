@@ -1,6 +1,7 @@
 package sysstat
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -36,5 +37,26 @@ func TestParseMemInfoFallback(t *testing.T) {
 	total, avail := parseMemInfo(strings.NewReader("MemTotal: 1000 kB\nMemFree: 100 kB\nBuffers: 50 kB\nCached: 150 kB\n"))
 	if total != 1000*1024 || avail != 300*1024 {
 		t.Fatalf("got total=%d avail=%d want 1024000/307200", total, avail)
+	}
+}
+
+func TestUSBDisks(t *testing.T) {
+	const storage = "/mnt/fsuser-1/utcs/controller/storage"
+	for _, c := range []struct {
+		name, mounts string
+		want         string
+		on           bool
+	}{
+		{"from the stick", "rootfs / rootfs rw 0 0\n/dev/sda1 /mnt/stick vfat ro 0 0\n/dev/sda2 /mnt/fsuser-1 ext4 rw 0 0\n/dev/mmcblk0p1 /mnt/mmcblk0p1 vfat rw 0 0\n", "[[/mnt/stick /mnt/fsuser-1]]", true},
+		{"stock Java's second mount", "/dev/sda2 /mnt/fsuser-1 ext4 rw 0 0\n/dev/sda2 /mnt/fsuser-1/stock/x ext4 rw 0 0\n", "[[/mnt/fsuser-1]]", true},
+		{"internal memory, stick plugged in", "ubi0:data /mnt/fsuser-1 ubifs rw 0 0\n/dev/sda1 /mnt/stick vfat ro 0 0\n", "[[/mnt/stick]]", false},
+		{"internal memory only", "/dev/mtdblock6 /mnt/fsuser-1 yaffs2 rw 0 0\n", "[]", false},
+		{"two disks", "/dev/sdb1 /run/other vfat rw 0 0\n/dev/sda2 /mnt/fsuser-1 ext4 rw 0 0\n", "[[/mnt/fsuser-1] [/run/other]]", true},
+		{"a name that only begins alike", "/dev/sda2 /mnt/fsuser ext4 rw 0 0\nrootfs / rootfs rw 0 0\n", "[[/mnt/fsuser]]", false},
+	} {
+		d, on := usbDisks(c.mounts, storage)
+		if fmt.Sprint(d) != c.want || on != c.on {
+			t.Errorf("%s: %v, %v", c.name, d, on)
+		}
 	}
 }

@@ -30,6 +30,7 @@ import (
 	"ihc-fw/internal/project"
 	"ihc-fw/internal/projsrc"
 	"ihc-fw/internal/runtime"
+	"ihc-fw/internal/stick"
 	"ihc-fw/internal/stockjava"
 	"ihc-fw/internal/sysstat"
 	"ihc-fw/internal/web"
@@ -96,6 +97,7 @@ type App struct {
 
 	// Starting without a project, loading another one (setup.go).
 	sources   *projsrc.Finder
+	stickMu   sync.Mutex
 	restartFn func() error // restarts the daemon, nil = not possible
 	importMu  sync.Mutex   // guards imported
 	imported  importState
@@ -172,7 +174,7 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 	a.holiday = holiday.NewController(a.rt.Eng, storageDir, cfg.HolidayCountry, nil)
 	a.holiday.UseLoop(a.rt.Loop.Submit)
 
-	a.flash = &flashinst.Installer{Sys: flashinst.BoxSys(), Data: "/mnt/fsuser-1", Version: version}
+	a.flash = &flashinst.Installer{Sys: flashinst.BoxSys(), Data: dataDir, Version: version}
 	a.web = web.New(web.Options{
 		Addr: cfg.WebAddr, User: cfg.WebUser, Pass: cfg.WebPass,
 		TrustedCIDRs: cfg.TrustedCIDRList(), Version: version,
@@ -250,7 +252,9 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 			}
 			return stockjava.Switch(to, storageDir)
 		},
-		FlashFn: func() any { return a.flash.State() },
+		StickFn:     func() any { return stick.Read(dataDir) },
+		StickGrowFn: a.stickGrow,
+		FlashFn:     func() any { return a.flash.State() },
 		FlashDoFn: func(b []byte) error {
 			var r flashinst.Request
 			if err := json.Unmarshal(b, &r); err != nil {
@@ -743,6 +747,21 @@ func (a *App) applyAdapter(iface string, p web.AdapterPatch) (web.ApplyResult, e
 		res.Warnings = append(res.Warnings, "Requested a DHCP lease on "+iface+".")
 	}
 	return res, nil
+}
+
+// dataDir is where the data area is mounted: project, settings, programs.
+const dataDir = "/mnt/fsuser-1"
+
+// stickGrow gives the data area on the USB stick the unused rest of the stick.
+func (a *App) stickGrow() (any, error) {
+	if j := a.flash.Job(); j != nil && j.State == "running" {
+		return nil, flashinst.ErrBusy
+	}
+	a.stickMu.Lock()
+	defer a.stickMu.Unlock()
+	info, err := stick.Grow(dataDir)
+	log.Printf("stick: data area now %d of %d MB: %v", info.Size>>20, info.Disk>>20, err)
+	return info, err
 }
 
 func (a *App) metrics() any { return a.sampler.Sample() }

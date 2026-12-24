@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -415,5 +416,38 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder, v any) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), v); err != nil {
 		t.Fatalf("decode: %v (%s)", err, rec.Body.String())
+	}
+}
+
+func TestStick(t *testing.T) {
+	srv := New(Options{User: "u", Pass: "p", TrustedCIDRs: []string{"127.0.0.0/8"}})
+	if rec := serve(srv, "GET", "/api/stick", "127.0.0.1", ""); rec.Code != http.StatusNotImplemented {
+		t.Errorf("without a stick: %d", rec.Code)
+	}
+	grown := false
+	srv = New(Options{User: "u", Pass: "p", TrustedCIDRs: []string{"127.0.0.0/8"},
+		StickFn: func() any { return map[string]bool{"can_grow": !grown} },
+		StickGrowFn: func() (any, error) {
+			if grown {
+				return nil, errors.New("again")
+			}
+			grown = true
+			return map[string]bool{"can_grow": false}, nil
+		}})
+	for _, c := range []struct {
+		method, ip string
+		code       int
+		body       string
+	}{
+		{"GET", "127.0.0.1", 200, `"can_grow":true`},
+		{"POST", "10.0.0.5", 401, ""}, // needs the login
+		{"DELETE", "127.0.0.1", 405, ""},
+		{"POST", "127.0.0.1", 200, `"can_grow":false`},
+		{"POST", "127.0.0.1", 409, "again"},
+	} {
+		rec := serve(srv, c.method, "/api/stick", c.ip, "")
+		if rec.Code != c.code || !strings.Contains(strings.ReplaceAll(rec.Body.String(), " ", ""), c.body) {
+			t.Errorf("%s from %s: %d %s", c.method, c.ip, rec.Code, rec.Body)
+		}
 	}
 }

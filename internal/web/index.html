@@ -17,6 +17,7 @@
     --bar:#dbe3ec;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   body{margin:0;background:var(--bg);color:var(--fg);
     font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
     transition:background .25s ease,color .25s ease}
@@ -142,7 +143,6 @@
   .proj-tools{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
   #proj_filter{flex:1 1 220px;min-width:180px}
   #guide{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:24px 14px}
-  #guide[hidden],main[hidden]{display:none}
   .gd{max-width:640px;margin:0 auto}
   .gd-head{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;margin:4px 2px 16px}
   .gd-dots{display:flex;gap:6px;margin-left:auto}
@@ -267,7 +267,6 @@
   .drv-lib-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
   .drv-lib-row:last-child{border-bottom:0}
   #fl_drv label{display:flex;align-items:baseline;gap:8px;margin:6px 0;font-size:13px;color:var(--fg)}
-  .frow[hidden]{display:none}
   #fl_drv input{width:auto;margin:0;flex:none}
   .drv-lib-t{flex:1 1 240px;min-width:0}
   .drv-lib-t .drv-meta,.drv-lib-t .drv-info{margin-top:1px}
@@ -392,6 +391,7 @@
         <p data-i18n="gd_net_p">A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under Network.</p>
         <div id="gd_net"></div></div>
       <div data-step="proj"><h3 data-i18n="gd_proj_h">Project</h3><p id="gd_proj_p" role="status"></p><div id="gd_src"></div></div>
+      <div data-step="stick"><h3 data-i18n="stk_title">USB stick</h3><p data-i18n="stk_guide">The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes less than a minute.</p><div id="gd_stk"></div></div>
       <div data-step="end"><h3 data-i18n="gd_end_h">Ready</h3><p id="gd_end_p"></p></div>
       <div class="gd-nav"><button class="sec" id="gd_back" data-i18n="gd_back">Back</button><span class="msg err" id="gd_msg"></span><span class="spacer"></span><button id="gd_next" data-i18n="gd_next">Next</button></div>
     </div></div>
@@ -701,6 +701,16 @@
     </div>
   </section>
 
+  <!-- USB STICK -->
+  <section class="card" data-tab="" id="stkcard" hidden>
+    <h2 data-i18n="stk_title">USB stick</h2>
+    <div class="body"><div id="stk">
+      <div class="netline" id="stk_use"></div>
+      <div class="actions" id="stk_act" hidden><button id="stk_grow" data-i18n="stk_grow">Use the whole stick</button></div>
+      <div class="msg" id="msg_stk" role="status"></div>
+    </div></div>
+  </section>
+
   <!-- SSH KEY -->
   <section class="card" data-tab="system" id="sshcard">
     <h2 data-i18n="ssh_title">SSH access</h2>
@@ -811,7 +821,10 @@ const I18N = {
     twin_note:'Live mirror of the front-panel LEDs.',
     status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',
     system:'System',cpu:'CPU',load:'Load',memory:'Memory',storage:'Storage',
-    disk_data:'Storage',disk_sd:'SD card',disk_system:'System disk',
+    disk_data:'Internal memory',disk_usb:'USB stick',disk_sd:'SD card',disk_system:'System disk',
+    stk_title:'USB stick',stk_part:'The controller uses %s of this %d stick.',stk_all:'The controller uses the whole stick (%d).',stk_grow:'Use the whole stick',
+    stk_busy:'Working. Leave the stick plugged in…',stk_done:'Done. The controller can now use the whole stick.',
+    stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes less than a minute.',
     project_title:'IHC project',proj_customer:'Customer',proj_installer:'Installer',
     proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
     proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
@@ -978,12 +991,12 @@ const I18N = {
     gd_proj_done:'Projektet er fundet. Programmet genstarter med det…',
     gd_proj_none:'Der er intet projekt i controlleren. Indlæs et her, eller gå videre og gør det senere under Projekt.',
     gd_proj_fail:'Projektet kunne ikke bruges: %e. Indlæs et her, eller gå videre og gør det senere under Projekt.',
-    gd_end_h:'Klar',gd_end_p:'Controlleren kører fra USB-nøglen. Det originale system i det interne lager er uændret: uden nøglen starter det igen.',gd_end_p2:'Alt er sat op.',gd_end_none:'Der er intet projekt endnu, så controlleren styrer ikke noget i huset, før du indlæser et under Projekt.',
+    gd_end_h:'Klar',gd_end_p:'Controlleren kører fra USB-stikket. Det originale system i det interne lager er uændret: uden stikket starter det igen.',gd_end_p2:'Alt er sat op.',gd_end_none:'Der er intet projekt endnu, så controlleren styrer ikke noget i huset, før du indlæser et under Projekt.',
     gd_back:'Tilbage',gd_next:'Næste',gd_finish:'Afslut',
     proj_load:'Indlæs et andet projekt…',proj_restart:'Genstart nu',proj_restarting:'Genstarter…',proj_byhand:'Gemt. Genstart controlleren for at bruge det.',proj_running:'Det nye projekt kører.',
-    src_note:'Projekter fundet i controlleren, på dens SD-kort og på USB-nøgler. Det nuværende projekt gemmes som kopi.',
+    src_note:'Projekter fundet i controlleren, på dens SD-kort og på USB-stik. Det nuværende projekt gemmes som kopi.',
     src_flash:'Controllerens interne lager',src_flash_note:'det originale systems projekt',
-    src_sd:'SD-kort',src_stick:'denne USB-nøgle',src_usb:'anden USB-nøgle',src_none:'Ingen .vis-filer fundet på SD-kort eller USB-nøgle.',
+    src_sd:'SD-kort',src_stick:'dette USB-stik',src_usb:'andet USB-stik',src_none:'Ingen .vis-filer fundet på SD-kort eller USB-stik.',
     src_pc:'Fra denne computer',src_pick:'Vælg .vis-fil…',src_load:'Indlæs',src_again:'Søg igen',src_search:'Søger…',src_reading:'Læser… %p',
     src_confirm:'Indlæs “%f” i stedet for det nuværende projekt? Huset styres ikke et øjeblik, mens programmet genstarter.',
     ssh_title:'SSH-adgang',ssh_note:'For eksperter: en kommandolinje på controlleren. Kun ejeren af denne nøgle kan logge ind (bruger root); uden nøgle kan ingen.',
@@ -999,7 +1012,10 @@ const I18N = {
     twin_note:'Live-gengivelse af front-LED’erne.',
     status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',
     system:'System',cpu:'CPU',load:'Belastning',memory:'Hukommelse',storage:'Lager',
-    disk_data:'Lager',disk_sd:'SD-kort',disk_system:'Systemdisk',
+    disk_data:'Intern hukommelse',disk_usb:'USB-stik',disk_sd:'SD-kort',disk_system:'Systemdisk',
+    stk_title:'USB-stik',stk_part:'Controlleren bruger %s af dette stik på %d.',stk_all:'Controlleren bruger hele stikket (%d).',stk_grow:'Brug hele stikket',
+    stk_busy:'Arbejder. Lad stikket sidde…',stk_done:'Færdig. Controlleren kan nu bruge hele stikket.',
+    stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System. Intet går tabt, og det tager under et minut.',
     project_title:'IHC-projekt',proj_customer:'Kunde',proj_installer:'Installatør',
     proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
     proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
@@ -1283,7 +1299,7 @@ async function loadMetrics(){
   }catch(e){}
 }
 function diskLabel(n){
-  const k = {'Data':'disk_data','SD card':'disk_sd','System':'disk_system'}[n];
+  const k = {'Data':'disk_data','USB stick':'disk_usb','SD card':'disk_sd','System':'disk_system'}[n];
   return k ? t(k) : n;
 }
 
@@ -1496,6 +1512,25 @@ async function setSSH(key){
   if(!r.ok){ m.className='msg err'; m.textContent=await r.text(); return; }
   m.className='msg ok'; m.textContent=t('saved'); $('ssh_key').value=''; showSSH(await r.json());
 }
+/* USB stick: the image is small, the rest of the stick can be added */
+async function loadStick(){
+  let s=null; try{ s=await getJSON('api/stick'); }catch(e){}
+  if(s) showStick(s);
+  return s;
+}
+function showStick(s){
+  const c=$('stkcard'); c.dataset.tab=s.supported?'system':''; c.hidden=!s.supported||TAB!=='system';
+  $('stk_use').textContent=t(s.can_grow?'stk_part':'stk_all').replace('%s',fmtBytes(s.size)).replace('%d',fmtBytes(s.disk));
+  $('stk_act').hidden=!s.can_grow;
+}
+$('stk_grow').onclick=async()=>{
+  const b=$('stk_grow'), m=$('msg_stk'); b.disabled=true; m.className='msg'; m.textContent=t('stk_busy');
+  try{
+    const r=await fetch('api/stick',{method:'POST'}); if(!r.ok) throw new Error(await r.text());
+    showStick(await r.json()); m.className='msg ok'; m.textContent=t('stk_done');
+  }catch(e){ m.className='msg err'; m.textContent=t('failed')+(e.message||e); }
+  finally{ b.disabled=false; }
+};
 $('ssh_save').onclick=()=>{ if($('ssh_key').value.trim()) setSSH($('ssh_key').value); };
 $('ssh_del').onclick=()=>{ if(confirm(t('ssh_confirm'))) setSSH(''); };
 
@@ -2540,6 +2575,7 @@ function gdShow(i){
     const text=t(gd.stick?'gd_end_p':'gd_end_p2'); $('gd_end_p').textContent=text;
     getJSON('api/setup').then(s=>{ if(!s.project.loaded && !['running','done'].includes(s.project.import)) $('gd_end_p').textContent=t('gd_end_none')+' '+(gd.stick?text:''); }).catch(()=>{});
   }
+  if(step==='stick'){ $('gd_stk').appendChild($('stk')); loadStick(); }
   if(step==='proj'){ $('gd_src').appendChild($('proj_src')); loadSources(); gdProject(); }
   const f=document.querySelector('#guide [data-step="'+step+'"] input[type=password]'); if(f) f.focus();
 }
@@ -2573,9 +2609,16 @@ async function gdNext(){
   try{
     if(GD[gdAt]==='pass') await gdPassword();
     if(GD[gdAt]==='end'){ await gdPost({done:true}); location.reload(); return; }
+    if(GD[gdAt]==='net') await gdStick();
     gdShow(gdAt+1);
   }catch(e){ $('gd_msg').textContent=e.message||e; }
   finally{ $('gd_next').disabled=false; }
+}
+// The step about the stick is only there while part of it is unused.
+async function gdStick(){
+  if(GD.includes('stick')) return;
+  const s=await loadStick();
+  if(s&&s.can_grow) GD.splice(GD.indexOf('end'),0,'stick');
 }
 function startGuide(s){
   gd=s; $('guide').hidden=false; document.querySelector('main').hidden=true;
@@ -2598,7 +2641,7 @@ function bootPage(){
 booted=true;
 applyLang();
 showTab(TAB);
-loadSSH();
+loadSSH(); loadStick();
 loadStatus(); loadSettings(); loadMetrics(); loadHolidays(); loadLeds(); loadFirmware();
 startEvents();
 setInterval(loadStatus,10000);

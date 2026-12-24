@@ -45,10 +45,26 @@ func (s *Sampler) Sample() Metrics {
 	if dir == "" {
 		dir = "/"
 	}
+	mounts, _ := os.ReadFile("/proc/mounts")
+	usb, onUSB := usbDisks(string(mounts), dir)
 	// Controller data partition (the legacy "Storage" tile) + the Disks list.
 	if used, total, ok := diskUsage(dir); ok {
 		m.StorageTotal, m.StorageUsed, m.StoragePercent = total, used, pct(used, total)
-		m.Disks = append(m.Disks, DiskInfo{Name: "Data", Path: dir, Used: used, Total: total, Percent: pct(used, total)})
+		if !onUSB {
+			m.Disks = append(m.Disks, DiskInfo{Name: "Data", Path: dir, Used: used, Total: total, Percent: pct(used, total)})
+		}
+	}
+	for _, dirs := range usb {
+		d := DiskInfo{Name: "USB stick", Path: dirs[0]}
+		for _, p := range dirs {
+			if used, total, ok := diskUsage(p); ok {
+				d.Used, d.Total = d.Used+used, d.Total+total
+			}
+		}
+		if d.Total > 0 {
+			d.Percent = pct(d.Used, d.Total)
+			m.Disks = append(m.Disks, d)
+		}
 	}
 	// Removable SD card, if one is mounted (/dev/mmcblk*).
 	if mp := sdMount(); mp != "" && mp != dir {

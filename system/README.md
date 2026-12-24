@@ -58,6 +58,10 @@ The stick is ready after writing. It has two partitions:
 - ext4, label `IHC-DATA`: the data area, mounted at `/mnt/fsuser-1`. It holds `ihc/ihcd` and
   `utcs/controller/storage` (project and settings) in the same places as the stock system
 
+A larger stick is only partly used, which is enough for normal use. *Use the whole stick* in
+the first-start guide or under System adds the rest while the controller runs; nothing is lost.
+[`test-grow.sh`](test-grow.sh) tests that on simulated sticks.
+
 Without the stick the controller starts its stock system again. Nothing in its internal
 flash changes until the installer is used.
 

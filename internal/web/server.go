@@ -251,6 +251,10 @@ type Options struct {
 	FirmwareFn       func() any            // which one is selected, what is possible (GET)
 	FirmwareSwitchFn func(to string) error // "java" or "ihcd"; stops this daemon shortly after
 
+	// The USB stick's unused room. Optional.
+	StickFn     func() any
+	StickGrowFn func() (any, error)
+
 	// Installation to the internal flash. Optional.
 	FlashFn   func() any              // situation, backups, running job (GET)
 	FlashDoFn func(body []byte) error // start or cancel a job (POST)
@@ -334,6 +338,7 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/wifi/aps", s.handleWifiAPs)
 	mux.HandleFunc("/api/wifi/roam", s.handleWifiRoam)
 	mux.HandleFunc("/api/firmware", s.handleFirmware)
+	mux.HandleFunc("/api/stick", s.handleStick)
 	mux.HandleFunc("/api/flash", s.handleFlash)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.HandleFunc("/assets/box.webp", s.handleBoxImage)
@@ -462,6 +467,26 @@ func (s *Server) handleFirmware(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})
+	default:
+		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
+	}
+}
+
+// handleStick reports (GET) how much of the USB stick is used and gives the data area
+// the rest of it (POST).
+func (s *Server) handleStick(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case s.opt.StickFn == nil || s.opt.StickGrowFn == nil:
+		http.Error(w, "not available", http.StatusNotImplemented)
+	case r.Method == http.MethodGet:
+		writeJSON(w, s.opt.StickFn())
+	case r.Method == http.MethodPost:
+		v, err := s.opt.StickGrowFn()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		writeJSON(w, v)
 	default:
 		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
 	}

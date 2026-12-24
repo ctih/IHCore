@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"ihc-fw/internal/kmod"
@@ -34,7 +35,7 @@ type ubox struct {
 	kernel  string          // what is running
 	ram     string
 	prev    bool
-	restart int
+	restart atomic.Int32
 }
 
 func newUBox(t *testing.T, flash bool, keep ...string) *ubox {
@@ -52,7 +53,7 @@ func newUBox(t *testing.T, flash bool, keep ...string) *ubox {
 	s := &b.in.Sys
 	s.Kernel = func() string { return b.kernel }
 	s.PrevBoot = func() bool { return b.prev }
-	s.Restart = func() { b.restart++ }
+	s.Restart = func() { b.restart.Add(1) }
 	s.Try = func(p string) (string, error) { return read(p), nil }
 	s.Op = func() error {
 		if b.chip.PowerAfter > 0 && b.chip.Ops >= b.chip.PowerAfter {

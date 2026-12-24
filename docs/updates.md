@@ -23,7 +23,7 @@ U-Boot does not change: that needs a newly written stick, and the page says so.
 
 | What goes wrong | What happens |
 |---|---|
-| the kernel does not start | U-Boot starts the old one after 3 failed starts, at once if the file is damaged |
+| the kernel does not start | the watchdog restarts the controller; at the third start U-Boot takes the old version. At once if the file is damaged |
 | `ihcd` crashes or hangs | the controller goes back after 1 to 4 minutes and restarts |
 | power cut during the change | the next start finishes going back |
 

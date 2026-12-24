@@ -33,7 +33,9 @@ Things that cost time to find out:
 
 - **PA27 must not be pulled up.** It is the program-mode line of the wireless chip. The
   reset default pull-up holds that chip in program mode and it never answers.
-- **The external watchdog is always armed** (about 15 s with PC7 high). A kick is one
+- **The external watchdog is always armed** (about 15 s with PC7 high). With PC7 low it did
+  not reset a hanging controller in more than 10 minutes, so PC7 must be high again before
+  Linux starts. A kick is one
   single toggle of PC4, at least about 1 s apart. The kernel's `gpio-wdt` driver does it.
   The SoC's own watchdog is switched off by the boot loader and cannot be used.
 - **PB0 and PB21** affect the USB host power: leave them alone.

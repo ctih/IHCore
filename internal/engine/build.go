@@ -17,6 +17,10 @@ func kindFor(tag string) Kind {
 		return Timer
 	case strings.Contains(tag, "light_level"), tag == "airlink_dimming":
 		return LightLevel
+	case tag == "resource_temperature", tag == "resource_humidity_level", tag == "resource_floating_point":
+		return Decimal
+	case tag == "resource_light": // lux
+		return Integer
 	case strings.Contains(tag, "counter"):
 		return Counter
 	case strings.Contains(tag, "integer"):
@@ -52,7 +56,7 @@ func BuildFromProject(p *project.Project) *Engine {
 			n.pushStart = strings.Contains(r.Kind, "output") && !r.Backup
 		case radio: // wireless outputs keep their state but do not report it
 			n.physical = true
-			n.backup = strings.Contains(r.Kind, "output") || r.Kind == "airlink_dimming"
+			n.backup = project.IsRelayTag(r.Kind) || r.Kind == "airlink_dimming"
 		default:
 			n.backup = r.Backup && r.Kind != "resource_timer" // stock does not keep running timers either
 		}

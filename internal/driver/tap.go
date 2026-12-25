@@ -113,10 +113,23 @@ func addr(p Point) string {
 	if p.Bus == Rs485 {
 		return fmt.Sprintf("0x%02X/%d", p.Channel, p.Num)
 	}
+	if p.Measure != NoMeasure {
+		return fmt.Sprintf("#%d %s", p.Num, measureNames[p.Measure])
+	}
 	return fmt.Sprintf("#%d", p.Num)
 }
 
+var measureNames = [...]string{Temperature: "temperature", FloorTemperature: "floor", SetTemperature: "set to",
+	DewPoint: "dew point", Humidity: "humidity", Illuminance: "light", SensorFault: "fault"}
+
 func inValue(ev InputEvent) string {
+	switch ev.Point.Measure {
+	case NoMeasure, SensorFault:
+	case Illuminance:
+		return strconv.Itoa(ev.Level)
+	default:
+		return strconv.FormatFloat(float64(ev.Level)/100, 'f', -1, 64)
+	}
 	if ev.Point.Dimming {
 		return strconv.Itoa(ev.Level) + "%"
 	}

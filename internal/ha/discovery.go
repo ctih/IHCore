@@ -14,7 +14,20 @@ import (
 const (
 	Switch       = "switch"        // controllable boolean (IHC output/relay)
 	BinarySensor = "binary_sensor" // read-only boolean (IHC input)
-	Light        = "light"         // dimmer (IHC light level)
+	Light        = "light"         // lamp, dimmable or not
+	Sensor       = "sensor"        // number
+)
+
+// ControllerID identifies the controller as a device in Home Assistant. All other
+// devices say that they are reached through it.
+const ControllerID = "ihc_visual_3_controller"
+
+// StatusTopic says whether the controller is there. The broker itself says "offline"
+// when the connection breaks.
+const (
+	StatusTopic = "ihc/status"
+	Online      = "online"
+	Offline     = "offline"
 )
 
 // StateTopic is where the bridge publishes a resource's current state.
@@ -44,20 +57,118 @@ func DiscoveryTopic(prefix, component string, id int) string {
 	return fmt.Sprintf("%s/%s/ihc_%d/config", prefix, component, id)
 }
 
-// DiscoveryPayload builds the HA discovery config JSON for one resource.
-func DiscoveryPayload(component string, id int, deviceName string) []byte {
-	return DiscoveryPayloadNamed(component, id, "", deviceName)
+// Entity is one resource of the project as Home Assistant sees it. It is a device of
+// its own there, because a room belongs to a device.
+type Entity struct {
+	ID        int
+	HexID     string // the id in the project, "_0x1a2b"
+	Name      string
+	Room      string
+	Model     string // what IHC Visual calls the product
+	Component string
+	Class     string // device_class, "" = none
+	Dimmable  bool   // a Light with a level
+	Inverted  bool   // a BinarySensor that reports while the resource is off
 }
 
-// DiscoveryPayloadNamed is DiscoveryPayload with an explicit entity name (the
-// project's friendly name); an empty name falls back to "IHC <id>".
-func DiscoveryPayloadNamed(component string, id int, entityName, deviceName string) []byte {
-	name := entityName
-	if name == "" {
-		name = fmt.Sprintf("IHC %d", id)
+// ControllerTopic is where the controller itself is announced.
+func ControllerTopic(prefix string) string {
+	return fmt.Sprintf("%s/%s/%s/config", prefix, BinarySensor, ControllerID)
+}
+
+// ControllerPayload announces the controller, with an entity that says whether it is
+// connected.
+func ControllerPayload(name, software, version string) []byte {
+	return marshal(map[string]any{
+		"name":    "Connection",
+		"uniq_id": ControllerID + "_connection",
+		"stat_t":  StatusTopic,
+		"pl_on":   Online,
+		"pl_off":  Offline,
+		"dev_cla": "connectivity",
+		"ent_cat": "diagnostic",
+		"o":       origin(software, version),
+		"dev": map[string]any{
+			"ids": []string{ControllerID}, "name": name, "mf": "LK", "mdl": "IHC Visual Controller", "sw": version,
+		},
+	})
+}
+
+func origin(software, version string) map[string]string {
+	return map[string]string{"name": software, "sw": version}
+}
+
+// DeviceID is the identifier of the entity's device.
+func (e Entity) DeviceID() string {
+	hex := strings.TrimPrefix(e.HexID, "_")
+	if hex == "" {
+		hex = fmt.Sprintf("0x%x", e.ID)
+	}
+	return "ihc_v3_" + hex
+}
+
+// Payload builds the discovery config of the entity. The room is a suggestion: Home
+// Assistant follows it when it sees the device for the first time.
+func (e Entity) Payload(software, version string) []byte {
+	dev := map[string]any{
+		"ids":        []string{e.DeviceID()},
+		"name":       e.Name,
+		"mf":         "LK",
+		"via_device": ControllerID,
+	}
+	if e.Name == "" {
+		dev["name"] = fmt.Sprintf("IHC %d", e.ID)
+	}
+	if e.Room != "" {
+		dev["suggested_area"] = e.Room
+	}
+	if e.Model != "" {
+		dev["mdl"] = e.Model
 	}
 	cfg := map[string]any{
-		"name":    name,
+		"name":    nil, // the entity is all there is to the device: it has the same name
+		"uniq_id": fmt.Sprintf("ihc_%d", e.ID),
+		"stat_t":  StateTopic(e.ID),
+		"avty_t":  StatusTopic,
+		"dev":     dev,
+		"o":       origin(software, version),
+	}
+	if e.Class != "" {
+		cfg["dev_cla"] = e.Class
+	}
+	if e.Component == Light || e.Component == Switch {
+		cfg["cmd_t"] = CommandTopic(e.ID)
+	}
+	switch {
+	case e.Component == Sensor:
+		cfg["stat_cla"] = "measurement"
+		if u := units[e.Class]; u != "" {
+			cfg["unit_of_meas"] = u
+		}
+	case e.Dimmable:
+		cfg["schema"] = "json"
+		cfg["brightness"] = true
+		cfg["brightness_scale"] = 100
+	case e.Inverted:
+		cfg["pl_on"], cfg["pl_off"] = "OFF", "ON"
+	default:
+		cfg["pl_on"], cfg["pl_off"] = "ON", "OFF"
+	}
+	return marshal(cfg)
+}
+
+var units = map[string]string{"temperature": "°C", "humidity": "%", "illuminance": "lx"}
+
+func marshal(v any) []byte {
+	b, _ := json.Marshal(v)
+	return b
+}
+
+// DiscoveryPayload builds the HA discovery config JSON for one resource of which only
+// the number is known (ihcbridge, which sits next to the stock software).
+func DiscoveryPayload(component string, id int, deviceName string) []byte {
+	cfg := map[string]any{
+		"name":    fmt.Sprintf("IHC %d", id),
 		"uniq_id": fmt.Sprintf("ihc_%d", id),
 		"stat_t":  StateTopic(id),
 		"pl_on":   "ON",
@@ -72,17 +183,7 @@ func DiscoveryPayloadNamed(component string, id int, entityName, deviceName stri
 	if component == Switch {
 		cfg["cmd_t"] = CommandTopic(id)
 	}
-	if component == Light {
-		cfg["cmd_t"] = CommandTopic(id)
-		cfg["schema"] = "json"
-		cfg["brightness"] = true
-		cfg["brightness_scale"] = 100
-		cfg["sup_clrm"] = []string{"brightness"}
-		delete(cfg, "pl_on")
-		delete(cfg, "pl_off")
-	}
-	b, _ := json.Marshal(cfg)
-	return b
+	return marshal(cfg)
 }
 
 type lightState struct {
@@ -90,7 +191,7 @@ type lightState struct {
 	Brightness *int   `json:"brightness,omitempty"`
 }
 
-// LightState renders a light level (0..100) for a Light entity.
+// LightState renders a light level (0..100) for a dimmable Light.
 func LightState(level int) string {
 	s := lightState{State: BoolState(level > 0)}
 	if level > 0 {
@@ -100,7 +201,7 @@ func LightState(level int) string {
 	return string(b)
 }
 
-// LightCommand reads the light level out of a command for a Light entity. "On"
+// LightCommand reads the light level out of a command for a dimmable Light. "On"
 // without a brightness is full light.
 func LightCommand(payload []byte) (level int, ok bool) {
 	var s lightState
@@ -114,6 +215,11 @@ func LightCommand(payload []byte) (level int, ok bool) {
 		return min(max(*s.Brightness, 0), 100), true
 	}
 	return 100, s.State == "ON"
+}
+
+// Decimal renders a number in hundredths: 2150 is "21.5".
+func Decimal(hundredths int64) string {
+	return strconv.FormatFloat(float64(hundredths)/100, 'f', -1, 64)
 }
 
 // BoolState renders a boolean as the HA payload_on/off string.

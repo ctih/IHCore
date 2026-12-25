@@ -38,6 +38,9 @@ type Options struct {
 	ClientID  string
 	TLS       bool
 	KeepAlive time.Duration // default 30s
+
+	// What the broker publishes, retained, when the connection breaks; no topic = nothing.
+	WillTopic, WillPayload string
 }
 
 // Client is a single-connection MQTT client.
@@ -113,12 +116,19 @@ func (c *Client) sendConnect() error {
 	if c.opt.Password != "" {
 		flags |= 0x40
 	}
+	if c.opt.WillTopic != "" {
+		flags |= 0x24 // will, retained, QoS 0
+	}
 	vh = append(vh, flags)
 	ka := uint16(c.opt.KeepAlive / time.Second)
 	vh = appendU16(vh, ka)
 
 	var pl []byte
 	pl = appendString(pl, c.opt.ClientID)
+	if c.opt.WillTopic != "" {
+		pl = appendString(pl, c.opt.WillTopic)
+		pl = appendString(pl, c.opt.WillPayload)
+	}
 	if c.opt.Username != "" {
 		pl = appendString(pl, c.opt.Username)
 	}

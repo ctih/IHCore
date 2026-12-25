@@ -27,8 +27,8 @@ func (e *Engine) PowerUp() {
 	for _, r := range e.sorted() {
 		if r.pushStart && !e.KeepOutputs {
 			r.value, r.prev = r.init, r.init
-			for _, fn := range r.listeners { // even if it is not new to us
-				fn(r)
+			for _, l := range r.listeners { // even if it is not new to us
+				l.fn(r)
 			}
 		}
 	}

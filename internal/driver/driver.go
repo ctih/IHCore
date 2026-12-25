@@ -19,7 +19,28 @@ const (
 	Rs485              // LED dimmers
 )
 
-// Point is a physical I/O point. For Wired, only Num is set. For Airlink, Serial
+// Measure is what a wired sensor measures. One sensor on one input reports several.
+type Measure int
+
+const (
+	NoMeasure        Measure = iota
+	Temperature              // of the room, 1/100 °C
+	FloorTemperature         // 1/100 °C
+	SetTemperature           // chosen on the sensor, 1/100 °C
+	DewPoint                 // 1/100 °C
+	Humidity                 // 1/100 %
+	Illuminance              // lux
+	SensorFault              // on/off: the sensor does not answer or is broken
+)
+
+// Sensor is a wired sensor that the I/O board reads.
+type Sensor struct {
+	Num             int // its input
+	Humidity, Light bool
+	Floor           bool // the project uses the floor temperature
+}
+
+// Point is a physical I/O point. For Wired, only Num is set, and Measure for a sensor. For Airlink, Serial
 // and Channel are set, and Num if it is not the channel itself but one of the
 // points that dim it; for Rs485, Channel (the channel id) and Num. Dimming marks an analog (light-level) point vs on/off.
 type Point struct {
@@ -29,6 +50,7 @@ type Point struct {
 	Channel int    // RF channel (1-based); Rs485: channel id 0x80..0xBF
 	Output  bool   // true = actuator (engine drives it), false = sensor/button (drives engine)
 	Dimming bool   // true = light-level 0..100, false = on/off
+	Measure Measure
 }
 
 // Key is the comparable identity of a point, used to match an incoming input
@@ -39,11 +61,12 @@ type Key struct {
 	Num     int
 	Serial  uint64
 	Channel int
+	Measure Measure
 }
 
 // Key returns the point's matching key.
 func (p Point) Key() Key {
-	return Key{Bus: p.Bus, Num: p.Num, Serial: p.Serial, Channel: p.Channel}
+	return Key{Bus: p.Bus, Num: p.Num, Serial: p.Serial, Channel: p.Channel, Measure: p.Measure}
 }
 
 // Push-button phase codes carried in InputEvent.Push (0 = not a push-button
@@ -66,7 +89,7 @@ type InputEvent struct {
 	Init bool
 	// Ready marks the end of the Init events of the wired bus; Point is empty.
 	Ready bool
-	Level int // 0..100 for dimming points
+	Level int // 0..100 for dimming points; the value of a Measure
 	// Push is the wireless push-button phase (0 = not a push-button event):
 	// 9=press(down), 10=hold, 12=short-release(up), 8=release(up). On already
 	// reflects the physical down/up state; Push lets consumers tell the phases apart.

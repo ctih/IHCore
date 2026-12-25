@@ -257,3 +257,60 @@ func TestWirelessDimming(t *testing.T) {
 		t.Errorf("recall sent %d", mock.Level(level))
 	}
 }
+
+// A wireless relay is an output: the logic switches it, and what it reports itself is
+// taken over without sending it back. Pressing a button is no report.
+func TestWirelessRelay(t *testing.T) {
+	p := &project.Project{Resources: []project.Resource{
+		{ID: 1, Kind: "airlink_relay", Serial: 0x640100000001, Channel: 3},
+		{ID: 2, Kind: "airlink_input", Serial: 0x640100000001, Channel: 1},
+	}}
+	mock := driver.NewMock()
+	rt := New(p, mock, mock, 0)
+	pt := driver.Point{Bus: driver.Airlink, Serial: 0x640100000001, Channel: 3}
+	sent := 0
+	count := &countingOut{n: &sent}
+	rt = New(p, count, mock, 0)
+	rt.Eng.Request(1, engine.On)
+	if sent != 1 {
+		t.Fatalf("sent %d times", sent)
+	}
+	rt.Bind.Dispatch(driver.InputEvent{Point: pt, On: false})
+	if rt.Eng.Get(1).Value() != engine.Off || sent != 1 {
+		t.Errorf("report: value %d, sent %d", rt.Eng.Get(1).Value(), sent)
+	}
+	rt.Bind.Dispatch(driver.InputEvent{Point: pt, On: true, Push: driver.PushPress})
+	if rt.Eng.Get(1).Value() != engine.Off {
+		t.Error("a push switched the relay")
+	}
+	pt.Channel = 1
+	rt.Bind.Dispatch(driver.InputEvent{Point: pt, On: true, Push: driver.PushPress})
+	if rt.Eng.Get(2).Value() != engine.On {
+		t.Error("button")
+	}
+}
+
+type countingOut struct{ n *int }
+
+func (c *countingOut) SetOutput(driver.Point, bool) error { *c.n++; return nil }
+func (c *countingOut) SetLevel(driver.Point, int) error   { *c.n++; return nil }
+
+func TestSensorValues(t *testing.T) {
+	p := &project.Project{Resources: []project.Resource{
+		{ID: 1, Kind: "resource_temperature", Measure: driver.Temperature, Addr: 20, Offset: 2},
+		{ID: 2, Kind: "resource_temperature", Init: -150},
+		{ID: 3, Kind: "resource_input", Measure: driver.SensorFault, Addr: 20},
+		{ID: 4, Kind: "dataline_input", Addr: 20},
+	}}
+	mock := driver.NewMock()
+	rt := New(p, mock, mock, 0)
+	pt := driver.Point{Bus: driver.Wired, Num: 20, Measure: driver.Temperature}
+	rt.Bind.Dispatch(driver.InputEvent{Point: pt, Level: 2140})
+	pt.Measure = driver.SensorFault
+	rt.Bind.Dispatch(driver.InputEvent{Point: pt, On: true})
+	for id, want := range map[int]engine.Value{1: 1990, 3: engine.On, 4: engine.Off} {
+		if got := rt.Eng.Get(id).Value(); got != want {
+			t.Errorf("%d: %d, want %d", id, got, want)
+		}
+	}
+}

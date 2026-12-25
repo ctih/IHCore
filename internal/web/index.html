@@ -860,7 +860,7 @@ const I18N = {
     tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
     ctl_filter_ph:'Filter by name or address…',ctl_none:'No controllable outputs in this project.',ctl_summary:'%on of %n on',
-    ha_expose_h:'Exposed entities',ha_expose_summary:'%on of %n exposed',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',
+    ha_expose_h:'Exposed entities',ha_expose_summary:'%on of %n exposed',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
     flt_offline:'does not answer',flt_overcurrent:'overcurrent',flt_overvoltage:'overvoltage',flt_overheating:'overheating',flt_loadfailure:'load failure',
     ha_expose_note:'Turn off any device you do not want in Home Assistant. Changes apply immediately — an excluded entity is removed from Home Assistant.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Battery',twin_antenna:'Antenna',
@@ -1069,7 +1069,7 @@ const I18N = {
     tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
     ctl_filter_ph:'Filtrér på navn eller adresse…',ctl_none:'Ingen styrbare udgange i dette projekt.',ctl_summary:'%on af %n tændt',
-    ha_expose_h:'Eksponerede enheder',ha_expose_summary:'%on af %n eksponeret',ha_switch:'kontakt',ha_sensor:'sensor',ha_light:'lys',
+    ha_expose_h:'Eksponerede enheder',ha_expose_summary:'%on af %n eksponeret',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
     flt_offline:'svarer ikke',flt_overcurrent:'overstrøm',flt_overvoltage:'overspænding',flt_overheating:'overophedning',flt_loadfailure:'fejl i belastning',
     ha_expose_note:'Slå enhver enhed fra, som du ikke vil have i Home Assistant. Ændringer træder i kraft med det samme — en udeladt enhed fjernes fra Home Assistant.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Batteri',twin_antenna:'Antenne',
@@ -1818,7 +1818,7 @@ function renderHAList(){
   const rows=(haData.entities||[]).filter(en=>!q || (en.name||'').toLowerCase().includes(q) || (en.room||'').toLowerCase().includes(q));
   $('ha_list').innerHTML = rows.map(en=>`<div class="ha-row${en.exposed?'':' off'}" data-id="${en.id}">`
     + `<span class="rn">${esc(en.name)||'—'}</span>`
-    + `<span class="comp">${t({switch:'ha_switch',light:'ha_light'}[en.component]||'ha_sensor')}</span>`
+    + `<span class="comp">${t(en.class?'hc_'+en.class:{switch:'ha_switch',light:'ha_light'}[en.component]||'ha_sensor')}</span>`
     + `<label class="switch sw"><input type="checkbox" data-ha="${en.id}"${en.exposed?' checked':''}><span class="track"></span></label>`
     + `</div>`).join('') || `<div class="wl-feed-empty" style="padding:12px">${t('proj_none')}</div>`;
   haCount();

@@ -155,7 +155,8 @@ type haEntity struct {
 	Name      string `json:"name"`
 	Room      string `json:"room"`
 	Kind      string `json:"kind"`
-	Component string `json:"component"` // switch | binary_sensor | light
+	Component string `json:"component"` // switch | binary_sensor | light | sensor
+	Class     string `json:"class,omitempty"`
 	Exposed   bool   `json:"exposed"`
 }
 
@@ -176,14 +177,14 @@ func (a *App) haEntities() any {
 
 	v := haEntitiesView{MQTT: hasMQTT}
 	for _, r := range a.proj.Resources {
-		comp, _, ok := northbound.ComponentFor(r)
+		e, ok := northbound.EntityFor(r)
 		if !ok {
 			continue
 		}
 		exposed := !exclude[r.ID]
 		v.Entities = append(v.Entities, haEntity{
 			ID: r.ID, Name: r.FriendlyName(), Room: r.Room, Kind: r.Kind,
-			Component: comp, Exposed: exposed,
+			Component: e.Component, Class: e.Class, Exposed: exposed,
 		})
 		v.Total++
 		if exposed {
@@ -205,7 +206,7 @@ func (a *App) haEntities() any {
 func (a *App) haSetExpose(id int, expose bool) error {
 	r, ok := a.proj.ByID(id)
 	if ok {
-		_, _, ok = northbound.ComponentFor(*r)
+		_, ok = northbound.EntityFor(*r)
 	}
 	if !ok {
 		return fmt.Errorf("resource %d is not an exposable entity", id)

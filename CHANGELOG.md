@@ -3,6 +3,24 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.5.0
+
+- In Home Assistant every lamp, outlet and contact is a device of its own now and comes
+  with its room from the project. Home Assistant puts it in the area of that name when it
+  sees it for the first time; restart Home Assistant once after the update.
+- Lamps that can only be switched on and off are lights in Home Assistant, not switches.
+  Outlets, door and window contacts, motion, smoke and water sensors are shown as what
+  they are. If your automations use one of the lamps, change "switch." to "light." there.
+- Door and window contacts say "open" and "closed" now. In automations, "on" means open;
+  before it was the other way round.
+- Home Assistant sees when the controller is gone.
+- Wireless relays work: lamp outlets, plugs and universal relays without a dimmer.
+- Wired sensors for temperature, humidity and light are read, for the project's own logic
+  and for Home Assistant.
+- These relays and sensors could not be tried on real ones yet. If one of them does not
+  work for you, please tell us on GitHub.
+- When the connection to Home Assistant is turned off, it does not use memory any more.
+
 ## 0.4.5
 
 - The dashboard says when the controller runs from its spare copy, because it could not

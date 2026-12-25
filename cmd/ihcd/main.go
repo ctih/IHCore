@@ -135,6 +135,7 @@ func main() {
 	var wired app.Wired
 	if dev, err := spi.Open(*spiDev); err == nil {
 		a := spi.NewAdapter(dev, 0)
+		a.SetSensors(p.Sensors())
 		multi.AddOutput(driver.Wired, a)
 		wired = a
 		multi.AddSource(a)

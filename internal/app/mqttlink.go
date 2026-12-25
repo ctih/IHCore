@@ -6,10 +6,12 @@ import (
 	"log"
 	"net"
 	"os"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
 
+	"ihc-fw/internal/ha"
 	"ihc-fw/internal/mqtt"
 	"ihc-fw/internal/northbound"
 )
@@ -156,7 +158,9 @@ func (a *App) connectMQTT() error {
 		Host: a.cfg.MQTTHost, Port: a.cfg.MQTTPort,
 		Username: a.cfg.MQTTUser, Password: a.cfg.MQTTPass,
 		TLS: a.cfg.MQTTTLS, ClientID: mqttClientID(),
+		WillTopic: ha.StatusTopic, WillPayload: ha.Offline,
 	}
+	epoch := a.mqEpoch
 	prefix, devName := a.cfg.HADiscoveryPrefix, a.cfg.HADeviceName
 	exclude := a.cfg.HAExcludeSet()
 	nb, link := a.nb, a.mqLink
@@ -169,12 +173,17 @@ func (a *App) connectMQTT() error {
 	fresh := nb == nil || link == nil
 	if fresh {
 		link = &mqttLink{}
-		nb = northbound.New(a.rt.Eng, a.proj, link, a.rt.Loop.Submit, prefix, devName, exclude)
+		nb = northbound.New(a.rt.Eng, a.proj, link, a.rt.Loop.Submit, prefix, devName, a.version, exclude)
 	}
 	link.set(c)
 	c.OnMessage = nb.HandleCommand
 
 	a.mu.Lock()
+	if a.mqEpoch != epoch { // the settings changed while we were calling the broker
+		a.mu.Unlock()
+		_ = c.Close()
+		return nil
+	}
 	a.mq, a.nb, a.mqLink = c, nb, link
 	a.mu.Unlock()
 
@@ -198,17 +207,25 @@ func (a *App) connectMQTT() error {
 
 // reconnectMQTT applies an MQTT/HA settings change: drop the connection and the
 // bridge (prefix/device/exclusions may have changed) and let the supervisor
-// connect afresh — or stay down if MQTT was turned off.
+// connect afresh — or stay down if MQTT was turned off. Then nothing of it is left:
+// the bridge leaves the engine and its memory goes back to the system.
 func (a *App) reconnectMQTT() {
 	a.mu.Lock()
-	mq, link := a.mq, a.mqLink
+	mq, nb, link, on := a.mq, a.nb, a.mqLink, a.cfg.HasMQTT()
 	a.mq, a.nb, a.mqLink = nil, nil, nil
+	a.mqEpoch++
 	a.mu.Unlock()
+	if nb != nil {
+		nb.Stop()
+	}
 	if link != nil {
-		link.set(nil) // the old bridge's change publishers go quiet
+		link.set(nil)
 	}
 	if mq != nil {
 		_ = mq.Close()
+	}
+	if !on && nb != nil {
+		debug.FreeOSMemory()
 	}
 	a.kickMQTT()
 }

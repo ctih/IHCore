@@ -19,6 +19,8 @@ type board interface {
 	GetOutputs() ([16]byte, error)
 	SetOutputs(picture [16]byte) error
 	SetOutput(point int, on bool) error
+	SetSensors(points [16]byte) error
+	ReadSensor(point int) ([]byte, error)
 	Reset() error
 }
 
@@ -56,6 +58,7 @@ type Adapter struct {
 	resetAt  time.Time
 	resetGap time.Duration
 	lastErr  string
+	sens     sensors
 }
 
 const (
@@ -140,7 +143,7 @@ func (a *Adapter) step() bool {
 		}
 	}
 	a.in = b
-	return true
+	return a.readSensor(time.Now())
 }
 
 // connect reads the board's states and hands them over as Init events. Outputs
@@ -268,6 +271,7 @@ func (a *Adapter) result(err error) bool {
 			a.resetGap = min(2*a.resetGap, resetGapMax)
 		}
 		a.resetAt = now
+		a.sens.told = false
 		if err := a.dev.Reset(); err != nil {
 			log.Printf("wired I/O: reset of the board: %v", err)
 		}

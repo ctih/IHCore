@@ -138,6 +138,28 @@ func (d *Dev) SetOutput(point int, on bool) error {
 	return d.change(SetOutputFrame(point, on), ackedOne)
 }
 
+// SetSensors tells the board which inputs have a sensor.
+func (d *Dev) SetSensors(points [16]byte) error {
+	return d.change(SetSensorsFrame(points), ackedSensors)
+}
+
+// ReadSensor returns what the sensor on an input measured last, not decoded.
+func (d *Dev) ReadSensor(point int) ([]byte, error) {
+	rx, err := d.command(ReadSensorFrame(point))
+	if err != nil {
+		return nil, err
+	}
+	reply, ok := ExtractGatewayReply(rx)
+	if !ok {
+		return nil, errSilent
+	}
+	data, ok := SensorData(reply, point)
+	if !ok {
+		return nil, fmt.Errorf("unexpected reply % x", reply)
+	}
+	return data, nil
+}
+
 func (d *Dev) change(pkt []byte, acked func([]byte) bool) error {
 	rx, err := d.command(pkt)
 	if err != nil {
@@ -148,7 +170,7 @@ func (d *Dev) change(pkt []byte, acked func([]byte) bool) error {
 		return errSilent
 	}
 	if !acked(data) {
-		return fmt.Errorf("outputs not accepted: % x", data)
+		return fmt.Errorf("not accepted: % x", data)
 	}
 	return nil
 }

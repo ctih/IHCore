@@ -51,8 +51,9 @@ What is new in each version is on the
 - **Wired inputs and outputs, IHC Wireless and the RS485 LED dimmer.**
 - **Web page** in English and Danish: status, outputs, wireless products and pairing,
   network, drivers, logs, settings.
-- **Home Assistant** over MQTT, with automatic discovery. No add-on on the Home Assistant
-  side other than an MQTT broker.
+- **Home Assistant** over MQTT, with automatic discovery: lamps, dimmers, outlets, contacts
+  and sensors as what they are, each in its room from the project. Home Assistant needs
+  nothing but an MQTT broker.
 - **Network**: wired and several USB adapters, WiFi with a connect guide, WPA3 on the new
   Linux system.
 - **Services**: time from the internet, public-holiday calendar, status LEDs.
@@ -88,7 +89,8 @@ only the standard library.
 | New Linux system from a USB stick | in daily use |
 | Installing the new system to the internal flash | works on **one test controller**: install, update, power cut, spare copy, and back to the original system |
 
-Not tested: other controller versions than V3.
+Not tested: other controller versions than V3; wireless relays without a dimmer; wired
+sensors for temperature, humidity and light.
 
 ## Build
 

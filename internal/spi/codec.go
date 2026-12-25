@@ -33,6 +33,8 @@ const (
 	cmdChangeOutputs = 3
 	cmdGetOutputs    = 4
 	cmdGetInputs     = 5
+	cmdSetSensors    = 8 // which inputs have a sensor
+	cmdReadSensor    = 9
 
 	// reply subtypes (after the ack byte); see SpiReceiver dispatch.
 	subInputStatus  = 0
@@ -94,6 +96,16 @@ func SetOutputFrame(point int, on bool) []byte {
 	return frame(cmdData(cmdChangeOutput, byte(point-1), v))
 }
 
+// SetSensorsFrame tells the board which inputs (1-based points) have a sensor.
+func SetSensorsFrame(points [16]byte) []byte {
+	return frame(cmdData(cmdSetSensors, points[:]...))
+}
+
+// ReadSensorFrame asks for what the sensor on an input (1-based point) measures.
+func ReadSensorFrame(point int) []byte {
+	return frame(cmdData(cmdReadSensor, byte(point-1)))
+}
+
 // SetBit sets or clears a 1-based point in a bitmap.
 func SetBit(b *[16]byte, point int, on bool) {
 	if point < 1 || point > 128 {
@@ -148,6 +160,23 @@ func ackedOne(payload []byte) bool {
 	return len(payload) > 0 && payload[0]&0x7F == 0x40|cmdChangeOutput
 }
 
+func ackedSensors(payload []byte) bool {
+	return len(payload) > 0 && payload[0]&0x4F == 0x40|cmdSetSensors
+}
+
+// SensorData takes the measured data out of the reply to ReadSensorFrame:
+// [ack, subTempSensors, length, number, data...]; the length counts the number.
+func SensorData(payload []byte, point int) ([]byte, bool) {
+	if len(payload) < 4 || payload[0]&0x4F != 0x40|cmdReadSensor || payload[1] != subTempSensors || int(payload[3]) != point-1 {
+		return nil, false
+	}
+	n := int(payload[2]) - 1
+	if n != 2 && n != 5 || len(payload) < 4+n {
+		return nil, false
+	}
+	return payload[4 : 4+n], true
+}
+
 // StatusBitmap extracts the 128-point bitmap of one kind (subInputStatus or
 // subOutputStatus) from a reply payload. The payload is [ackByte, subtype,
 // data...]; it walks the subtypes to find the wanted 16-byte block.
@@ -167,10 +196,15 @@ func StatusBitmap(payload []byte, want byte) ([16]byte, bool) {
 			}
 			copy(out[:], payload[i:i+16])
 			return out, true
-		case subInputStatus, subOutputStatus, subErrors:
+		case subInputStatus, subOutputStatus:
 			i += 16
-		case subTempSensors:
-			i += 8
+		case subErrors: // a length byte that counts itself
+			i += 17
+		case subTempSensors: // a length byte that does not
+			if i < len(payload) {
+				i += int(payload[i])
+			}
+			i++
 		default:
 			return out, false
 		}

@@ -7,9 +7,12 @@ package northbound
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
+	"ihc-fw/internal/brand"
+	"ihc-fw/internal/devices"
 	"ihc-fw/internal/engine"
 	"ihc-fw/internal/ha"
 	"ihc-fw/internal/project"
@@ -23,11 +26,9 @@ type Publisher interface {
 }
 
 type exposed struct {
-	id           int
-	name         string
-	component    string // ha.Switch | ha.BinarySensor | ha.Light
-	controllable bool
-	enabled      bool // false = excluded from Home Assistant by the operator
+	ha.Entity
+	kind    engine.Kind
+	enabled bool // false = excluded from Home Assistant by the operator
 }
 
 // Bridge publishes engine state to MQTT/HA and applies HA commands.
@@ -36,42 +37,73 @@ type Bridge struct {
 	pub     Publisher
 	submit  func(func()) // run on the engine's single goroutine (Loop.Submit)
 	prefix  string       // HA discovery prefix
-	device  string       // HA device name
+	device  string       // name of the controller in HA
+	version string
 	exposed []exposed
 	pos     map[int]int // resource id -> index in exposed
+
+	stale  []string // topics of entities as earlier versions announced them
+	remove []func() // takes the change publishers out of the engine again
 }
 
-// ComponentFor returns the HA component of a resource, or ok=false when it is not
+// EntityFor returns what a resource is in Home Assistant, or ok=false when it is not
 // exposed.
-func ComponentFor(r project.Resource) (component string, controllable, ok bool) {
+func EntityFor(r project.Resource) (e ha.Entity, ok bool) {
+	d, ok := devices.Of(r)
+	if !ok {
+		return e, false
+	}
+	e = ha.Entity{ID: r.ID, HexID: r.HexID, Name: r.FriendlyName(), Room: strings.TrimSpace(r.Room),
+		Model: r.In.Name, Class: d.Class, Dimmable: d.Dimmable, Inverted: d.Inverted}
+	switch d.Type {
+	case devices.Light:
+		e.Component = ha.Light
+	case devices.Outlet:
+		e.Component, e.Class = ha.Switch, "outlet"
+	case devices.Switch:
+		e.Component = ha.Switch
+	case devices.Sensor:
+		e.Component = ha.Sensor
+	default:
+		e.Component = ha.BinarySensor
+	}
+	return e, true
+}
+
+// before returns the component that earlier versions announced a resource as.
+func before(r project.Resource) string {
 	switch {
 	case !r.Physical():
+		return ""
 	case r.Dimmable():
-		return ha.Light, true, true
+		return ha.Light
 	case r.Switchable():
-		return ha.Switch, true, true
+		return ha.Switch
 	case strings.Contains(r.Kind, "input"):
-		return ha.BinarySensor, false, true
+		return ha.BinarySensor
 	}
-	return "", false, false
+	return ""
 }
 
-// New builds a bridge exposing the project's physical I/O: outputs as HA switches
-// and dimmers as lights (controllable), inputs as binary sensors. Resource ids in exclude are kept in
-// the model but not published to HA. submit funnels commands onto the engine
-// goroutine.
-func New(eng *engine.Engine, p *project.Project, pub Publisher, submit func(func()), prefix, device string, exclude map[int]bool) *Bridge {
-	b := &Bridge{eng: eng, pub: pub, submit: submit, prefix: prefix, device: device, pos: map[int]int{}}
+// New builds a bridge exposing the lamps, outlets, contacts and sensors of the
+// project. Resource ids in exclude are kept in the model but not published to HA.
+// submit funnels commands onto the engine goroutine.
+func New(eng *engine.Engine, p *project.Project, pub Publisher, submit func(func()), prefix, device, version string, exclude map[int]bool) *Bridge {
+	b := &Bridge{eng: eng, pub: pub, submit: submit, prefix: prefix, device: device, version: version, pos: map[int]int{}}
 	for _, r := range p.Resources {
-		comp, controllable, ok := ComponentFor(r)
+		e, ok := EntityFor(r)
+		if old := before(r); old != "" && old != e.Component {
+			b.stale = append(b.stale, ha.DiscoveryTopic(prefix, old, r.ID))
+		}
 		if !ok {
 			continue
 		}
+		x := exposed{Entity: e, enabled: !exclude[r.ID]}
+		if res := eng.Get(r.ID); res != nil {
+			x.kind = res.Kind
+		}
 		b.pos[r.ID] = len(b.exposed)
-		b.exposed = append(b.exposed, exposed{
-			id: r.ID, name: r.FriendlyName(), component: comp,
-			controllable: controllable, enabled: !exclude[r.ID],
-		})
+		b.exposed = append(b.exposed, x)
 	}
 	return b
 }
@@ -115,13 +147,13 @@ func (b *Bridge) Count() int {
 func (b *Bridge) Start() error {
 	err := b.onLoop(func() {
 		for i := range b.exposed {
-			id := b.exposed[i].id
+			id := b.exposed[i].ID
 			if res := b.eng.Get(id); res != nil {
-				res.OnChange(func(r *engine.Resource) {
+				b.remove = append(b.remove, res.OnChange(func(r *engine.Resource) {
 					if b.enabledFor(id) {
 						b.publishState(id, r.Value())
 					}
-				})
+				}))
 			}
 		}
 	})
@@ -129,6 +161,18 @@ func (b *Bridge) Start() error {
 		return err
 	}
 	return b.Resync()
+}
+
+// Stop says goodbye to Home Assistant and takes the bridge out of the engine, so that
+// nothing holds on to it any more. Call it while the connection is still there.
+func (b *Bridge) Stop() {
+	_ = b.onLoop(func() {
+		for _, remove := range b.remove {
+			remove()
+		}
+		b.remove = nil
+	})
+	_ = b.pub.Publish(ha.StatusTopic, []byte(ha.Offline), true)
 }
 
 // Resync (re)subscribes for commands and republishes discovery and current state
@@ -151,7 +195,7 @@ func (b *Bridge) Resync() error {
 		snaps = make([]snap, 0, len(b.exposed))
 		for _, e := range b.exposed {
 			s := snap{e: e}
-			if res := b.eng.Get(e.id); res != nil {
+			if res := b.eng.Get(e.ID); res != nil {
 				s.has, s.value = true, res.Value()
 			}
 			snaps = append(snaps, s)
@@ -160,6 +204,11 @@ func (b *Bridge) Resync() error {
 	if err != nil {
 		return err
 	}
+	for _, topic := range b.stale {
+		_ = b.pub.Publish(topic, nil, true)
+	}
+	// The controller first: the other devices refer to it.
+	_ = b.pub.Publish(ha.ControllerTopic(b.prefix), ha.ControllerPayload(b.device, brand.Name, b.version), true)
 	for _, s := range snaps {
 		if !s.e.enabled {
 			b.removeDiscovery(s.e) // clear any retained config from a previous run
@@ -167,10 +216,10 @@ func (b *Bridge) Resync() error {
 		}
 		b.publishDiscovery(s.e)
 		if s.has {
-			b.publishState(s.e.id, s.value) // current state (retained)
+			b.publishState(s.e.ID, s.value) // current state (retained)
 		}
 	}
-	return nil
+	return b.pub.Publish(ha.StatusTopic, []byte(ha.Online), true)
 }
 
 func (b *Bridge) enabledFor(id int) bool {
@@ -181,22 +230,25 @@ func (b *Bridge) enabledFor(id int) bool {
 }
 
 func (b *Bridge) publishDiscovery(e exposed) {
-	b.pub.Publish(
-		ha.DiscoveryTopic(b.prefix, e.component, e.id),
-		ha.DiscoveryPayloadNamed(e.component, e.id, e.name, b.device),
-		true,
-	)
+	_ = b.pub.Publish(ha.DiscoveryTopic(b.prefix, e.Component, e.ID), e.Payload(brand.Name, b.version), true)
 }
 
 // removeDiscovery clears a retained discovery config so HA drops the entity.
 func (b *Bridge) removeDiscovery(e exposed) {
-	_ = b.pub.Publish(ha.DiscoveryTopic(b.prefix, e.component, e.id), nil, true)
+	_ = b.pub.Publish(ha.DiscoveryTopic(b.prefix, e.Component, e.ID), nil, true)
 }
 
 func (b *Bridge) publishState(id int, v engine.Value) {
-	s := ha.BoolState(v != engine.Off)
-	if b.exposed[b.pos[id]].component == ha.Light {
+	var s string
+	switch e := b.exposed[b.pos[id]]; {
+	case e.Dimmable:
 		s = ha.LightState(int(v))
+	case e.Component == ha.Sensor && e.kind == engine.Decimal:
+		s = ha.Decimal(int64(v))
+	case e.Component == ha.Sensor:
+		s = strconv.FormatInt(int64(v), 10)
+	default:
+		s = ha.BoolState(v != engine.Off)
 	}
 	_ = b.pub.Publish(ha.StateTopic(id), []byte(s), true)
 }
@@ -209,15 +261,15 @@ func (b *Bridge) SetExcluded(exclude map[int]bool) {
 	b.submit(func() {
 		for i := range b.exposed {
 			e := &b.exposed[i]
-			want := !exclude[e.id]
+			want := !exclude[e.ID]
 			if want == e.enabled {
 				continue
 			}
 			e.enabled = want
 			if want {
 				b.publishDiscovery(*e)
-				if res := b.eng.Get(e.id); res != nil {
-					b.publishState(e.id, res.Value())
+				if res := b.eng.Get(e.ID); res != nil {
+					b.publishState(e.ID, res.Value())
 				}
 			} else {
 				b.removeDiscovery(*e)
@@ -227,18 +279,22 @@ func (b *Bridge) SetExcluded(exclude map[int]bool) {
 }
 
 // HandleCommand applies an inbound HA command (topic "ihc/<id>/set", payload
-// ON/OFF, or JSON for a light) to the engine, on the engine goroutine. Commands for excluded or
-// non-controllable entities are ignored.
+// ON/OFF, or JSON for a dimmable light) to the engine, on the engine goroutine.
+// Commands for excluded entities and for those that only report are ignored.
 func (b *Bridge) HandleCommand(topic string, payload []byte) {
 	id, ok := ha.ParseCommandID(topic)
 	if !ok {
+		return
+	}
+	i, ok := b.pos[id]
+	if !ok || b.exposed[i].Component != ha.Light && b.exposed[i].Component != ha.Switch {
 		return
 	}
 	v := engine.Off
 	if strings.EqualFold(strings.TrimSpace(string(payload)), "ON") {
 		v = engine.On
 	}
-	if i, ok := b.pos[id]; ok && b.exposed[i].component == ha.Light {
+	if b.exposed[i].Dimmable {
 		level, ok := ha.LightCommand(payload)
 		if !ok {
 			return

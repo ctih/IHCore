@@ -23,8 +23,11 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
+
+	"ihc-fw/internal/driver"
 )
 
 // Resource is one addressable project resource (a physical datapoint or a
@@ -44,6 +47,20 @@ type Resource struct {
 	Channel int    // RF device channel (address_channel, 1-based)
 	Serial  uint64 // RF device serial (enclosing product_airlink serialnumber, 48-bit)
 	Dimmer  int    // RS485 LED dimmer channel id (0x80..0xBF)
+
+	In Product // the product it belongs to, empty for a function block
+
+	// What a wired sensor measures (Addr is the sensor's input), and the id of the
+	// resource that is added to it, 0 if none.
+	Measure driver.Measure
+	Offset  int
+}
+
+// Product is the kind of device a resource belongs to, as IHC Visual knows it.
+type Product struct {
+	ID   int    // product_identifier, the same for all devices of a type
+	Icon int    // picture in IHC Visual, tells lamps from outlets and sensors
+	Name string // "FUGA Tryk 6 tast"
 }
 
 // Physical reports whether the resource is a real I/O point (has a hardware address).
@@ -58,7 +75,12 @@ func (r Resource) Physical() bool {
 }
 
 // Switchable reports whether the resource is a real on/off output.
-func (r Resource) Switchable() bool { return r.Physical() && strings.Contains(r.Kind, "output") }
+func (r Resource) Switchable() bool { return r.Physical() && IsRelayTag(r.Kind) }
+
+// IsRelayTag reports whether a resource tag is an output that is on or off.
+func IsRelayTag(tag string) bool {
+	return strings.Contains(tag, "output") || tag == "airlink_relay"
+}
 
 // Dimmable reports whether the resource is the light level of a real dimmer.
 func (r Resource) Dimmable() bool { return r.Physical() && r.Kind == "airlink_dimming" }
@@ -94,11 +116,23 @@ func resourceInit(se xml.StartElement) int64 {
 		return weekdayNumber(attrOf(se, "inivalue")) // MONDAY=0 .. SUNDAY=6
 	case "resource_enum":
 		return int64(parseHexID(attrOf(se, "inivalue")))
+	case "resource_temperature", "resource_humidity_level", "resource_floating_point":
+		return int64(math.Round(number(attrOf(se, "inivalue")) * 100))
+	case "resource_light":
+		return int64(number(attrOf(se, "inivalue")))
 	}
 	if strings.EqualFold(strings.TrimSpace(attrOf(se, "inivalue")), "on") {
 		return 1
 	}
 	return atoi("inivalue") // 0 for "off" and none
+}
+
+func number(s string) float64 {
+	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || math.IsNaN(f) || math.Abs(f) > math.MaxInt32 {
+		return 0
+	}
+	return f
 }
 
 // weekdayNumber maps an IHC weekday name to its number (MONDAY=0 .. SUNDAY=6);
@@ -318,6 +352,8 @@ type frame struct {
 	prevRes                                int
 	prevSerial                             uint64
 	setLED                                 bool
+	prevIn                                 Product
+	first                                  int // number of resources before this product
 }
 
 // Parse reads the utcs_project XML from r (ISO-8859-1) into a Project.
@@ -330,6 +366,7 @@ func Parse(r io.Reader) (*Project, error) {
 	var curRoom, curProduct string
 	var curRes int
 	var curSerial uint64
+	var curIn Product
 	var sceneTarget int
 	var led *LEDDimmer      // the LED dimmer channel we are in
 	var inLED, ledSync bool // in an LED dimmer product, and its synchronisation flag
@@ -382,6 +419,14 @@ func Parse(r io.Reader) (*Project, error) {
 				curRoom = attr(t, "name")
 			case isProductTag(tag):
 				f.setProduct, f.prevProduct = true, curProduct
+				f.prevIn, f.first = curIn, len(p.Resources)
+				if tag != "functionblock" {
+					in := Product{ID: parseHexID(attr(t, "product_identifier")), Icon: parseHexID(attr(t, "icon")), Name: attr(t, "name")}
+					if tag == ledChannelTag { // the product is the dimmer around it
+						in.Icon, in.Name = curIn.Icon, curIn.Name
+					}
+					curIn = in
+				}
 				lastLevel = 0
 				if tag != ledChannelTag {
 					inLED, ledSync = tag == "product_rs485_led_dimmer", false
@@ -413,6 +458,7 @@ func Parse(r io.Reader) (*Project, error) {
 				}
 			case isResourceTag(tag):
 				r := newResource(t, curRoom, curProduct, curSerial)
+				r.In = curIn
 				if led != nil {
 					r.Dimmer = led.Channel
 				}
@@ -464,7 +510,10 @@ func Parse(r io.Reader) (*Project, error) {
 				curRoom = f.prevRoom
 			}
 			if f.setProduct {
-				curProduct = f.prevProduct
+				if t.Name.Local == "product_dataline" {
+					markSensor(p.Resources[f.first:])
+				}
+				curProduct, curIn = f.prevProduct, f.prevIn
 			}
 			if f.setRes {
 				curRes = f.prevRes

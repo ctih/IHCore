@@ -20,6 +20,7 @@ import (
 	"ihc-fw/internal/config"
 	"ihc-fw/internal/driver"
 	"ihc-fw/internal/flashinst"
+	"ihc-fw/internal/ha"
 	"ihc-fw/internal/holiday"
 	"ihc-fw/internal/kmod"
 	"ihc-fw/internal/logbuf"
@@ -89,6 +90,7 @@ type App struct {
 	mqttStop chan struct{}
 	mqttKick chan struct{} // wakes the MQTT supervisor after a settings change
 	mqLink   *mqttLink     // the HA bridge's publisher (swapped on reconnect)
+	mqEpoch  int           // counts the changes of the MQTT settings
 
 	roam     roamer               // WiFi roaming state (roam.go)
 	usbReset map[string]time.Time // last USB reset per WiFi adapter (link supervisor only)
@@ -944,6 +946,7 @@ func (a *App) Stop() {
 	}
 
 	if mq != nil {
+		_ = mq.Publish(ha.StatusTopic, []byte(ha.Offline), true)
 		_ = mq.Close()
 	}
 	if a.web != nil {

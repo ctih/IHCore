@@ -21,7 +21,7 @@ import (
 // isOutputTag reports whether a physical resource tag is an actuator the engine
 // drives (vs a sensor/button that drives the engine).
 func isOutputTag(tag string) bool {
-	return strings.Contains(tag, "output") || tag == "airlink_dimming" || rampPoint(tag) != 0
+	return project.IsRelayTag(tag) || tag == "airlink_dimming" || rampPoint(tag) != 0
 }
 
 // rampPoint returns the point of a wireless dimmer that dims it while on, or 0.
@@ -47,6 +47,8 @@ func pointFor(r project.Resource) (driver.Point, bool) {
 		return ledPoint(r)
 	}
 	switch {
+	case r.Measure != driver.NoMeasure && r.Addr > 0:
+		return driver.Point{Bus: driver.Wired, Num: r.Addr, Measure: r.Measure}, true
 	case strings.HasPrefix(r.Kind, "dataline_") && r.Addr > 0:
 		return driver.Point{Bus: driver.Wired, Num: r.Addr, Output: isOutputTag(r.Kind)}, true
 	case strings.HasPrefix(r.Kind, "airlink_") && r.Serial != 0 && r.Channel > 0:
@@ -82,7 +84,8 @@ type Binding struct {
 	out     driver.OutputDriver
 	inByKey map[driver.Key][]int // input point -> ids of the resources that show it
 	outByID map[int]driver.Point
-	levels  map[driver.Key]int // light levels that the dimmer reports -> resource id
+	levels  map[driver.Key]int // outputs that report their state (light levels, wireless relays) -> resource id
+	offsets map[int]int        // measured value -> id of the resource that is added to it
 
 	// The level being taken over from a dimmer: it is not sent back.
 	reported   int
@@ -98,7 +101,7 @@ type Binding struct {
 // (driver → engine) for every physical resource in the project.
 func Bind(eng *engine.Engine, p *project.Project, out driver.OutputDriver) *Binding {
 	b := &Binding{eng: eng, out: out, inByKey: map[driver.Key][]int{}, outByID: map[int]driver.Point{},
-		levels: map[driver.Key]int{}}
+		levels: map[driver.Key]int{}, offsets: map[int]int{}}
 	for _, r := range p.Resources {
 		pt, ok := pointFor(r)
 		if !ok {
@@ -120,12 +123,23 @@ func Bind(eng *engine.Engine, p *project.Project, out driver.OutputDriver) *Bind
 					_ = out.SetLevel(pt, int(rr.Value()))
 				})
 			} else {
-				res.OnChange(func(rr *engine.Resource) { _ = out.SetOutput(pt, rr.Value() == engine.On) })
+				if pt.Bus == driver.Airlink && pt.Num == 0 {
+					b.levels[pt.Key()] = r.ID
+				}
+				res.OnChange(func(rr *engine.Resource) {
+					if rr.ID == b.reported && rr.Value() == b.reportedAt {
+						return
+					}
+					_ = out.SetOutput(pt, rr.Value() == engine.On)
+				})
 			}
 		} else {
 			// A project may have several resources on one input, such as the presence
 			// and the alarm signal of a motion sensor. All get it, the last one first.
 			b.inByKey[pt.Key()] = append([]int{r.ID}, b.inByKey[pt.Key()]...)
+			if r.Offset != 0 {
+				b.offsets[r.ID] = r.Offset
+			}
 		}
 	}
 	for _, s := range p.Scenes {
@@ -170,11 +184,19 @@ func (b *Binding) Dispatch(ev driver.InputEvent) {
 		return
 	}
 	ids := b.inByKey[ev.Point.Key()]
-	if ev.Point.Output {
+	state := ev.Point.Output // the state of an output, not a press or a contact
+	if len(ids) == 0 && ev.Point.Bus == driver.Airlink && ev.Push == 0 {
+		state = true // the radio does not say so for a relay
+	}
+	if state {
 		ids = nil
-		if id, ok := b.levels[ev.Point.Key()]; ok {
+		if id, ok := b.levels[ev.Point.Key()]; ok && b.outByID[id].Dimming == ev.Point.Dimming {
 			ids = []int{id}
 		}
+	}
+	if ev.Point.Measure != driver.NoMeasure && ev.Point.Measure != driver.SensorFault {
+		b.measured(ids, engine.Value(ev.Level))
+		return
 	}
 	v := engine.Off
 	if ev.Point.Dimming {
@@ -183,7 +205,7 @@ func (b *Binding) Dispatch(ev driver.InputEvent) {
 		v = engine.On
 	}
 	for _, id := range ids {
-		if ev.Point.Bus == driver.Rs485 || ev.Point.Output { // polled: may be what we know already
+		if ev.Point.Bus == driver.Rs485 || ev.Point.Measure != 0 || state { // polled: may be what we know already
 			if b.eng.Get(id).Value() == v {
 				continue
 			}
@@ -191,6 +213,20 @@ func (b *Binding) Dispatch(ev driver.InputEvent) {
 		}
 		b.eng.Request(id, v)
 		b.reported = 0
+	}
+}
+
+// measured hands on what a sensor measures, corrected by the offset the project has
+// for it.
+func (b *Binding) measured(ids []int, v engine.Value) {
+	for _, id := range ids {
+		n := v
+		if o := b.eng.Get(b.offsets[id]); o != nil {
+			n += o.Value()
+		}
+		if b.eng.Get(id).Value() != n {
+			b.eng.Request(id, n)
+		}
 	}
 }
 

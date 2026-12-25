@@ -50,7 +50,7 @@ func resourceAddr(r project.Resource) string {
 	switch {
 	case r.Dimmer != 0:
 		return fmt.Sprintf("RS485 %02X", r.Dimmer)
-	case strings.HasPrefix(r.Kind, "dataline_") && r.Addr > 0:
+	case (r.Measure != 0 || strings.HasPrefix(r.Kind, "dataline_")) && r.Addr > 0:
 		return fmt.Sprintf("Dataline #%d", r.Addr)
 	case strings.HasPrefix(r.Kind, "airlink_") && r.Serial != 0:
 		if r.Channel > 0 {

@@ -19,6 +19,17 @@ type fakeBoard struct {
 	writes  int
 	singles int
 	resets  int
+
+	sensors [16]byte
+	data    map[int][]byte // what a sensor sends
+}
+
+func (f *fakeBoard) SetSensors(p [16]byte) error { f.sensors = p; return f.err() }
+func (f *fakeBoard) ReadSensor(p int) ([]byte, error) {
+	if d := f.data[p]; d != nil && BitSet(f.sensors, p) {
+		return d, f.err()
+	}
+	return nil, errSilent
 }
 
 func (f *fakeBoard) err() error {

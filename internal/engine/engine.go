@@ -55,6 +55,7 @@ const (
 	Date
 	Weekday
 	Holiday // BinaryResource driven by the holiday calendar; behaves like Boolean
+	Decimal // temperature, humidity and other numbers with decimals, in 1/100
 	Other
 )
 
@@ -98,7 +99,7 @@ type Resource struct {
 	sources []*Resource // upstream link sources
 	events  []Event
 
-	listeners []func(*Resource) // external observers (HW drivers / HA / Open API)
+	listeners []*listener // external observers (HW drivers / HA / Open API)
 
 	lastToken    uint64    // last propagation wave seen (cycle guard)
 	activeSource *Resource // current upstream source (re-entrancy guard)
@@ -132,8 +133,24 @@ type Resource struct {
 func (r *Resource) Value() Value { return r.value }
 func (r *Resource) Prev() Value  { return r.prev }
 
-// OnChange registers an external observer, called when the value changes.
-func (r *Resource) OnChange(fn func(*Resource)) { r.listeners = append(r.listeners, fn) }
+type listener struct{ fn func(*Resource) }
+
+// OnChange registers an external observer, called when the value changes. The
+// function it returns removes the observer again; like everything here, it has to
+// run on the engine's goroutine.
+func (r *Resource) OnChange(fn func(*Resource)) (remove func()) {
+	l := &listener{fn}
+	r.listeners = append(r.listeners, l)
+	return func() {
+		var rest []*listener // a new list: the old one may be in use right now
+		for _, x := range r.listeners {
+			if x != l {
+				rest = append(rest, x)
+			}
+		}
+		r.listeners = rest
+	}
+}
 
 // AddEvent attaches an event rule to the resource. A calendar resource whose
 // event uses its scheduler-trigger method is registered with the engine's time
@@ -404,8 +421,8 @@ func (r *Resource) set(e *Engine, v Value) {
 	if r.scheduled {
 		r.nextFire = r.computeNextFire(e.wall)
 	}
-	for _, fn := range r.listeners {
-		fn(r)
+	for _, l := range r.listeners {
+		l.fn(r)
 	}
 }
 
@@ -509,6 +526,8 @@ func (r *Resource) performAction(e *Engine, method int, operand *Resource) {
 		}
 	case Integer, Counter, LightLevel:
 		r.intAction(e, method, operand)
+	case Decimal:
+		r.decimalAction(e, method, operand)
 	case Timer:
 		r.timerAction(e, method, operand)
 	case Enum:
@@ -549,6 +568,8 @@ func (r *Resource) evaluateTest(method int, operand *Resource) bool {
 		}
 	case Integer, Counter, LightLevel:
 		return r.intTest(method, operand)
+	case Decimal:
+		return r.decimalTest(method, operand)
 	case Timer:
 		return r.timerTest(method, operand)
 	case Enum:
@@ -584,6 +605,8 @@ func (r *Resource) eventSatisfied(method int, operand *Resource) bool {
 		}
 	case Integer, Counter, LightLevel:
 		return r.intEvent(method, operand)
+	case Decimal:
+		return method == 155 || method == 150 && r.value != r.prev
 	case Timer:
 		return r.timerEvent(method, operand)
 	case Enum:

@@ -1,0 +1,73 @@
+# Matter
+
+Work in progress. With Matter the controller can be added to Apple Home, Google Home,
+Alexa and Home Assistant directly, without an MQTT broker. This page says how it is going
+to work and how far it is.
+
+## For the user
+
+- Matter is **off** until it is turned on under System. While it is off, nothing of it is
+  in memory.
+- "Add to an app" opens the controller for 15 minutes and shows a QR code and an 11 digit
+  code in the picture of the controller. The code is made by the controller itself; no two
+  are the same. The app finds it over the network: controller and phone must be on the same
+  one. There is no Bluetooth.
+- Several apps can use the controller at the same time. The page lists them, and each can be
+  removed.
+- A list says what is offered. At first that is lamps, outlets, contacts and sensors; other
+  outputs (fans, pumps, sirens) must be chosen, so that no voice assistant sets off an alarm
+  by accident.
+
+| In the project | In Matter |
+|---|---|
+| lamp | On/Off Light |
+| lamp with a dimmer | Dimmable Light |
+| outlet, other outputs | On/Off Plug-in Unit |
+| door, window and other magnet contacts | Contact Sensor |
+| motion | Occupancy Sensor |
+| water, smoke | Water Leak Detector, Smoke CO Alarm |
+| temperature, humidity, light | the sensor of that name |
+
+It is the same classification that Home Assistant gets over MQTT
+([`internal/devices`](../internal/devices)).
+
+**Rooms**: a Matter bridge can send a list of rooms (cluster Actions). Home Assistant takes
+its areas from it. We found nothing that says Apple, Google or Amazon do, so the name of a
+device starts with its room.
+
+**Not certified**: a certificate costs a membership and a test for each product. Without
+one, the controller uses the numbers that are reserved for tests:
+
+- Apple Home warns and has a button "Add Anyway".
+- Google Home needs the device to be entered in Google's developer console first.
+- Home Assistant adds it the way the phone does it: with an iPhone, or with Android and that
+  entry.
+- Alexa: not known yet.
+
+Whoever uses MQTT **and** Matter with the same Home Assistant sees everything twice.
+
+## Inside
+
+Written in Go with only the standard library, like the rest of `ihcd`. The official software
+(C++) is made for larger systems, and the Go libraries we found are either for the side of
+the app or not finished. A bridge needs only a part of Matter:
+
+| Part | State |
+|---|---|
+| Data format (TLV), AES-CCM, pairing arithmetic (SPAKE2+), QR code and digits | done, tested against published values |
+| Messages over UDP: counters, repeats, acknowledgements | |
+| Pairing with the code (PASE), certificates, connecting again (CASE) | |
+| Being found: mDNS over IPv6 | |
+| Reading, writing, commands, subscriptions | |
+| Bridge with its devices and rooms, engine | |
+| Web page, QR code, settings | |
+
+- **Speed**, measured on the controller: a signature takes 29 ms, checking one 94 ms, a key
+  exchange 100 ms, a packet of 1200 bytes 1.2 ms. That is one or two seconds of computing to
+  add the controller, and nothing one would notice when a lamp is switched.
+- **IPv6** is a driver (`ipv6.ko`, 440 KB) that is loaded when Matter is turned on. It has to
+  be in the system itself then, not only in the folder `Drivers`. The web pages stay on IPv4.
+  The stock Linux 2.6.38 is not supported.
+- **Numbers of the devices** (endpoints) are stored, so that a device stays the same one for
+  the apps when the project changes.
+- **Keys** of the apps are kept with the settings and never shown or logged.

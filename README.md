@@ -77,6 +77,7 @@ only the standard library.
 | `configs/` | example settings |
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
 | [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
+| [`docs/matter.md`](docs/matter.md) | Matter: how it is going to work, and how far it is |
 | [`docs/updates.md`](docs/updates.md) | updates: how they work and how a version is released |
 | [`CHANGELOG.md`](CHANGELOG.md) | what is new in each version |
 | other `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |

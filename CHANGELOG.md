@@ -7,6 +7,8 @@ page when it is offered as an update, so write them for people who use a control
 
 - The dashboard says when the controller runs from its spare copy, because it could not
   start from its internal memory.
+- After installing to the internal memory, or bringing the original system back, there is
+  a button to restart. The controller says when to pull out the USB stick.
 
 ## 0.4.4
 

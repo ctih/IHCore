@@ -59,8 +59,9 @@ type Sys struct {
 	PrevBoot func() bool
 	// Try starts a program just to ask for its version.
 	Try func(prog string) (string, error)
-	// Restart shuts the box down cleanly and starts it again.
-	Restart func()
+	// Restart shuts the box down cleanly and starts it again. With pullStick it
+	// first waits, shut down, until the USB stick is out.
+	Restart func(reason string, pullStick bool)
 	// Op is called before each change; nil except in tests.
 	Op func() error
 }

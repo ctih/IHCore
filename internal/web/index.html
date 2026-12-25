@@ -797,11 +797,11 @@
         <div class="actions"><button class="sec" id="fl_check" data-i18n="fl_docheck">Check only</button><button id="fl_install" data-i18n="fl_doinstall">Install…</button>
           <button class="sec" id="fl_restore" data-i18n="fl_dorestore">Restore this backup…</button></div>
       </div>
-      <div class="frow" id="fl_stickrow" hidden><label data-i18n="fl_stick">USB stick</label>
+      <div class="frow" id="fl_stickrow" style="margin-top:14px" hidden><label data-i18n="fl_stick">USB stick</label>
         <div class="actions" style="margin:0"><button class="sec" id="fl_stickbtn"></button><span class="msg" id="fl_stickmsg"></span></div></div>
       <div id="fl_job" hidden style="margin-top:14px">
         <div id="fl_steps" role="status"></div>
-        <div class="actions"><button class="sec" id="fl_cancel" data-i18n="cancel">Cancel</button></div>
+        <div class="actions" style="margin-bottom:10px"><button class="sec" id="fl_cancel" data-i18n="cancel">Cancel</button><button id="fl_restart" data-i18n="proj_restart" hidden>Restart now</button></div>
       </div>
       <div class="msg" id="msg_fl"></div>
     </div>
@@ -954,13 +954,13 @@ const I18N = {
     fl_javaok:'Fetched.',fl_javano:'Not fetched. Only needed to include stock Java.',
     fl_running:'Working. Do not switch off the controller.',
     fl_done_backup:'The backup is complete and verified.',fl_done_java:'The stock Java files are ready.',fl_done_check:'Everything is ready for the installation. Nothing was written.',
-    fl_done_install:'Installed. Remove the USB stick and restart the controller.',
-    fl_done_nosd:'Installed. Leave the USB stick plugged in: it has the drivers and is the spare. Then restart the controller.',
+    fl_done_install:'Installed. Restart the controller now. It tells you when to pull out the USB stick.',
+    fl_done_nosd:'Installed. Leave the USB stick plugged in: it has the drivers and is the spare. Restart the controller now.',
     fl_nosd:'No SD card found. The drivers stay on the USB stick. Keep the stick plugged in, or copy the drivers you need to internal memory.',
     fl_inuse:'These drivers are in use now. Without them their devices, for example a WiFi adapter, stop working when the stick is removed. Tick the ones to copy:',
     fl_noinuse:'No driver from the stick is in use now.',
     fl_stick:'USB stick',fl_stick_start:'The controller starts from the stick whenever it is plugged in.',fl_stick_spare:'The controller starts from internal memory. The stick is the spare if that fails 3 times.',
-    fl_mkspare:'Use it only as spare',fl_mkstart:'Start from the stick again',fl_done_restore:'The original system is back. Remove the USB stick and restart the controller.',
+    fl_mkspare:'Use it only as spare',fl_mkstart:'Start from the stick again',fl_done_restore:'The original system is back. Restart the controller now. It tells you when to pull out the USB stick.',fl_pull:'Pull out the USB stick when the blue light blinks. The controller then restarts by itself. This page follows when it is back.',fl_going:'The controller is restarting. This page follows when it is back.',
     fl_askinstall:'This erases the original system in the internal flash. The project and settings on the USB stick are copied in.',
     fl_askagain:'This system is already installed. Installing again replaces everything in the flash, also settings and project changes saved there since, with what is on the USB stick.',
     fl_askrestore:'This overwrites the internal flash with the backup. This system and everything saved in the flash since then is lost.',
@@ -1164,13 +1164,13 @@ const I18N = {
     fl_javaok:'Hentet.',fl_javano:'Ikke hentet. Kun nødvendigt for at tage original Java med.',
     fl_running:'Arbejder. Sluk ikke controlleren.',
     fl_done_backup:'Backuppen er færdig og kontrolleret.',fl_done_java:'Filerne til original Java er klar.',fl_done_check:'Alt er klar til installationen. Intet blev skrevet.',
-    fl_done_install:'Installeret. Fjern USB-stikket og genstart controlleren.',
-    fl_done_nosd:'Installeret. Lad USB-stikket sidde: det har driverne og er reserven. Genstart derefter controlleren.',
+    fl_done_install:'Installeret. Genstart controlleren nu. Den siger til, når USB-stikket skal tages ud.',
+    fl_done_nosd:'Installeret. Lad USB-stikket sidde: det har driverne og er reserven. Genstart controlleren nu.',
     fl_nosd:'Intet SD-kort fundet. Driverne bliver på USB-stikket. Lad stikket sidde, eller kopiér de drivere, du skal bruge, til intern hukommelse.',
     fl_inuse:'Disse drivere er i brug nu. Uden dem holder deres enheder, f.eks. en WiFi-adapter, op med at virke, når stikket fjernes. Sæt hak ved dem, der skal kopieres:',
     fl_noinuse:'Ingen driver fra stikket er i brug nu.',
     fl_stick:'USB-stik',fl_stick_start:'Controlleren starter fra stikket, når det sidder i.',fl_stick_spare:'Controlleren starter fra intern hukommelse. Stikket er reserven, hvis det mislykkes 3 gange.',
-    fl_mkspare:'Brug det kun som reserve',fl_mkstart:'Start fra stikket igen',fl_done_restore:'Det originale system er tilbage. Fjern USB-stikket og genstart controlleren.',
+    fl_mkspare:'Brug det kun som reserve',fl_mkstart:'Start fra stikket igen',fl_done_restore:'Det originale system er tilbage. Genstart controlleren nu. Den siger til, når USB-stikket skal tages ud.',fl_pull:'Tag USB-stikket ud, når den blå lampe blinker. Controlleren genstarter så af sig selv. Siden følger med, når den er tilbage.',fl_going:'Controlleren genstarter. Siden følger med, når den er tilbage.',
     fl_askinstall:'Dette sletter det originale system i den interne flash. Projekt og indstillinger på USB-stikket kopieres ind.',
     fl_askagain:'Systemet er allerede installeret. En ny installation erstatter alt i flashen, også indstillinger og projektændringer gemt der siden, med det, der er på USB-stikket.',
     fl_askrestore:'Dette overskriver den interne flash med backuppen. Dette system og alt, der er gemt i flashen siden, går tabt.',
@@ -2123,6 +2123,8 @@ async function loadFlash(){
     m.className='msg'+(j.state==='done'?' ok':j.state==='failed'?' err':'');
     m.textContent=run?t('fl_running'):j.state==='failed'?t('failed')+j.error:t(j.kind==='install'&&!s.sd_card?'fl_done_nosd':'fl_done_'+j.kind);
   }
+  const again=!!j&&j.state==='done'&&(j.kind==='install'||j.kind==='restore');
+  $('fl_restart').hidden=!again; $('fl_restart').onclick=()=>flRestart(s.pull_stick);
   flRunning=run;
   if(run) flTimer=setTimeout(loadFlash,1000);
 }
@@ -2143,6 +2145,18 @@ $('fl_backup').onclick=()=>flDo({action:'backup',target:$('fl_target').value});
 $('fl_java').onclick=()=>flDo({action:'java'});
 $('fl_check').onclick=()=>flDo({action:'check',backup:$('fl_bk').value,java:$('fl_with').checked,drivers:flPicked()});
 $('fl_cancel').onclick=()=>flDo({action:'cancel'});
+// Restart into the internal flash; load the page anew when something answers again.
+async function flRestart(pull){
+  const m=$('msg_fl'), b=$('fl_restart'); b.disabled=true;
+  try{ const r=await fetch('api/flash',{method:'POST',headers:JH,body:JSON.stringify({action:'restart'})}); if(!r.ok) throw new Error(await r.text()); }
+  catch(e){ m.className='msg err'; m.textContent=t('failed')+(e.message||e); b.disabled=false; return; }
+  b.hidden=true; m.className='msg warn'; m.textContent=t(pull?'fl_pull':'fl_going');
+  for(const x of $('fl_main').querySelectorAll('button,select,input')) x.disabled=true; $('fl_stickbtn').disabled=true;
+  for(let gone=false;;){
+    await sleep(3000);
+    try{ await fetch('/',{cache:'no-store',signal:AbortSignal.timeout(5000)}); if(gone) return location.reload(); }catch(e){ gone=true; }
+  }
+}
 // Both overwrite the flash: a word has to be typed, a click is not enough.
 function flErase(action,text,word){
   const a=prompt(text+'\n\n'+t('fl_type')+' '+word);

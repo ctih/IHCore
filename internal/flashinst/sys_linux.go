@@ -162,9 +162,12 @@ func BoxSys() Sys {
 			out, err := exec.CommandContext(ctx, prog, "-version").Output()
 			return strings.TrimSpace(string(out)), err
 		},
-		Restart: func() {
+		Restart: func(reason string, pullStick bool) {
 			// It ends ihcd, so it must not end with it.
-			c := exec.Command("/usr/bin/ihc-stock", "update")
+			c := exec.Command("/usr/bin/ihc-stock", reason)
+			if pullStick {
+				c.Env = append(os.Environ(), "IHC_PULL_STICK=1")
+			}
 			c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 			if err := c.Start(); err != nil {
 				log.Printf("restart: %v", err)

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"ihc-fw/internal/kmod"
 	"ihc-fw/internal/kmod/kmodtest"
@@ -202,4 +203,50 @@ func TestNoCardPowerCut(t *testing.T) {
 			t.Errorf("cut after %d of %d: %v, stick %q", n, total, err, b.in.stickRole())
 		}
 	}
+}
+
+// The restart after an installation or a restore waits for the stick only when the box
+// would start from it otherwise.
+func TestRestartFlash(t *testing.T) {
+	t.Parallel()
+	b := newBox(t)
+	type call struct {
+		reason string
+		pull   bool
+	}
+	calls := make(chan call, 1)
+	b.in.Sys.Restart = func(reason string, pull bool) { calls <- call{reason, pull} }
+	want := func(when string, pull bool) {
+		t.Helper()
+		if s := b.in.State(); s.PullStick != pull {
+			t.Errorf("%s: the page says %v, want %v", when, s.PullStick, pull)
+		}
+		if err := b.in.Do(Request{Action: "restart"}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case c := <-calls:
+			if c.reason != "flash" || c.pull != pull {
+				t.Errorf("%s: %+v, want pull %v", when, c, pull)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("no restart")
+		}
+	}
+	id := b.backup()
+	if err := b.do(b.in.Install(id, false, nil, false)); err != nil {
+		t.Fatal(err)
+	}
+	want("installed, the stick starts", true)
+	if err := b.in.SetStick("spare"); err != nil {
+		t.Fatal(err)
+	}
+	want("installed, the stick is the spare", false)
+	if err := b.do(b.in.Restore(id)); err != nil {
+		t.Fatal(err)
+	}
+	delete(b.env, "ihc_flash") // the simulated settings are not in the simulated flash
+	want("restored", true)     // the stick's U-Boot would start a spare copy
+	b.in.Sys.Stick = func() string { return "" }
+	want("restored, no stick", false)
 }

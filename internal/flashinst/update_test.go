@@ -36,6 +36,7 @@ type ubox struct {
 	ram     string
 	prev    bool
 	restart atomic.Int32
+	pull    atomic.Bool // the last restart waits for the stick
 }
 
 func newUBox(t *testing.T, flash bool, keep ...string) *ubox {
@@ -53,7 +54,7 @@ func newUBox(t *testing.T, flash bool, keep ...string) *ubox {
 	s := &b.in.Sys
 	s.Kernel = func() string { return b.kernel }
 	s.PrevBoot = func() bool { return b.prev }
-	s.Restart = func() { b.restart.Add(1) }
+	s.Restart = func(_ string, pull bool) { b.pull.Store(pull); b.restart.Add(1) }
 	s.Try = func(p string) (string, error) { return read(p), nil }
 	s.Op = func() error {
 		if b.chip.PowerAfter > 0 && b.chip.Ops >= b.chip.PowerAfter {

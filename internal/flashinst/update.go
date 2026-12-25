@@ -410,7 +410,7 @@ func (in *Installer) Update(m update.Manifest, fetch Fetch, noSpare bool) error 
 		}
 		return err
 	}}, step{name: "Restart", critical: true, run: func(context.Context, *reporter) error {
-		time.AfterFunc(3*time.Second, in.Sys.Restart) // the page sees the end first
+		in.restartSoon("update", false) // the page sees the end first
 		return nil
 	}})
 	return in.start("update", steps)
@@ -823,7 +823,7 @@ func (in *Installer) GoBack() error {
 	if err := in.Rollback(byUser); err != nil {
 		return err
 	}
-	time.AfterFunc(3*time.Second, in.Sys.Restart)
+	in.restartSoon("update", false)
 	return nil
 }
 

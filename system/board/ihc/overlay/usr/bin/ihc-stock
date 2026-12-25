@@ -43,6 +43,9 @@ release() {
 	fi
 }
 
+# the USB disk we run from, for IHC_PULL_STICK
+disk=$(sed -n 's|^/dev/\(sd[a-z]\)[0-9]* /mnt/stick .*|\1|p' /proc/mounts | head -n1)
+
 say "shutting down ($reason)"
 for l in led-red led-blue; do echo none > /sys/class/leds/$l/trigger 2>/dev/null; done
 echo 0 > /sys/class/leds/led-red/brightness 2>/dev/null
@@ -57,6 +60,16 @@ done
 sync
 # IHC_NOREBOOT=1: only for testing the shutdown part
 [ -n "$IHC_NOREBOOT" ] && { say "IHC_NOREBOOT set: not rebooting"; exit 0; }
+# IHC_PULL_STICK=1: the internal flash shall start, so the stick must be out first.
+# Blue blinks meanwhile. After 5 minutes it goes on without.
+if [ -n "$IHC_PULL_STICK" ] && [ -n "$disk" ]; then
+	say "waiting until the USB stick is out"
+	n=0
+	while [ -e /sys/block/$disk ] && [ $n -lt 300 ]; do
+		echo $((n % 2 * 255)) > /sys/class/leds/led-blue/brightness 2>/dev/null
+		sleep 1; n=$((n+1))
+	done
+fi
 say "rebooting"
 sleep 1
 reboot -f

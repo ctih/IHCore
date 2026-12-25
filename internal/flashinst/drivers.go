@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"ihc-fw/internal/kmod"
 )
@@ -197,6 +198,32 @@ func (in *Installer) setStick(spare bool) error {
 		}
 		return os.Rename(from, to)
 	})
+}
+
+// pullStick: would the box start from the USB stick instead of the internal flash? The
+// original system only starts without any stick of ours: the U-Boot on it goes to a
+// spare copy first.
+func (in *Installer) pullStick(role string, installed bool) bool {
+	return in.Sys.Stick() != "" && (role == "start" || !installed)
+}
+
+// RestartFlash restarts into what is in the internal flash, after an installation or a
+// restore. If the USB stick is in the way, the box shuts down and waits until it is out:
+// pulling it out of the running system could damage it.
+func (in *Installer) RestartFlash() error {
+	if j := in.Job(); j != nil && j.State == "running" {
+		return ErrBusy
+	}
+	env, err := in.Sys.EnvGet()
+	if err != nil {
+		return err
+	}
+	in.restartSoon("flash", in.pullStick(in.stickRole(), env["ihc_flash"] == "1"))
+	return nil
+}
+
+func (in *Installer) restartSoon(reason string, pullStick bool) {
+	time.AfterFunc(3*time.Second, func() { in.Sys.Restart(reason, pullStick) })
 }
 
 // SetStick says what the stick is for: "start" or "spare".

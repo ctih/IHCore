@@ -17,7 +17,8 @@ type State struct {
 	Installed  bool       `json:"installed"`
 	JavaFiles  bool       `json:"java_files"` // stock Java has been fetched
 	SDCard     bool       `json:"sd_card"`
-	Stick      string     `json:"stick"` // "start", "spare" or "": what the USB stick does
+	Stick      string     `json:"stick"`      // "start", "spare" or "": what the USB stick does
+	PullStick  bool       `json:"pull_stick"` // it must be out for the internal flash to start
 	Targets    []Target   `json:"targets"`
 	Backups    []Manifest `json:"backups"`
 	Job        *Job       `json:"job,omitempty"`
@@ -30,6 +31,7 @@ func (in *Installer) State() State {
 		s.Installed = env["ihc_flash"] == "1"
 	}
 	s.SDCard, s.Stick = in.Sys.SDCard() != "", in.stickRole()
+	s.PullStick = in.pullStick(s.Stick, s.Installed)
 	if s.BootedFrom != "usb" {
 		return s
 	}
@@ -49,7 +51,7 @@ func (in *Installer) haveJava() bool {
 
 // Request is one command from the web page or the command line.
 type Request struct {
-	Action string `json:"action"` // backup, java, check, install, restore, stick, cancel
+	Action string `json:"action"` // backup, java, check, install, restore, stick, restart, cancel
 	Target string `json:"target"` // backup: where to; stick: "start" or "spare"
 	Backup string `json:"backup"` // check, install, restore: which one
 	Java   bool   `json:"java"`   // check, install: include stock Java
@@ -78,6 +80,8 @@ func (in *Installer) Do(r Request) error {
 		return in.Restore(r.Backup)
 	case "stick":
 		return in.SetStick(r.Target)
+	case "restart":
+		return in.RestartFlash()
 	case "cancel":
 		return in.Cancel()
 	}

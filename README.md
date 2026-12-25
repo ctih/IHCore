@@ -68,7 +68,7 @@ only the standard library.
 |---|---|
 | `ihcd` with wired outputs, wireless, RS485 dimmer, Home Assistant | in daily use |
 | New Linux system from a USB stick | in daily use |
-| Installing the new system to the internal flash | works on **one test controller**; putting the backup of the original system back is **not yet tested** |
+| Installing the new system to the internal flash | works on **one test controller**: install, update, power cut, spare copy, and back to the original system |
 
 Not tested: other controller versions than V3.
 

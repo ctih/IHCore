@@ -25,8 +25,10 @@ become part of the program: [Go](https://go.dev/LICENSE), Copyright 2009 The Go 
 BSD-3-Clause.
 
 A built system image contains many more programs (Linux, U-Boot, busybox, dropbear,
-OpenSSL, wpa_supplicant and others). `make legal-info` in Buildroot collects their
-licences and sources; do that for every image that is passed on.
+OpenSSL, wpa_supplicant and others). The build lists them all in `ihcore-sources.txt`, with
+their licences, checksums and links to the exact source code
+([`sources.py`](system/board/ihc/sources.py)). The file is next to every release and as
+`ihc/SOURCES.txt` on the stick. A release is only made if every source can be downloaded.
 
 Nothing of the stock IHC application, its Java runtime or its boot loader is in this
 repository.

@@ -62,7 +62,7 @@ jobs:
           cd ~/work-ihcore/out/images
           find stick-chain Drivers -type f | sort | xargs -d '\n' sha256sum > "$RUNNER_TEMP/sha256sums.txt"
           ls -l stick-chain stick-chain/ihc; find Drivers -name '*.ko' | wc -l
-          cat ihcore.img.xz.sha256; cp ihcore.img.xz ihcore.img.xz.sha256 "$RUNNER_TEMP/"
+          cat ihcore.img.xz.sha256; cp ihcore.img.xz ihcore.img.xz.sha256 ihcore-sources.txt "$RUNNER_TEMP/"
           mkdir -p update; cp -r update "$RUNNER_TEMP/"
           df -h / | tail -n1
 
@@ -72,6 +72,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ihcore.img.xz
             ${{ runner.temp }}/ihcore.img.xz.sha256
+            ${{ runner.temp }}/ihcore-sources.txt
             ${{ runner.temp }}/sha256sums.txt
             ${{ runner.temp }}/update
           retention-days: 14
@@ -114,6 +115,9 @@ jobs:
         with:
           name: ihcore-image
           path: files
+      # The licences ask for the source code of all programs. A dead address is fine, two are not.
+      - name: Can the source code be downloaded
+        run: python3 system/board/ihc/sources.py check files/ihcore-sources.txt
       - name: Sign the update
         env:
           IHC_SIGN_KEY: ${{ secrets.IHC_SIGN_KEY }}
@@ -125,8 +129,9 @@ jobs:
           v=${GITHUB_REF_NAME#v}
           (cd files && sha256sum -c ihcore.img.xz.sha256)
           awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          printf '\n%s\n' 'Source code and licences of all programs in the image: `ihcore-sources.txt` below.' >> notes.md
           # a beta is a pre-release: never GitHub's "latest", so only offered where it is wanted
           case "$v" in *-beta.*) pre=--prerelease;; *) pre=;; esac
           gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --title "IHCore ${v/-beta./ beta }" --notes-file notes.md \
             files/ihcore.img.xz files/ihcore.img.xz.sha256 \
-            "files/update/ihcore-$v-update.tar.gz" files/update/ihcore-update.txt
+            "files/update/ihcore-$v-update.tar.gz" files/update/ihcore-update.txt files/ihcore-sources.txt

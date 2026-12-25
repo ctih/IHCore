@@ -19,7 +19,8 @@ YOUR OWN PROJECT
 
 WHAT IS HERE
   uImage, initramfs.cpio.gz.uboot   start the controller from this stick
-  ihc                               the system
+  ihc                               the system; SOURCES.txt in it says which programs
+                                    it has, their licences and source code
   Drivers                           drivers for WiFi adapters and other devices,
                                     see Drivers\README.txt
   An empty file named ihcd.off here keeps the control program from starting.

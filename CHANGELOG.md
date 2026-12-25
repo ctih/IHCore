@@ -6,6 +6,8 @@ page when it is offered as an update, so write them for people who use a control
 ## 0.4.3
 
 - IHCore is free software now, under the GNU General Public License 3.0 or later.
+- Each version comes with a list of all programs in it, their licences and links to their
+  source code: the file SOURCES.txt in the folder ihc on the USB stick.
 
 ## 0.4.2
 

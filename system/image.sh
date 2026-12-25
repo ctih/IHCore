@@ -17,7 +17,8 @@ out="${1:-$HOME/ihcore-build}"
 [ -d "$out/out" ] && out="$out/out"
 out=$(cd "$out" && pwd)
 img="$out/images"
-[ -f "$img/stick-chain/ihc/uImage" ] && [ -f "$img/Drivers/ihc-build-id" ] ||
+[ -f "$img/stick-chain/ihc/uImage" ] && [ -f "$img/Drivers/ihc-build-id" ] &&
+	[ -f "$out/legal-info/manifest.csv" ] ||
 	{ echo "no finished build in $out: run system/build.sh first" >&2; exit 1; }
 command -v go >/dev/null || { echo "Go is needed to build ihcd: https://go.dev/dl" >&2; exit 1; }
 name=$(sed -n 's/^const Name = "\(.*\)"$/\1/p' "$repo/internal/brand/brand.go")
@@ -32,6 +33,10 @@ mkdir -p "$w/root/boot" "$w/root/data/ihc" "$w/root/data/utcs/controller/storage
 
 cp -r "$img/stick-chain/." "$img/Drivers" "$w/root/boot/"
 sed -e "s/@NAME@/$name/; s/@VERSION@/$version/" -e 's/$/\r/' "$here/board/ihc/stick-readme.txt" > "$w/root/boot/README.txt"
+# Links to the source code of all programs, and their licences: on the stick, in the update
+# and next to the download.
+python3 "$here/board/ihc/sources.py" "$out/legal-info" "$name" "$version" "$(go env GOROOT)" "$w/root/boot/ihc/SOURCES.txt"
+cp "$w/root/boot/ihc/SOURCES.txt" "$img/${file%.img}-sources.txt"
 # The stock recovery system flashes any image that has a matching *.md5 next to it.
 if find "$w/root/boot" | grep -iE '\.md5$|produsb\.sh$'; then echo "forbidden file on the stick" >&2; exit 1; fi
 

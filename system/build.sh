@@ -50,6 +50,8 @@ if [ -n "${IHC_CCACHE:-}" ]; then
 	mk olddefconfig
 fi
 mk all
+# what is in the system, its licences and where the source code is: for sources.py
+mk legal-info
 if command -v go >/dev/null; then "$here/image.sh" "$work"
 else echo "no Go here, so no image of the USB stick: install it and run system/image.sh"; fi
 echo "result: $work/out/images"

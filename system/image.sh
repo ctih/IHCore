@@ -6,7 +6,7 @@
 # Builds ihcd (needs Go) and writes ihcore.img.xz with its checksum to
 # <work folder>/out/images. Takes about a minute; the Linux system is not built again.
 #
-# IHC_VERSION=1.2.3 makes that version, with the files of its update (not signed, see
+# IHC_VERSION=1.2.3 (or 1.2.3-beta.1) makes that version, with the files of its update (not signed, see
 # cmd/mkupdate) in images/update. IHC_TEST_KEY=<public key> makes an ihcd that also
 # accepts updates signed with your own key: for tests, not for others.
 set -euo pipefail
@@ -56,7 +56,7 @@ echo "image.sh: $(find "$w/back" -type f | wc -l) files read back and compared"
 
 # The update has the same files. Development versions have none.
 rm -rf "$img/update"
-if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
 	mkdir "$img/update"
 	uboot=$(sed -n 's/^ihc_ver=//p' "$here/board/ihc/uboot/board/lk/ihc-firefox/ihc_firefox.env")
 	(cd "$repo" && go run ./cmd/mkupdate make -version "$version" -boot "$w/root/boot" -ihcd "$w/root/data/ihc/ihcd" \

@@ -4,6 +4,10 @@ Once a day, and with *Check now* under System, the controller asks GitHub for th
 published release. Only a file is fetched; nothing about the house or the controller is
 sent. Looking by itself can be switched off, and nothing is ever installed by itself.
 
+With *Also offer beta versions* the controller also reads GitHub's list of releases and
+offers the newest version, beta or finished. Without it a beta is never offered. A
+controller that runs a beta keeps it until a newer version is out.
+
 **One click** downloads and installs a new version. The lights cannot be controlled for
 one to two minutes while the controller restarts; downloading and writing before that takes
 about four minutes, in which they work but may react a little slower. Project and settings stay. The kernel, the
@@ -44,6 +48,10 @@ at the start. Code: `internal/update` (find, download, check), `internal/flashin
 3. Try the draft's image. Then press *Publish*: from that moment it is the newest version for
    the download link and for every controller.
 
+A **beta** has the tag `v1.2.3-beta.1` and the heading `## 1.2.3-beta.1`. Its draft is marked as a
+*pre-release*: leave that mark on, it keeps the beta away from the download link and from
+controllers that did not ask for betas. `1.2.3` comes after all its betas.
+
 Controllers can only download from a public repository.
 
 ## The signing key
@@ -70,4 +78,5 @@ go run ./cmd/mkupdate sign -test -key test-key.txt ~/ihcore-build/out/images/upd
 
 Put the files on a web server as `latest/download/ihcore-update.txt` and
 `download/v9.0.0/ihcore-9.0.0-update.tar.gz`, and set `update.url` in the controller's
-`ihc.conf` to its address.
+`ihc.conf` to its address. For betas the server also needs the list `releases.json`:
+`[{"tag_name": "v9.0.0-beta.1"}]`.

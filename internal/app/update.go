@@ -33,6 +33,7 @@ type updates struct {
 type updateView struct {
 	Version  string                `json:"version"`
 	Auto     bool                  `json:"auto"`
+	Beta     bool                  `json:"beta"` // beta versions are offered too
 	Checking bool                  `json:"checking"`
 	Checked  *time.Time            `json:"checked,omitempty"`
 	Error    string                `json:"error,omitempty"` // none, signature, or a text
@@ -49,7 +50,7 @@ type updateView struct {
 
 func (a *App) updateView() any {
 	a.mu.Lock()
-	v := updateView{Version: a.version, Auto: a.cfg.UpdateCheck, Checking: a.upd.checking, Latest: a.upd.latest}
+	v := updateView{Version: a.version, Auto: a.cfg.UpdateCheck, Beta: a.cfg.UpdateBeta, Checking: a.upd.checking, Latest: a.upd.latest}
 	if t := a.upd.checked; !t.IsZero() {
 		v.Checked = &t
 	}
@@ -106,20 +107,29 @@ func (a *App) checkUpdate() error {
 		return nil
 	}
 	a.upd.checking = true
+	beta := a.cfg.UpdateBeta
 	a.mu.Unlock()
-	m, err := a.updateClient().Latest(context.Background())
+	m, err := a.updateClient().Latest(context.Background(), beta)
 	a.mu.Lock()
+	for a.cfg.UpdateBeta != beta { // switched meanwhile: that answer is not wanted
+		beta = !beta
+		a.mu.Unlock()
+		m, err = a.updateClient().Latest(context.Background(), beta)
+		a.mu.Lock()
+	}
 	defer a.mu.Unlock()
 	a.upd.checking, a.upd.checked, a.upd.err = false, time.Now(), err
 	if err != nil {
 		log.Printf("update: %v", err)
+	}
+	if m.Version == "" {
 		return err
 	}
 	if a.upd.latest == nil || a.upd.latest.Version != m.Version {
 		log.Printf("update: the newest version is %s, this is %s", m.Version, a.version)
 	}
 	a.upd.latest = &m
-	return nil
+	return err
 }
 
 func (a *App) updateLoop(stop <-chan struct{}) {
@@ -145,7 +155,7 @@ func (a *App) updateLoop(stop <-chan struct{}) {
 // updateDo is one command from the web page.
 func (a *App) updateDo(body []byte) error {
 	var r struct {
-		Action  string `json:"action"`  // check, install, back, auto, cancel
+		Action  string `json:"action"`  // check, install, back, auto, beta, cancel
 		Version string `json:"version"` // install: the one the user has seen
 		NoSpare bool   `json:"no_spare"`
 		On      bool   `json:"on"`
@@ -165,6 +175,21 @@ func (a *App) updateDo(body []byte) error {
 			return nil
 		}
 		return a.cfg.Save(a.cfgPath)
+	case "beta":
+		a.mu.Lock()
+		a.cfg.UpdateBeta = r.On
+		if l := a.upd.latest; l != nil && !r.On && update.IsBeta(l.Version) {
+			a.upd.latest = nil // no longer offered
+		}
+		var err error
+		if a.cfgPath != "" {
+			err = a.cfg.Save(a.cfgPath)
+		}
+		a.mu.Unlock()
+		if err == nil {
+			_ = a.checkUpdate()
+		}
+		return err
 	case "install":
 		a.mu.Lock()
 		m := a.upd.latest

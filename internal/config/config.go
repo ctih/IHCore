@@ -63,6 +63,7 @@ type Config struct {
 
 	// Updates (see internal/update)
 	UpdateCheck bool   // look for a new version once a day
+	UpdateBeta  bool   // offer beta versions too
 	UpdateURL   string // where the releases are; "" = GitHub
 
 	// Time sync (SNTP; see internal/ntp). Once Java is gone nothing else keeps
@@ -242,6 +243,8 @@ func Parse(b []byte) (*Config, error) {
 			}
 		case "update.check":
 			c.UpdateCheck = parseBool(val)
+		case "update.beta":
+			c.UpdateBeta = parseBool(val)
 		case "update.url":
 			c.UpdateURL = val
 		case "ntp.enabled":
@@ -303,6 +306,7 @@ func (c *Config) Bytes() []byte {
 
 	b.WriteString("\n# Updates: look for a new version once a day (nothing about the controller is sent)\n")
 	wb("update.check", c.UpdateCheck)
+	wb("update.beta", c.UpdateBeta)
 	w("update.url", c.UpdateURL)
 	b.WriteString("\n# Time sync (SNTP)\n")
 	wb("ntp.enabled", c.NTPEnabled)

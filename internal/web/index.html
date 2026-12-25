@@ -673,6 +673,9 @@
       <div class="frow"><label for="up_auto" data-i18n="up_auto">Look for a new version once a day</label>
         <label class="switch" for="up_auto"><input type="checkbox" id="up_auto"><span class="track"></span></label></div>
       <div class="hint" data-i18n="up_auto_note">Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.</div>
+      <div class="frow"><label for="up_beta" data-i18n="up_beta">Also offer beta versions</label>
+        <label class="switch" for="up_beta"><input type="checkbox" id="up_beta"><span class="track"></span></label></div>
+      <div class="hint" data-i18n="up_beta_note">Beta versions come out earlier and are less tested. You are offered the newest version, beta or finished.</div>
       <div class="actions"><button class="sec" id="up_check" data-i18n="up_check">Check now</button><button class="sec" id="up_back" hidden></button></div>
     </div>
   </section>
@@ -862,6 +865,8 @@ const I18N = {
     up_title:'Version and updates',up_ver:'Version %v',up_newest:'This is the newest version.',up_none:'No version has been published yet.',
     up_sig:'The answer is not signed by IHCore, so it is not used.',up_checked:'Last looked: %t',up_never:'Not looked for a new version yet.',up_check:'Check now',up_checking:'Looking…',
     up_auto:'Look for a new version once a day',up_auto_note:'Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.',
+    up_beta:'Also offer beta versions',up_beta_note:'Beta versions come out earlier and are less tested. You are offered the newest version, beta or finished.',
+    up_betarun:'This is a beta version. You are offered the next finished version when it is out.',
     up_avail:'Version %v is available',up_install:'Download and install',up_show:'Show',
     up_note:'Project and settings stay. The lights cannot be controlled for one to two minutes while the controller restarts.',
     up_nospare:'There is no spare copy on an SD card or USB stick. If the new version does not start, only a newly written USB stick helps. Put in an SD card first, or go on without.',
@@ -1067,6 +1072,8 @@ const I18N = {
     up_title:'Version og opdateringer',up_ver:'Version %v',up_newest:'Dette er den nyeste version.',up_none:'Der er ikke udgivet en version endnu.',
     up_sig:'Svaret er ikke signeret af IHCore, så det bruges ikke.',up_checked:'Sidst undersøgt: %t',up_never:'Der er ikke søgt efter en ny version endnu.',up_check:'Søg nu',up_checking:'Søger…',
     up_auto:'Søg efter en ny version en gang om dagen',up_auto_note:'Der spørges kun efter versionen; intet om dit hus sendes. En ny version installeres aldrig af sig selv.',
+    up_beta:'Tilbyd også betaversioner',up_beta_note:'Betaversioner kommer tidligere og er mindre afprøvet. Du får tilbudt den nyeste version, beta eller færdig.',
+    up_betarun:'Dette er en betaversion. Du får tilbudt den næste færdige version, når den er klar.',
     up_avail:'Version %v er klar',up_install:'Hent og installer',up_show:'Vis',
     up_note:'Projekt og indstillinger bevares. Lyset kan ikke styres i et til to minutter, mens controlleren genstarter.',
     up_nospare:'Der er ingen reservekopi på et SD-kort eller USB-stik. Hvis den nye version ikke starter, hjælper kun et nyskrevet USB-stik. Sæt et SD-kort i først, eller fortsæt uden.',
@@ -1325,7 +1332,7 @@ function locale(){ return LANG==='da'?'da-DK':'en-GB'; }
 async function loadStatus(){
   try{
     const st = await getJSON('api/status');
-    $('ver').textContent = st.version ? 'v'+st.version : '';
+    $('ver').textContent = st.version ? 'v'+verName(st.version) : '';
     overUSB = !!st.usb; $('mini-usb').toggleAttribute('hidden',!overUSB); miniTip();
     $('uptime').textContent = fmtUptime(st.uptime_seconds);
     $('project').textContent = st.project || '—';
@@ -1606,7 +1613,8 @@ async function setSSH(key){
 }
 /* ---------- updates ---------- */
 let upTimer=0, upData=null, upWait=false;
-const upFill=(s,l)=>t(s).replace('%v',()=>l.to||l.version).replace('%f',()=>l.from||'').replace('%t',()=>l.time?new Date(l.time).toLocaleString(locale()):'');
+const verName=v=>(v||'').replace('-beta.',' beta ');
+const upFill=(s,l)=>t(s).replace('%v',()=>verName(l.to||l.version)).replace('%f',()=>verName(l.from)).replace('%t',()=>l.time?new Date(l.time).toLocaleString(locale()):'');
 async function loadUpdate(){
   let s=null; try{ s=await getJSON('api/update'); }catch(e){}
   if(s) showUpdate(s);
@@ -1619,12 +1627,12 @@ function showUpdate(s){
   $('updcard').dataset.tab='system'; $('updcard').hidden=TAB!=='system';
   const offer=s.new&&!run&&!away&&l.state!=='trial';
   $('updnote').dataset.tab=offer?'dashboard':''; $('updnote').hidden=!offer||TAB!=='dashboard';
-  $('up_now').textContent=t('up_ver').replace('%v',()=>s.version);
+  $('up_now').textContent=t('up_ver').replace('%v',()=>verName(s.version));
   $('up_state').textContent=s.checking?t('up_checking'):!s.checked?t('up_never'):
-    (s.error?{none:t('up_none'),signature:t('up_sig')}[s.error]||t('failed')+s.error:s.new?'':t('up_newest'))+' '+t('up_checked').replace('%t',new Date(s.checked).toLocaleString(locale()));
+    (s.error?{none:t('up_none'),signature:t('up_sig')}[s.error]||t('failed')+s.error:s.new?'':t(!s.beta&&s.version.includes('-beta.')?'up_betarun':'up_newest'))+' '+t('up_checked').replace('%t',new Date(s.checked).toLocaleString(locale()));
   $('up_new').hidden=!s.new||away||l.state==='trial';
   if(s.new){
-    const h=t('up_avail').replace('%v',()=>n.version); $('up_h').textContent=h+(n.date?' ('+n.date+')':''); $('updnote_t').textContent=h;
+    const h=t('up_avail').replace('%v',()=>verName(n.version)); $('up_h').textContent=h+(n.date?' ('+n.date+')':''); $('updnote_t').textContent=h;
     $('up_notes').innerHTML=(n.notes||[]).map(x=>`<li>${esc(x)}</li>`).join('');
     $('up_nospare').hidden=!s.no_spare;
     $('up_blocked').hidden=!s.blocked; $('up_blocked').textContent=t('up_blocked').replace('%e',()=>s.blocked||'');
@@ -1647,7 +1655,7 @@ function showUpdate(s){
   w.textContent=away||run?'':l.state==='trial'?upFill('up_trial',l):l.state==='ok'?upFill('up_ok',l):l.state==='back'?upFill('up_backdone',l):
     l.state==='failed'?upFill('up_failed',l).replace('%r',()=>t('up_r')[l.reason]||l.reason):'';
   $('up_back').hidden=!s.can_back||run||away; $('up_back').textContent=upFill('up_back',l);
-  $('up_check').disabled=s.checking||run||away; $('up_auto').checked=s.auto;
+  $('up_check').disabled=s.checking||run||away; $('up_auto').checked=s.auto; $('up_beta').checked=s.beta; $('up_beta').disabled=run||away;
   if(run||away||s.checking||l.state==='trial') upTimer=setTimeout(loadUpdate,run?1000:3000);
 }
 async function upDo(body){
@@ -1663,6 +1671,7 @@ $('up_check').onclick=async()=>{ $('up_state').textContent=t('up_checking'); $('
 $('up_install').onclick=()=>{ const s=upData; if(s.no_spare&&!confirm(t('up_asknospare'))) return; upDo({action:'install',version:s.latest.version,no_spare:s.no_spare}); };
 $('up_back').onclick=()=>{ if(confirm(upFill('up_askback',upData.last))) upDo({action:'back'}); };
 $('up_auto').onchange=()=>upDo({action:'auto',on:$('up_auto').checked});
+$('up_beta').onchange=async()=>{ $('up_state').textContent=t('up_checking'); if(!await upDo({action:'beta',on:$('up_beta').checked})) loadUpdate(); };
 $('up_show').onclick=()=>showTab('system');
 
 /* USB stick: the image is small, the rest of the stick can be added */

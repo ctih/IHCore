@@ -36,6 +36,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.LEDRed = "off"
 	c.LEDBlue = "wireless_pairing"
 	c.LEDOfflineHours = 12
+	c.UpdateBeta = true
 	c.IODebug = true
 	c.IOSingle = true
 	c.SetupDone = true

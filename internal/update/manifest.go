@@ -14,7 +14,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -30,7 +32,7 @@ const (
 
 // Manifest describes a version.
 type Manifest struct {
-	Version string `json:"version"` // 1.2.3
+	Version string `json:"version"` // 1.2.3 or 1.2.3-beta.1
 	Date    string `json:"date"`    // 2026-12-24
 	// Build is the kernel's build (uname -v); drivers fit only that one.
 	Build string `json:"build"`
@@ -45,7 +47,7 @@ type Manifest struct {
 }
 
 var (
-	reVersion = regexp.MustCompile(`^\d{1,4}\.\d{1,4}\.\d{1,4}$`)
+	reVersion = regexp.MustCompile(`^\d{1,4}\.\d{1,4}\.\d{1,4}(-beta\.\d{1,3})?$`)
 	reFile    = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*\.tar\.gz$`)
 	reSum     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
@@ -131,33 +133,42 @@ func Open(text []byte, keys []ed25519.PublicKey) (Manifest, error) {
 	return m, nil
 }
 
-// Newer reports whether version a comes after b. "0.3-dev" comes before "0.3.0".
+const betaMark = "beta."
+
+// IsBeta reports whether v is a beta version, "1.2.3-beta.1".
+func IsBeta(v string) bool { return strings.Contains(v, "-"+betaMark) }
+
+// Newer reports whether version a comes after b. The order is "0.3-dev",
+// "0.3.0-beta.1", "0.3.0-beta.2", "0.3.0".
 func Newer(a, b string) bool {
-	na, da, oka := split(a)
-	nb, db, okb := split(b)
-	if !oka || !okb {
-		return false
-	}
-	for i := range na {
-		if na[i] != nb[i] {
-			return na[i] > nb[i]
-		}
-	}
-	return !da && db
+	na, oka := split(a)
+	nb, okb := split(b)
+	return oka && okb && slices.Compare(na[:], nb[:]) > 0
 }
 
-func split(v string) (n [3]int, dev, ok bool) {
-	num, suffix, dev := strings.Cut(v, "-")
+// split returns the three numbers and the stage: 0 = dev, then the betas, then the
+// finished version.
+func split(v string) (n [4]int, ok bool) {
+	num, suffix, pre := strings.Cut(v, "-")
 	parts := strings.Split(num, ".")
-	if len(parts) > 3 || dev && suffix == "" {
-		return n, dev, false
+	if len(parts) > 3 || pre && suffix == "" {
+		return n, false
 	}
 	for i, p := range parts {
 		x, err := strconv.Atoi(p)
 		if err != nil || x < 0 {
-			return n, dev, false
+			return n, false
 		}
 		n[i] = x
 	}
-	return n, dev, true
+	if !pre {
+		n[3] = math.MaxInt
+	} else if s, ok := strings.CutPrefix(suffix, betaMark); ok {
+		x, err := strconv.Atoi(s)
+		if err != nil || x < 0 || x > 999 {
+			return n, false
+		}
+		n[3] = 1 + x
+	}
+	return n, true
 }

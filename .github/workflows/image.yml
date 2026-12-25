@@ -1,14 +1,14 @@
 # The whole Linux system for the controller. Started by hand (Actions -> Image -> Run
 # workflow): it takes hours the first time, and less once the compiled files are cached.
 #
-# A version tag (v1.2.3) also makes a DRAFT release with the image and the signed update.
+# A version tag (v1.2.3, or v1.2.3-beta.1 for a beta) also makes a DRAFT release with the image and the signed update.
 # Nobody sees a draft: publishing it is done by hand, and offers it to all controllers.
 name: Image
 
 on:
   workflow_dispatch:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
 
 permissions:
   contents: read
@@ -125,6 +125,8 @@ jobs:
           v=${GITHUB_REF_NAME#v}
           (cd files && sha256sum -c ihcore.img.xz.sha256)
           awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "IHCore $v" --notes-file notes.md \
+          # a beta is a pre-release: never GitHub's "latest", so only offered where it is wanted
+          case "$v" in *-beta.*) pre=--prerelease;; *) pre=;; esac
+          gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --title "IHCore ${v/-beta./ beta }" --notes-file notes.md \
             files/ihcore.img.xz files/ihcore.img.xz.sha256 \
             "files/update/ihcore-$v-update.tar.gz" files/update/ihcore-update.txt

@@ -5,11 +5,13 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,7 +19,7 @@ import (
 )
 
 // DefaultURL is where the releases are. GitHub's "latest" is the newest published
-// release that is not marked as a trial version.
+// release that is not marked as a pre-release.
 const DefaultURL = "https://github.com/ctih/IHCore/releases"
 
 // ErrNone: there is no release, or the repository is not public.
@@ -30,12 +32,24 @@ type Client struct {
 	HTTP *http.Client // nil = checked HTTPS with the certificates built in
 }
 
-func (c *Client) get(ctx context.Context, path string) (*http.Response, error) {
-	base := strings.TrimRight(c.URL, "/")
-	if base == "" {
-		base = DefaultURL
+func (c *Client) base() string {
+	if c.URL == "" {
+		return DefaultURL
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/"+path, nil)
+	return strings.TrimRight(c.URL, "/")
+}
+
+// listURL is where all published releases are listed. A server of your own has the
+// list as releases.json.
+func (c *Client) listURL() string {
+	if repo, ok := strings.CutPrefix(c.base(), "https://github.com/"); ok {
+		return "https://api.github.com/repos/" + repo + "?per_page=20"
+	}
+	return c.base() + "/releases.json"
+}
+
+func (c *Client) get(ctx context.Context, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -69,11 +83,77 @@ func (c *Client) get(ctx context.Context, path string) (*http.Response, error) {
 	return res, nil
 }
 
-// Latest returns the newest version's description, with its signature checked.
-func (c *Client) Latest(ctx context.Context) (Manifest, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+// Latest returns the newest version's description, with its signature checked. With
+// beta that can be a beta version. When only the betas could not be looked up, there
+// is a description and an error.
+func (c *Client) Latest(ctx context.Context, beta bool) (Manifest, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	res, err := c.get(ctx, "latest/download/"+Name)
+	m, err := c.describe(ctx, "latest/download/")
+	if err == nil && IsBeta(m.Version) { // published without the mark by mistake
+		m, err = Manifest{}, ErrNone
+	}
+	if !beta || err != nil && !errors.Is(err, ErrNone) {
+		return m, err
+	}
+	betas, listErr := c.betas(ctx, m.Version)
+	if listErr != nil && !errors.Is(listErr, ErrNone) {
+		return m, listErr
+	}
+	for _, v := range betas[:min(len(betas), 3)] {
+		b, err := c.describe(ctx, "download/v"+v+"/")
+		if errors.Is(err, ErrNone) {
+			continue // a release without an update
+		}
+		if err == nil && b.Version != v {
+			err = ErrSignature // signed, but put where another one should be
+		}
+		if err != nil {
+			return m, err
+		}
+		return b, nil
+	}
+	return m, err
+}
+
+// betas lists the published beta versions after the version than, the newest first.
+func (c *Client) betas(ctx context.Context, than string) ([]string, error) {
+	res, err := c.get(ctx, c.listURL())
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	var list []struct {
+		Tag   string `json:"tag_name"`
+		Draft bool   `json:"draft"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxList)).Decode(&list); err != nil {
+		return nil, fmt.Errorf("list of versions: %w", err)
+	}
+	var out []string
+	for _, r := range list {
+		v, ok := strings.CutPrefix(r.Tag, "v")
+		if ok && !r.Draft && IsBeta(v) && reVersion.MatchString(v) && (than == "" || Newer(v, than)) {
+			out = append(out, v)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		switch {
+		case Newer(a, b):
+			return -1
+		case Newer(b, a):
+			return 1
+		}
+		return 0
+	})
+	return out, nil
+}
+
+const maxList = 4 << 20
+
+// describe reads and checks the signed description in one release.
+func (c *Client) describe(ctx context.Context, release string) (Manifest, error) {
+	res, err := c.get(ctx, c.base()+"/"+release+Name)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -96,7 +176,7 @@ func (c *Client) Download(ctx context.Context, m Manifest, dst string, progress 
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	res, err := c.get(ctx, "download/v"+m.Version+"/"+m.File)
+	res, err := c.get(ctx, c.base()+"/download/v"+m.Version+"/"+m.File)
 	if err != nil {
 		return err
 	}

@@ -26,8 +26,26 @@ stay as they are.
   to the internal storage from the web page. That replaces the original system, so it makes a
   full backup first and asks before it erases anything.
 
-## What it does
+## Get started
 
+You need an LK IHC Visual Controller V3 and a USB stick of 1 GB or more. The stick is erased.
+
+1. Download [`ihcore.img.xz`](https://github.com/ctih/IHCore/releases/latest/download/ihcore.img.xz).
+   The link always gives the newest version.
+2. Write it to the stick with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on
+   Windows, Mac or Linux: choose *Use custom* and the file as it is, and answer *No* to the
+   question about settings. If Windows then offers to format a disk, click *Cancel*.
+3. Put the stick in the controller and switch its power off and on. The first start takes a
+   little longer, because it reads your project from the controller.
+4. Open the controller's web page and follow the guide: at `http://10.18.93.2` when your
+   computer is connected with the controller's USB cable, or at the address your router
+   gave it.
+
+What is new in each version is on the
+[releases page](https://github.com/ctih/IHCore/releases/latest). Questions and problems:
+[open an issue](https://github.com/ctih/IHCore/issues), without passwords or your project file.
+
+## What it does
 - **Runs your project**: links, function blocks, scenes, long presses, timers and the
   state after a power cut, from the `.vis` project that is already on the controller.
 - **Wired inputs and outputs, IHC Wireless and the RS485 LED dimmer.**

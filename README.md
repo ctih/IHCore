@@ -104,6 +104,17 @@ Both live in [`internal/brand`](internal/brand). Its test names the few other fi
 
 ## Licence
 
-Not decided yet. Until there is a `LICENSE` file, no permission to use or copy the project's
-own code is given. Files that come from other projects keep their own licences, see
-[`THIRD-PARTY.md`](THIRD-PARTY.md).
+Copyright (C) 2026 ctih and the IHCore contributors.
+
+IHCore is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version. It comes **without any warranty**.
+See [`LICENSE`](LICENSE).
+
+In short: use it, change it, share it. If you pass it on, changed or not, the
+people who get it must also get the source code, under the same licence.
+
+This covers everything in this repository, including the photo of the controller, except the
+files that come from or build on other projects. Those keep their own licences, see
+[`THIRD-PARTY.md`](THIRD-PARTY.md). The licence gives no rights to the names and logos of
+others that can be seen on the controller.

@@ -15,6 +15,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"sync"
 	"time"
@@ -212,6 +213,7 @@ func (in *Installer) start(kind string, steps []step) error {
 
 func (in *Installer) run(ctx context.Context, cancel context.CancelFunc, steps []step) {
 	defer cancel()
+	defer sparing()()
 	set := func(i int, state string) {
 		in.mu.Lock()
 		in.job.Steps[i].State = state
@@ -235,6 +237,7 @@ func (in *Installer) run(ctx context.Context, cancel context.CancelFunc, steps [
 			break
 		}
 		set(i, "done")
+		debug.FreeOSMemory()
 	}
 	in.mu.Lock()
 	in.job.State, in.job.Ended, in.cancel = "done", time.Now(), nil
@@ -244,6 +247,18 @@ func (in *Installer) run(ctx context.Context, cancel context.CancelFunc, steps [
 	kind := in.job.Kind
 	in.mu.Unlock()
 	log.Printf("flash: %s finished: %v", kind, err)
+}
+
+// sparing keeps the program small while a job runs. The box has 54 MB for everything,
+// and the kernel needs room for the file system in the flash: once the swap space is
+// full, the box hardly answers any more.
+func sparing() (end func()) {
+	old := debug.SetGCPercent(25)
+	debug.FreeOSMemory()
+	return func() {
+		debug.SetGCPercent(old)
+		debug.FreeOSMemory()
+	}
 }
 
 func safely(f func() error) (err error) {
@@ -556,9 +571,7 @@ func (in *Installer) Install(backupID string, java bool, drivers []string, dry b
 				}
 				if im.part == partSystem {
 					drv.spare += int64(len(b))
-					if !dry {
-						b = nil // 9 MB: read again when it is written
-					}
+					b = nil // 9 MB: read again when it is written
 				}
 				imgs[im.file] = b
 			}

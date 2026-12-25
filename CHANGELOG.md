@@ -3,6 +3,11 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.4.4
+
+- Installing to the internal memory needs much less working memory. Before, the controller
+  could run out of it on the way and become very slow.
+
 ## 0.4.3
 
 - IHCore is free software now, under the GNU General Public License 3.0 or later.

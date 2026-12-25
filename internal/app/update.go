@@ -42,6 +42,7 @@ type updateView struct {
 	UBoot    bool                  `json:"uboot"` // its U-Boot is another one: needs a newly written stick
 	Flash    bool                  `json:"flash"`
 	NoSpare  bool                  `json:"no_spare"`
+	OnSpare  bool                  `json:"on_spare"`          // the installed system did not start, the spare runs
 	Blocked  string                `json:"blocked,omitempty"` // why it can't be installed here
 	Last     flashinst.UpdateState `json:"last"`
 	CanBack  bool                  `json:"can_back"`
@@ -68,6 +69,7 @@ func (a *App) updateView() any {
 	if old := bootedUBoot(); v.Latest != nil && old != "" && (v.New || v.Latest.Version == v.Version) {
 		v.UBoot = v.Latest.UBoot != old
 	}
+	v.OnSpare = a.flash.Sys.BootedFrom != nil && a.flash.Sys.BootedFrom() == "spare"
 	if j := a.flash.Job(); j != nil && j.Kind == "update" {
 		v.Job = j
 	}

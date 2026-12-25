@@ -3,6 +3,11 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.4.5
+
+- The dashboard says when the controller runs from its spare copy, because it could not
+  start from its internal memory.
+
 ## 0.4.4
 
 - Installing to the internal memory needs much less working memory. Before, the controller

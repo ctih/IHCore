@@ -444,6 +444,11 @@
     </div>
   </section>
 
+  <!-- RUNNING FROM THE SPARE COPY: the installed system did not start -->
+  <section class="card" data-tab="" id="sparenote" hidden>
+    <div class="body"><div class="msg warn" style="margin:0" data-i18n="sparenote"></div></div>
+  </section>
+
   <!-- UPDATE AVAILABLE -->
   <section class="card" data-tab="" id="updnote" hidden>
     <div class="body"><div class="actions" style="margin:0"><b id="updnote_t"></b><button id="up_show" data-i18n="up_show">Show</button></div></div>
@@ -868,6 +873,7 @@ const I18N = {
     up_auto:'Look for a new version once a day',up_auto_note:'Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.',
     up_beta:'Also offer beta versions',up_beta_note:'Beta versions come out earlier and are less tested. You are offered the newest version, beta or finished.',
     up_betarun:'This is a beta version. You are offered the next finished version when it is out.',
+    sparenote:'The controller did not start from its internal memory 3 times in a row and runs from the spare copy now. Your project and settings are the same. The next restart tries the internal memory again. If this message comes back, install the newest version under System.',
     up_avail:'Version %v is available',up_install:'Download and install',up_show:'Show',
     up_note:'Project and settings stay. The lights cannot be controlled for one to two minutes while the controller restarts.',
     up_nospare:'There is no spare copy on an SD card or USB stick. If the new version does not start, only a newly written USB stick helps. Put in an SD card first, or go on without.',
@@ -1076,6 +1082,7 @@ const I18N = {
     up_auto:'Søg efter en ny version en gang om dagen',up_auto_note:'Der spørges kun efter versionen; intet om dit hus sendes. En ny version installeres aldrig af sig selv.',
     up_beta:'Tilbyd også betaversioner',up_beta_note:'Betaversioner kommer tidligere og er mindre afprøvet. Du får tilbudt den nyeste version, beta eller færdig.',
     up_betarun:'Dette er en betaversion. Du får tilbudt den næste færdige version, når den er klar.',
+    sparenote:'Controlleren kunne ikke starte fra sin interne hukommelse 3 gange i træk og kører nu fra reservekopien. Dit projekt og dine indstillinger er de samme. Næste genstart prøver den interne hukommelse igen. Hvis beskeden kommer tilbage, så installer den nyeste version under System.',
     up_avail:'Version %v er klar',up_install:'Hent og installer',up_show:'Vis',
     up_note:'Projekt og indstillinger bevares. Lyset kan ikke styres i et til to minutter, mens controlleren genstarter.',
     up_nospare:'Der er ingen reservekopi på et SD-kort eller USB-stik. Hvis den nye version ikke starter, hjælper kun et nyskrevet USB-stik. Sæt et SD-kort i først, eller fortsæt uden.',
@@ -1630,6 +1637,7 @@ function showUpdate(s){
   $('updcard').dataset.tab='system'; $('updcard').hidden=TAB!=='system';
   const offer=s.new&&!run&&!away&&l.state!=='trial';
   $('updnote').dataset.tab=offer?'dashboard':''; $('updnote').hidden=!offer||TAB!=='dashboard';
+  $('sparenote').dataset.tab=s.on_spare?'dashboard':''; $('sparenote').hidden=!s.on_spare||TAB!=='dashboard';
   $('up_now').textContent=t('up_ver').replace('%v',()=>verName(s.version));
   $('up_state').textContent=s.checking?t('up_checking'):!s.checked?t('up_never'):
     (s.error?{none:t('up_none'),signature:t('up_sig')}[s.error]||t('failed')+s.error:s.new?'':t(!s.beta&&s.version.includes('-beta.')?'up_betarun':'up_newest'))+' '+t('up_checked').replace('%t',new Date(s.checked).toLocaleString(locale()));

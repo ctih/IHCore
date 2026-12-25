@@ -697,7 +697,7 @@ func (in *Installer) writeStep(im image, imgs map[string][]byte) step {
 		if !bytes.Equal(got, b) {
 			return errors.New("does not read back as written")
 		}
-		r.detail("%d KB, read back, %d bits repaired", len(b)>>10, ecc.Corrected)
+		r.detail("%d KB, read back, %d bits repaired", (len(b)+1023)>>10, ecc.Corrected)
 		return nil
 	}}
 }

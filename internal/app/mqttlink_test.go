@@ -86,7 +86,7 @@ func TestMQTTSupervisorReconnects(t *testing.T) {
 
 	p := &project.Project{Resources: []project.Resource{{ID: 4, Kind: "dataline_output", Name: "Relay", Addr: 9}}}
 	port := ln.Addr().(*net.TCPAddr).Port
-	cfg := &config.Config{HolidayCountry: "DK", MQTTHost: "127.0.0.1", MQTTPort: port, HADiscoveryPrefix: "homeassistant"}
+	cfg := &config.Config{HolidayCountry: "DK", MQTTEnabled: true, MQTTHost: "127.0.0.1", MQTTPort: port, HADiscoveryPrefix: "homeassistant"}
 	if !cfg.HasMQTT() {
 		t.Fatal("test config should enable MQTT")
 	}
@@ -121,4 +121,16 @@ func TestMQTTSupervisorReconnects(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	t.Fatalf("no reconnect: conns=%d subs=%d", conns, subs)
+}
+
+// Every controller has its own name at the broker.
+func TestClientID(t *testing.T) {
+	for mac, want := range map[string]string{
+		"02:00:00:0a:0b:0c\n": "ihc-controller-0a0b0c", "02:00:00:0a:0b:0d": "ihc-controller-0a0b0d",
+		"": "ihc-controller", "nonsense": "ihc-controller",
+	} {
+		if got := clientIDFor(mac); got != want {
+			t.Errorf("%q: %q, want %q", mac, got, want)
+		}
+	}
 }

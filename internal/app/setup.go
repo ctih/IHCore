@@ -40,11 +40,7 @@ func (a *App) ImportProject() {
 	a.setImport(func(s *importState) { *s = importState{state: importRunning} })
 	go func() {
 		log.Print("project: none yet, reading the internal memory")
-		_, noConf := os.Stat(a.cfgPath)
-		err := a.sources.ImportStock(a.storage, a.importProgress, checkProject)
-		if noConf != nil {
-			dropDefaultLogin(a.cfgPath)
-		}
+		err := a.sources.ImportStock(a.storage, a.importProgress, checkProject, importedConf)
 		switch {
 		case errors.Is(err, projsrc.ErrNoStock), errors.Is(err, projsrc.ErrNoProject):
 			log.Printf("project: %v", err)
@@ -63,17 +59,24 @@ func (a *App) ImportProject() {
 	}()
 }
 
-// dropDefaultLogin: settings of an earlier version may have come along, with the
-// login everybody knows. The guide then asks for a real one.
-func dropDefaultLogin(cfgPath string) {
-	c, err := config.Load(cfgPath)
-	if err != nil || c.WebPass != "admin" {
-		return
+// importedConf goes through the settings of an earlier version that come along with
+// the project. The login everybody knows is dropped: the guide then asks for a real
+// one. Home Assistant stays off until the user turns it on: the settings may be a
+// copy of those of a controller in use, and two of them would both report and
+// switch the same lights.
+func importedConf(b []byte) []byte {
+	c, err := config.Parse(b)
+	if err != nil {
+		log.Printf("project: settings left out: %v", err)
+		return nil
 	}
-	c.WebPass, c.SetupDone = "", false
-	if err := c.Save(cfgPath); err != nil {
-		log.Printf("project: settings: %v", err)
+	if c.WebPass == "admin" {
+		c.WebPass, c.SetupDone = "", false
 	}
+	if c.HasMQTT() {
+		c.MQTTEnabled, c.MQTTAsk = false, true
+	}
+	return c.Bytes()
 }
 
 func (a *App) setImport(fn func(*importState)) {

@@ -55,6 +55,8 @@ type Status struct {
 	HolidayDays    int       `json:"holiday_days"`
 	HolidayUpdated time.Time `json:"holiday_updated"`
 	HolidayToday   string    `json:"holiday_today"`
+
+	USB bool `json:"usb"` // this request came over the USB cable
 }
 
 // SettingsView is the current configuration for the UI, with secrets reduced to
@@ -78,6 +80,8 @@ type SettingsView struct {
 	HolidayEnabled bool   `json:"holiday_enabled"`
 	HolidayCountry string `json:"holiday_country"`
 
+	MQTTEnabled       bool   `json:"mqtt_enabled"`
+	MQTTAsk           bool   `json:"mqtt_ask"` // off because the settings were found in the internal memory
 	MQTTHost          string `json:"mqtt_host"`
 	MQTTPort          int    `json:"mqtt_port"`
 	MQTTUser          string `json:"mqtt_user"`
@@ -121,6 +125,7 @@ type SettingsPatch struct {
 	HolidayEnabled *bool   `json:"holiday_enabled"`
 	HolidayCountry *string `json:"holiday_country"`
 
+	MQTTEnabled       *bool   `json:"mqtt_enabled"`
 	MQTTHost          *string `json:"mqtt_host"`
 	MQTTPort          *int    `json:"mqtt_port"`
 	MQTTUser          *string `json:"mqtt_user"`
@@ -541,12 +546,13 @@ func (s *Server) handleFlash(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleStatus(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	var st Status
 	if s.opt.StatusFn != nil {
 		st = s.opt.StatusFn()
 	}
 	st.Version = s.opt.Version
+	st.USB = contains(usbNets(), localIPFromCtx(r.Context()))
 	st.StartedAt = s.start
 	st.UptimeSeconds = int64(time.Since(s.start).Seconds())
 	wall := st.WallClock
@@ -1212,6 +1218,10 @@ func (s *Server) trusted(ip net.IP) bool {
 	s.mu.Lock()
 	nets := s.auth.trusted
 	s.mu.Unlock()
+	return contains(nets, ip)
+}
+
+func contains(nets []*net.IPNet, ip net.IP) bool {
 	for _, n := range nets {
 		if n.Contains(ip) {
 			return true
@@ -1235,9 +1245,8 @@ func localIPFromCtx(ctx context.Context) net.IP {
 	return net.ParseIP(host)
 }
 
-// buildTrusted builds the no-auth network set: the usb0 interface addresses plus
-// any configured CIDRs. Loopback is always trusted (handled in trusted()).
-func buildTrusted(cidrs []string) []*net.IPNet {
+// usbNets are the controller's own addresses on the USB cable. A variable for tests.
+var usbNets = func() []*net.IPNet {
 	var out []*net.IPNet
 	if ifi, err := net.InterfaceByName("usb0"); err == nil {
 		if addrs, err := ifi.Addrs(); err == nil {
@@ -1252,6 +1261,13 @@ func buildTrusted(cidrs []string) []*net.IPNet {
 			}
 		}
 	}
+	return out
+}
+
+// buildTrusted builds the no-auth network set: the usb0 interface addresses plus
+// any configured CIDRs. Loopback is always trusted (handled in trusted()).
+func buildTrusted(cidrs []string) []*net.IPNet {
+	out := usbNets()
 	for _, c := range cidrs {
 		if _, n, err := net.ParseCIDR(c); err == nil {
 			out = append(out, n)

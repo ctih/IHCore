@@ -327,18 +327,16 @@
   @keyframes ledblink{0%,49.9%{opacity:1}50%,100%{opacity:.16}}
   @keyframes ledhb{0%,100%{opacity:.28}7%{opacity:1}15%{opacity:.4}23%{opacity:1}38%{opacity:.28}}
   @keyframes ledflash{0%{opacity:1}100%{opacity:.16}}
-  /* hover helper tooltip (panel + header LEDs) */
-  .twin .led[data-tip]:hover::before,.minitwin .mled[data-tip]:hover::before{
-    content:attr(data-tip);position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;
-    background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:7px;
-    padding:5px 9px;font-size:12px;line-height:1.2;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none}
-  .twin .led[data-tip]:hover::before{bottom:calc(100% + 10px)}
-  .minitwin .mled[data-tip]:hover::before{top:calc(100% + 10px)}
+  /* tooltip of the LEDs: not inside them, or it would blink with them */
+  #tip{position:fixed;white-space:pre-line;max-width:min(440px,calc(100vw - 12px));background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:7px;
+    padding:6px 10px;font-size:12px;line-height:1.5;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none}
   /* header mini twin */
   .minitwin{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--line);
     border-radius:999px;background:var(--panel2);cursor:pointer;transition:border-color .15s ease}
   .minitwin:hover{border-color:var(--accent)}
-  .minitwin .mled{position:relative;width:9px;height:9px;border-radius:50%;background:var(--lc);opacity:.22;transition:opacity .2s ease}
+  .minitwin svg{width:13px;height:13px;margin-left:2px;fill:none;stroke:var(--fg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .minitwin svg[hidden]{display:none}
+  .minitwin .mled{width:9px;height:9px;border-radius:50%;background:var(--lc);opacity:.22;transition:opacity .2s ease}
   .minitwin .mled.lit{box-shadow:0 0 6px var(--lc)}
   .minitwin .mled.on{opacity:1}
   .minitwin .mled.green{--lc:#36e07a} .minitwin .mled.red{--lc:#ff5a5a} .minitwin .mled.blue{--lc:#49a6ff}
@@ -359,10 +357,11 @@
   <span class="logo">{{LOGO}}</span>
   <h1>{{BRAND}}</h1>
   <span class="ver" id="ver">—</span>
-  <span class="minitwin" id="minitwin" title="Controller status">
+  <span class="minitwin" id="minitwin">
     <span class="mled green" id="mini-green"></span>
     <span class="mled red" id="mini-red"></span>
     <span class="mled blue" id="mini-blue"></span>
+    <svg id="mini-usb" viewBox="0 0 24 24" role="img" hidden><path d="M12 18V3M9.5 5.5 12 2.5l2.5 3M12 15l-5-3V9.5M12 13l5-3V7.5"/><circle cx="12" cy="20" r="2"/><circle cx="7" cy="8" r="1"/><path d="M16 5.5h2v2h-2z"/></svg>
   </span>
   <span class="spacer"></span>
   <span class="clock" id="clock">—</span>
@@ -392,7 +391,7 @@
         <div id="gd_net"></div></div>
       <div data-step="proj"><h3 data-i18n="gd_proj_h">Project</h3><p id="gd_proj_p" role="status"></p><div id="gd_src"></div></div>
       <div data-step="stick"><h3 data-i18n="stk_title">USB stick</h3><p data-i18n="stk_guide">The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes a minute or two.</p><div id="gd_stk"></div></div>
-      <div data-step="end"><h3 data-i18n="gd_end_h">Ready</h3><p id="gd_end_p"></p></div>
+      <div data-step="end"><h3 data-i18n="gd_end_h">Ready</h3><p id="gd_end_p"></p><p id="gd_end_ha" data-i18n="ha_ask" hidden></p></div>
       <div class="gd-nav"><button class="sec" id="gd_back" data-i18n="gd_back">Back</button><span class="msg err" id="gd_msg"></span><span class="spacer"></span><button id="gd_next" data-i18n="gd_next">Next</button></div>
     </div></div>
   </div>
@@ -448,6 +447,11 @@
   <!-- UPDATE AVAILABLE -->
   <section class="card" data-tab="" id="updnote" hidden>
     <div class="body"><div class="actions" style="margin:0"><b id="updnote_t"></b><button id="up_show" data-i18n="up_show">Show</button></div></div>
+  </section>
+
+  <!-- HOME ASSISTANT IS OFF: its settings came with the project -->
+  <section class="card" data-tab="" id="hanote" hidden>
+    <div class="body"><p style="margin:0 0 10px" data-i18n="ha_ask"></p><div class="actions" style="margin:0"><button id="ha_show" data-i18n="ha_show">Home Assistant settings</button></div></div>
   </section>
 
   <section class="card" data-tab="dashboard">
@@ -624,6 +628,8 @@
   <section class="card" data-tab="ha">
     <h2 data-i18n="homeassistant">Home Assistant (MQTT)</h2>
     <div class="body">
+      <div class="msg warn" id="ha_ask" data-i18n="ha_ask" style="margin-bottom:10px" hidden></div>
+      <div class="frow"><label class="switch" for="mqtt_enabled"><input type="checkbox" id="mqtt_enabled"><span class="track"></span></label><span data-i18n="mqtt_on">Connect to Home Assistant</span></div>
       <div class="frow"><label for="mqtt_host" data-i18n="mqtt_host">Broker host</label><input type="text" id="mqtt_host" data-i18n-ph="mqtt_host_ph" placeholder="blank = disabled"></div>
       <div class="frow"><label for="mqtt_port" data-i18n="mqtt_port">Port</label><input type="number" id="mqtt_port"></div>
       <div class="frow"><label for="mqtt_user" data-i18n="user">User</label><input type="text" id="mqtt_user"></div>
@@ -887,6 +893,8 @@ const I18N = {
     time:'Time (NTP)',ntp_enable:'Sync clock over the internet',ntp_servers:'Servers',
     holiday:'Holiday calendar',holiday_enable:'Set the holiday flag on public holidays',country:'Country',
     update_now:'Update now',date:'Date',day:'Day',holiday_name:'Holiday',
+    mqtt_on:'Connect to Home Assistant',ha_show:'Home Assistant settings',usb_tip:'Connected over the USB cable',
+    ha_ask:'The Home Assistant settings came with your project from the internal memory. The connection is off, so that two controllers never report and switch the same lights. Turn it on under Home Assistant if no other controller uses these settings.',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker host',mqtt_port:'Port',user:'User',
     use_tls:'Use TLS',discovery_prefix:'Discovery prefix',device_name:'Device name',
     nn_title:'Name in the network',nn_note:'With automatic addresses (DHCP) the controller gives your router this name. Most routers then let you open this page by its name.',
@@ -1091,6 +1099,8 @@ const I18N = {
     time:'Tid (NTP)',ntp_enable:'Synkronisér uret via internettet',ntp_servers:'Servere',
     holiday:'Helligdagskalender',holiday_enable:'Sæt helligdagsflaget på helligdage',country:'Land',
     update_now:'Opdatér nu',date:'Dato',day:'Dag',holiday_name:'Helligdag',
+    mqtt_on:'Forbind til Home Assistant',ha_show:'Indstillinger for Home Assistant',usb_tip:'Forbundet via USB-kablet',
+    ha_ask:'Indstillingerne til Home Assistant fulgte med dit projekt fra den interne hukommelse. Forbindelsen er slået fra, så to controllere aldrig melder og styrer de samme lamper. Slå den til under Home Assistant, hvis ingen anden controller bruger disse indstillinger.',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker-vært',mqtt_port:'Port',user:'Bruger',
     use_tls:'Brug TLS',discovery_prefix:'Discovery-præfiks',device_name:'Enhedsnavn',
     nn_title:'Navn på netværket',nn_note:'Med automatiske adresser (DHCP) giver controlleren din router dette navn. De fleste routere lader dig så åbne denne side med navnet.',
@@ -1253,7 +1263,8 @@ function applyLang(){
   // in the new language (feed re-localizes itself each poll).
   wlCardSig = '';
   if (typeof TAB !== 'undefined' && TAB === 'wireless') loadWireless();
-  if (typeof TAB !== 'undefined' && TAB === 'dashboard') { loadMetrics(); loadLeds(); }
+  if (typeof TAB !== 'undefined' && TAB === 'dashboard') loadMetrics();
+  loadLeds();
   if (typeof projData !== 'undefined' && projData) renderProjTree();
   if (typeof ctlData !== 'undefined' && ctlData) { ctlSig=null; loadOutputs(); }
   if (typeof haData !== 'undefined' && haData) renderHAList();
@@ -1315,6 +1326,7 @@ async function loadStatus(){
   try{
     const st = await getJSON('api/status');
     $('ver').textContent = st.version ? 'v'+st.version : '';
+    overUSB = !!st.usb; $('mini-usb').toggleAttribute('hidden',!overUSB); miniTip();
     $('uptime').textContent = fmtUptime(st.uptime_seconds);
     $('project').textContent = st.project || '—';
     $('resources').textContent = st.resources || 0;
@@ -1367,19 +1379,41 @@ const TWIN_JUMP={green:'system',red:'wireless',blue:'wireless'};
 function twinEffectClass(eff){
   return {on:'on lit',blink:'blink lit',fast:'fast lit',heartbeat:'heartbeat lit'}[eff]||'';
 }
-function applyLed(el,base,id,o){
-  if(!el) return;
+const ledText=(id,o)=>t(TWIN_LABEL[id])+' · '+t('ledfn_'+(o.fn||'off'));
+function applyLed(el,base,o){
   const eff=(o.effect&&o.effect!=='off') ? ' '+twinEffectClass(o.effect) : '';
   el.className=base+eff;
-  el.setAttribute('data-tip', t(TWIN_LABEL[id])+' · '+t('ledfn_'+(o.fn||'off')));
 }
+// The header shows one text for all of it: the LEDs are too small to aim at.
+let ledNow={}, overUSB=false;
+function miniTip(){
+  setTip($('minitwin'), TWIN_LEDS.map(id=>ledText(id,ledNow[id]||{})).concat(overUSB?[t('usb_tip')]:[]).join('\n'));
+}
+let tipFor=null;
+function setTip(el,text){
+  el.dataset.tip=text; el.setAttribute('aria-label',text.replace(/\n/g,', '));
+  if(tipFor===el) showTip(el);
+}
+function showTip(el){
+  tipFor=el; let b=$('tip');
+  if(!el){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('div'); b.id='tip'; document.body.appendChild(b); }
+  b.style.left='0'; b.textContent=el.dataset.tip; // measured from the left edge, or it wraps too early
+  const r=el.getBoundingClientRect(), w=b.offsetWidth, h=b.offsetHeight, below=r.bottom+8;
+  b.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';
+  b.style.top=(below+h>innerHeight?r.top-h-8:below)+'px';
+}
+document.addEventListener('mouseover',e=>{ const el=e.target.closest('[data-tip]'); if(el!==tipFor) showTip(el); });
+document.addEventListener('scroll',()=>showTip(null),true);
 async function loadLeds(){
   let d; try{ d=await getJSON('api/leds'); }catch(e){ return; }
   TWIN_LEDS.forEach(id=>{
     const o=d[id]||{};
-    applyLed($('led-'+id), 'led '+id, id, o);   // dashboard panel
-    applyLed($('mini-'+id),'mled '+id, id, o);  // header mini
+    applyLed($('led-'+id), 'led '+id, o);   // dashboard panel
+    applyLed($('mini-'+id),'mled '+id, o);  // header mini
+    setTip($('led-'+id), ledText(id,o));
   });
+  ledNow=d; miniTip();
 }
 // Briefly flash the blue "antenna" LED (panel + header) to mirror the physical
 // blink on an RF telegram — but only when blue isn't already driven by a steady effect.
@@ -1393,6 +1427,7 @@ function flashTwin(){
 }
 TWIN_LEDS.forEach(id=>{ const el=$('led-'+id); if(el) el.addEventListener('click',()=>showTab(TWIN_JUMP[id])); });
 (function(){ const m=$('minitwin'); if(m) m.addEventListener('click',()=>showTab('dashboard')); })();
+$('ha_show').addEventListener('click',()=>showTab('ha'));
 
 
 /* ---------- project ---------- */
@@ -1957,6 +1992,8 @@ async function loadSettings(){
     const s = await getJSON('api/settings');
     $('ntp_enabled').checked = s.ntp_enabled; $('ntp_servers').value = s.ntp_servers||'';
     $('holiday_enabled').checked = s.holiday_enabled; if (s.holiday_country) $('country').value = s.holiday_country;
+    $('mqtt_enabled').checked = s.mqtt_enabled; $('ha_ask').hidden = !s.mqtt_ask;
+    $('hanote').dataset.tab = s.mqtt_ask?'dashboard':''; $('hanote').hidden = !s.mqtt_ask||TAB!=='dashboard';
     $('mqtt_host').value = s.mqtt_host||''; $('mqtt_port').value = s.mqtt_port||1883;
     $('mqtt_user').value = s.mqtt_user||''; $('mqtt_tls').checked = s.mqtt_tls;
     $('mqtt_pass').placeholder = s.mqtt_pass_set ? '••••••••' : t('keepblank');
@@ -1978,7 +2015,7 @@ $('net_name').addEventListener('input',showName);
 const PATCH = {
   ntp: ()=>({ntp_enabled:$('ntp_enabled').checked, ntp_servers:$('ntp_servers').value}),
   holiday: ()=>({holiday_enabled:$('holiday_enabled').checked, holiday_country:$('country').value}),
-  mqtt: ()=>({mqtt_host:$('mqtt_host').value, mqtt_port:parseInt($('mqtt_port').value||'1883',10),
+  mqtt: ()=>({mqtt_enabled:$('mqtt_enabled').checked, mqtt_host:$('mqtt_host').value, mqtt_port:parseInt($('mqtt_port').value||'1883',10),
     mqtt_user:$('mqtt_user').value, mqtt_tls:$('mqtt_tls').checked,
     ha_discovery_prefix:$('ha_discovery_prefix').value, ha_device_name:$('ha_device_name').value, ...pw('mqtt_pass')}),
   name: ()=>({net_name:$('net_name').value.trim()}),
@@ -2710,6 +2747,7 @@ function gdShow(i){
     const text=t(gd.stick?'gd_end_p':'gd_end_p2'); $('gd_end_p').textContent=text;
     getJSON('api/setup').then(s=>{ if(!s.project.loaded && !['running','done'].includes(s.project.import)) $('gd_end_p').textContent=t('gd_end_none')+' '+(gd.stick?text:''); }).catch(()=>{});
   }
+  if(step==='end') getJSON('api/settings').then(s=>{ $('gd_end_ha').hidden=!s.mqtt_ask; }).catch(()=>{});
   if(step==='stick'){ $('gd_stk').appendChild($('stk')); loadStick(); }
   if(step==='proj'){ $('gd_src').appendChild($('proj_src')); loadSources(); gdProject(); }
   const f=document.querySelector('#guide [data-step="'+step+'"] input[type=password]'); if(f) f.focus();
@@ -2780,7 +2818,7 @@ loadSSH(); loadStick(); loadUpdate();
 loadStatus(); loadSettings(); loadMetrics(); loadHolidays(); loadLeds(); loadFirmware();
 startEvents();
 setInterval(loadStatus,10000);
-setInterval(()=>{ if(TAB==='dashboard'){ loadMetrics(); loadLeds(); } },5000);
+setInterval(()=>{ loadLeds(); if(TAB==='dashboard') loadMetrics(); },5000);
 setInterval(()=>{ if(TAB==='network') liveAdapters(); },5000);
 setInterval(()=>{ if(TAB==='network') loadAdapters(); },30000);
 setInterval(refreshLogs,5000);

@@ -2,7 +2,11 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"log"
+	"net"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -128,13 +132,30 @@ func (a *App) superviseMQTT(stop <-chan struct{}) {
 	}
 }
 
+// mqttClientID is this controller's name at the broker. A broker disconnects the
+// older of two connections with the same name, so every controller has its own: the
+// end of the address of its built-in network port.
+func mqttClientID() string {
+	b, _ := os.ReadFile("/sys/class/net/eth0/address")
+	return clientIDFor(string(b))
+}
+
+func clientIDFor(mac string) string {
+	const name = "ihc-controller"
+	hw, err := net.ParseMAC(strings.TrimSpace(mac))
+	if err != nil || len(hw) != 6 {
+		return name
+	}
+	return fmt.Sprintf("%s-%x", name, []byte(hw[3:]))
+}
+
 // connectMQTT dials the broker once and attaches (or builds) the HA bridge.
 func (a *App) connectMQTT() error {
 	a.mu.Lock()
 	opts := mqtt.Options{
 		Host: a.cfg.MQTTHost, Port: a.cfg.MQTTPort,
 		Username: a.cfg.MQTTUser, Password: a.cfg.MQTTPass,
-		TLS: a.cfg.MQTTTLS, ClientID: "ihc-controller",
+		TLS: a.cfg.MQTTTLS, ClientID: mqttClientID(),
 	}
 	prefix, devName := a.cfg.HADiscoveryPrefix, a.cfg.HADeviceName
 	exclude := a.cfg.HAExcludeSet()

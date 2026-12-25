@@ -451,3 +451,20 @@ func TestStick(t *testing.T) {
 		}
 	}
 }
+
+// The page shows when it is used over the USB cable.
+func TestStatusUSB(t *testing.T) {
+	old := usbNets
+	defer func() { usbNets = old }()
+	usbNets = func() []*net.IPNet {
+		return []*net.IPNet{{IP: net.IPv4(10, 18, 93, 2), Mask: net.CIDRMask(32, 32)}}
+	}
+	srv := New(Options{User: "a", Pass: "b", TrustedCIDRs: []string{"192.168.1.0/24"}})
+	for ip, want := range map[string]bool{"10.18.93.2": true, "192.168.1.5": false, "127.0.0.1": false} {
+		var st Status
+		decode(t, serve(srv, "GET", "/api/status", ip, ""), &st)
+		if st.USB != want {
+			t.Errorf("%s: %v", ip, st.USB)
+		}
+	}
+}

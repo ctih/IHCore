@@ -36,6 +36,7 @@ const (
 
 	storage   = "utcs/controller/storage/" // in the stock system's userFS
 	projectGz = "ihcproject.gz"
+	confFile  = "ihc.conf"
 )
 
 // Source is one project that can be loaded.
@@ -241,8 +242,9 @@ func leaveOut(name string) bool {
 // ImportStock copies the stock system's project and settings (users, time, and the
 // settings of an earlier IHCore on the stock system) to dst. Files that are
 // already there stay as they are. The project comes last: when it is there, the
-// import is complete. check is asked before the project is stored.
-func (f *Finder) ImportStock(dst string, p nand.Progress, check func(xml []byte) error) error {
+// import is complete. check is asked before the project is stored. conf changes the
+// settings of an earlier IHCore before they are stored; nil leaves them out.
+func (f *Finder) ImportStock(dst string, p nand.Progress, check func(xml []byte) error, conf func([]byte) []byte) error {
 	if f.OpenFlash == nil {
 		return ErrNoStock
 	}
@@ -263,7 +265,13 @@ func (f *Finder) ImportStock(dst string, p nand.Progress, check func(xml []byte)
 			gz = buf.Bytes()
 			return nil
 		}
-		return putNew(filepath.Join(dst, filepath.FromSlash(name)), buf.Bytes(), e.Mode)
+		b := buf.Bytes()
+		if name == confFile {
+			if b = conf(b); b == nil {
+				return nil
+			}
+		}
+		return putNew(filepath.Join(dst, filepath.FromSlash(name)), b, e.Mode)
 	})
 	if err != nil {
 		return err

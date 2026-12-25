@@ -24,11 +24,13 @@ type Config struct {
 	OpenAPIPass     string
 
 	// MQTT broker (northbound, e.g. Home Assistant Mosquitto)
-	MQTTHost string
-	MQTTPort int
-	MQTTUser string
-	MQTTPass string
-	MQTTTLS  bool
+	MQTTEnabled bool // connect, if there is a host
+	MQTTAsk     bool // off because the settings were found in the internal memory: the web page tells
+	MQTTHost    string
+	MQTTPort    int
+	MQTTUser    string
+	MQTTPass    string
+	MQTTTLS     bool
 
 	// Home Assistant discovery
 	HADiscoveryPrefix string
@@ -105,6 +107,7 @@ func ValidName(s string) bool {
 func Default() *Config {
 	return &Config{
 		OpenAPIEndpoint:   "https://192.168.1.10/ws/OpenAPIService",
+		MQTTEnabled:       true,
 		MQTTPort:          1883,
 		HADiscoveryPrefix: "homeassistant",
 		HADeviceName:      "IHC Controller",
@@ -139,7 +142,11 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Parse(b)
+}
 
+// Parse reads the content of a config file.
+func Parse(b []byte) (*Config, error) {
 	c := beforeGuide()
 	if hasKey(b, "setup.done") {
 		c = Default()
@@ -165,6 +172,10 @@ func Load(path string) (*Config, error) {
 			c.OpenAPIUser = val
 		case "openapi.pass":
 			c.OpenAPIPass = val
+		case "mqtt.enabled":
+			c.MQTTEnabled = parseBool(val)
+		case "mqtt.ask":
+			c.MQTTAsk = parseBool(val)
 		case "mqtt.host":
 			c.MQTTHost = val
 		case "mqtt.port":
@@ -267,10 +278,8 @@ func Load(path string) (*Config, error) {
 	return c, nil
 }
 
-// Save writes the config back to path atomically (temp file + rename), so a
-// crash mid-write never leaves a truncated config. The format round-trips through
-// Load.
-func (c *Config) Save(path string) error {
+// Bytes is the content of the config file. The format round-trips through Parse.
+func (c *Config) Bytes() []byte {
 	var b strings.Builder
 	b.WriteString("# IHC firmware configuration — managed by the web UI.\n")
 	b.WriteString("# Hand edits are fine but are overwritten when a setting is saved.\n\n")
@@ -304,6 +313,8 @@ func (c *Config) Save(path string) error {
 	w("holiday.country", c.HolidayCountry)
 
 	b.WriteString("\n# Home Assistant / MQTT northbound\n")
+	wb("mqtt.enabled", c.MQTTEnabled)
+	wb("mqtt.ask", c.MQTTAsk)
 	w("mqtt.host", c.MQTTHost)
 	w("mqtt.port", strconv.Itoa(c.MQTTPort))
 	w("mqtt.user", c.MQTTUser)
@@ -340,12 +351,17 @@ func (c *Config) Save(path string) error {
 	w("openapi.endpoint", c.OpenAPIEndpoint)
 	w("openapi.user", c.OpenAPIUser)
 	w("openapi.pass", c.OpenAPIPass)
+	return []byte(b.String())
+}
 
+// Save writes the config back to path atomically (temp file + rename), so a
+// crash mid-write never leaves a truncated config.
+func (c *Config) Save(path string) error {
 	tmp := path + ".tmp"
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
+	if err := os.WriteFile(tmp, c.Bytes(), 0o644); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
@@ -375,8 +391,11 @@ func (c *Config) HasOpenAPICreds() bool {
 		!strings.HasPrefix(c.OpenAPIUser, "<") && !strings.HasPrefix(c.OpenAPIPass, "<")
 }
 
-// HasMQTT reports whether an MQTT broker host has been configured.
-func (c *Config) HasMQTT() bool {
+// HasMQTT reports whether to connect to an MQTT broker.
+func (c *Config) HasMQTT() bool { return c.MQTTEnabled && c.HasMQTTHost() }
+
+// HasMQTTHost reports whether a broker has been configured, in use or not.
+func (c *Config) HasMQTTHost() bool {
 	return c.MQTTHost != "" && !strings.HasPrefix(c.MQTTHost, "<")
 }
 

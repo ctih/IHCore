@@ -38,6 +38,7 @@ holiday.enabled  = false
 holiday.country  = DK              # ISO 3166-1 alpha-2: DK | SE | DE | NO
 
 # ===== Home Assistant / MQTT northbound ====================================
+mqtt.enabled     = true            # false = keep the settings, but do not connect
 mqtt.host        =                 # blank = northbound idle
 mqtt.port        = 1883
 mqtt.user        =

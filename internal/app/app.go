@@ -434,6 +434,7 @@ func (a *App) settingsView() web.SettingsView {
 		WiFiGateway: c.WiFiGateway, WiFiDNS: c.WiFiDNS, NetDisableEth0: c.NetDisableEth0, NetName: c.NetName,
 		NTPEnabled: c.NTPEnabled, NTPServers: c.NTPServers,
 		HolidayEnabled: c.HolidayEnabled, HolidayCountry: c.HolidayCountry,
+		MQTTEnabled: c.MQTTEnabled, MQTTAsk: c.MQTTAsk,
 		MQTTHost: c.MQTTHost, MQTTPort: c.MQTTPort, MQTTUser: c.MQTTUser,
 		MQTTPassSet: c.MQTTPass != "", MQTTTLS: c.MQTTTLS,
 		HADiscoveryPrefix: c.HADiscoveryPrefix, HADeviceName: c.HADeviceName,
@@ -474,6 +475,10 @@ func (a *App) applySettings(p web.SettingsPatch) (web.ApplyResult, error) {
 	holChg = setB(&c.HolidayEnabled, p.HolidayEnabled) || holChg
 	holChg = setUpper(&c.HolidayCountry, p.HolidayCountry) || holChg
 
+	if p.MQTTEnabled != nil {
+		c.MQTTAsk = false // the user has decided
+	}
+	mqttChg = setB(&c.MQTTEnabled, p.MQTTEnabled) || mqttChg
 	mqttChg = setS(&c.MQTTHost, p.MQTTHost) || mqttChg
 	mqttChg = setI(&c.MQTTPort, p.MQTTPort) || mqttChg
 	mqttChg = setS(&c.MQTTUser, p.MQTTUser) || mqttChg

@@ -88,6 +88,8 @@ func flash(t *testing.T, files map[string]string) func() (nand.Dev, error) {
 
 func ok([]byte) error { return nil }
 
+func same(b []byte) []byte { return b }
+
 func TestImportStock(t *testing.T) {
 	st := "utcs/controller/storage/"
 	f := &Finder{OpenFlash: flash(t, map[string]string{
@@ -110,7 +112,7 @@ func TestImportStock(t *testing.T) {
 			t.Errorf("check got %q", b)
 		}
 		return nil
-	}); err != nil {
+	}, same); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -138,6 +140,30 @@ func TestImportStock(t *testing.T) {
 	}
 }
 
+// The settings are changed before they are stored, or left out.
+func TestImportSettings(t *testing.T) {
+	st := "utcs/controller/storage/"
+	f := &Finder{OpenFlash: flash(t, map[string]string{st + "ihcproject.gz": string(gz(xmlDoc)), st + "ihc.conf": "old"})}
+	for _, want := range []string{"new", ""} {
+		dst := t.TempDir()
+		if err := f.ImportStock(dst, nil, ok, func(b []byte) []byte {
+			if string(b) != "old" {
+				t.Errorf("got %q", b)
+			}
+			if want == "" {
+				return nil
+			}
+			return []byte(want)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(dst, "ihc.conf"))
+		if string(b) != want || (err != nil) != (want == "") {
+			t.Errorf("%q, %v; want %q", b, err, want)
+		}
+	}
+}
+
 func TestImportRefusals(t *testing.T) {
 	st := "utcs/controller/storage/"
 	for name, c := range map[string]struct {
@@ -151,7 +177,7 @@ func TestImportRefusals(t *testing.T) {
 		"not a project":   {&Finder{OpenFlash: flash(t, map[string]string{st + "ihcproject.gz": string(gz("x"))})}, func([]byte) error { return errors.New("no") }, nil},
 	} {
 		dst := t.TempDir()
-		err := c.f.ImportStock(dst, nil, c.check)
+		err := c.f.ImportStock(dst, nil, c.check, same)
 		if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -218,7 +244,7 @@ func TestRealBackup(t *testing.T) {
 			t.Logf("%d resources, %d programs", len(p.Resources), len(p.Programs))
 		}
 		return err
-	}); err != nil {
+	}, same); err != nil {
 		t.Fatal(err)
 	}
 	es, _ := os.ReadDir(dst)

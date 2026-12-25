@@ -3,6 +3,15 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.4.1
+
+- Home Assistant settings that come with the project from the internal memory are switched
+  off until you turn them on. Before, a second controller with the same settings pushed the
+  first one off Home Assistant.
+- Every controller has its own name at the MQTT broker.
+- The text of the status lights at the top is readable again, and a USB sign shows when you
+  are connected over the USB cable.
+
 ## 0.4.0
 
 - First version with a ready-made image for a USB stick: write it, start the controller

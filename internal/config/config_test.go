@@ -19,6 +19,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.WiFiDNS = "1.1.1.1"
 	c.NetDisableEth0 = true
 	c.NetName = "Summer-house2"
+	c.MQTTEnabled, c.MQTTAsk = false, true
 	c.MQTTHost = "192.168.1.10"
 	c.MQTTPort = 8883
 	c.MQTTUser = "ha"

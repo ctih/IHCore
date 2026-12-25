@@ -150,19 +150,42 @@ func TestNetName(t *testing.T) {
 	}
 }
 
-func TestDropDefaultLogin(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "ihc.conf")
+func TestImportedConf(t *testing.T) {
 	for pass, want := range map[string]string{"admin": "", "a real one": "a real one"} {
-		if err := os.WriteFile(f, []byte("web.user = admin\nweb.pass = "+pass+"\nmqtt.host = ha\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		dropDefaultLogin(f)
-		c, err := config.Load(f)
-		if err != nil || c.WebPass != want || c.SetupDone != (want != "") || c.MQTTHost != "ha" {
+		c, err := config.Parse(importedConf([]byte("web.user = admin\nweb.pass = " + pass + "\nmqtt.host = ha\nmqtt.pass = x\n")))
+		if err != nil || c.WebPass != want || c.SetupDone != (want != "") {
 			t.Errorf("%s: %+v, %v", pass, c, err)
 		}
+		// Kept, but not in use before the user says so.
+		if c.MQTTHost != "ha" || c.MQTTPass != "x" || c.HasMQTT() || !c.MQTTAsk {
+			t.Errorf("%s: MQTT %+v", pass, c)
+		}
 	}
-	dropDefaultLogin(filepath.Join(t.TempDir(), "none"))
+	if c, err := config.Parse(importedConf([]byte("ntp.enabled = true\n"))); err != nil || !c.MQTTEnabled || c.MQTTAsk {
+		t.Errorf("without a broker: %+v, %v", c, err)
+	}
+	if b := importedConf([]byte("damaged")); b != nil {
+		t.Errorf("damaged: %q", b)
+	}
+}
+
+// Turning Home Assistant on, or deciding against it, ends the question.
+func TestMQTTAsk(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		a, dir := newApp(t)
+		a.cfg.MQTTHost, a.cfg.MQTTEnabled, a.cfg.MQTTAsk = "ha", false, true
+		name := "x"
+		if _, err := a.applySettings(web.SettingsPatch{NetName: &name}); err != nil || !a.settingsView().MQTTAsk {
+			t.Errorf("another setting answered the question, %v", err)
+		}
+		if _, err := a.applySettings(web.SettingsPatch{MQTTEnabled: &on}); err != nil {
+			t.Fatal(err)
+		}
+		c, err := config.Load(filepath.Join(dir, "ihc.conf"))
+		if err != nil || c.HasMQTT() != on || c.MQTTAsk || a.settingsView().MQTTAsk {
+			t.Errorf("%v: %+v, %v", on, c, err)
+		}
+	}
 }
 
 func TestSSHKeyLine(t *testing.T) {

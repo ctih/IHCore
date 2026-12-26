@@ -278,6 +278,7 @@ const manifestName = "backup.json"
 // Manifest describes a backup directory. It is written last, so a directory
 // without one is an unfinished backup.
 type Manifest struct {
+	Name      string       `json:"name,omitempty"` // the user's
 	Created   time.Time    `json:"created"`
 	Version   string       `json:"version"`
 	Installed bool         `json:"installed"` // 6.18 was already in the flash
@@ -342,14 +343,17 @@ func (in *Installer) backup(id string) (Manifest, error) {
 	return Manifest{}, fmt.Errorf("no backup %q", id)
 }
 
-// Backup copies all stock partitions, with OOB, to a target.
-func (in *Installer) Backup(target string) error {
+// Backup copies all stock partitions, with OOB, to a target. name may be empty.
+func (in *Installer) Backup(target, name string) error {
 	t, err := in.target(target)
 	if err != nil {
 		return err
 	}
-	m := Manifest{Created: time.Now().UTC(), Version: in.Version}
-	m.Dir = filepath.Join(t.Dir, backupDir, m.Created.Format("20060102-150405"))
+	if name, err = cleanName(name); err != nil {
+		return err
+	}
+	m := Manifest{Name: name, Created: time.Now().UTC(), Version: in.Version}
+	m.Dir = filepath.Join(t.Dir, backupDir, m.folder())
 	steps := []step{{name: "Check free space", run: func(_ context.Context, r *reporter) error {
 		var need int64
 		for _, p := range stockParts {
@@ -382,8 +386,8 @@ func (in *Installer) Backup(target string) error {
 		if err := in.verify(ctx, r, m); err != nil {
 			return err
 		}
-		b, _ := json.MarshalIndent(m, "", "  ")
-		return writeFileSync(filepath.Join(m.Dir, manifestName), b)
+		r.detail("all checksums match, folder %s/%s", backupDir, m.folder())
+		return m.save()
 	}})
 	return in.start("backup", steps)
 }

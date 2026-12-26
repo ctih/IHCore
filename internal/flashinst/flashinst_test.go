@@ -181,7 +181,7 @@ func (b *box) do(err error) error {
 
 func (b *box) backup() string {
 	b.t.Helper()
-	if err := b.do(b.in.Backup("sd")); err != nil {
+	if err := b.do(b.in.Backup("sd", "")); err != nil {
 		b.t.Fatal(err)
 	}
 	bs := b.in.Backups()
@@ -393,10 +393,10 @@ func TestBackupRefusals(t *testing.T) {
 	t.Parallel()
 	b := newBox(t)
 	b.in.Sys.Targets = func() []Target { return []Target{{ID: "sd", Name: "SD card", Dir: b.sd, Free: 50 << 20}} }
-	if err := b.do(b.in.Backup("sd")); err == nil {
+	if err := b.do(b.in.Backup("sd", "")); err == nil {
 		t.Error("backup on a full card accepted")
 	}
-	if err := b.do(b.in.Backup("usb")); err == nil {
+	if err := b.do(b.in.Backup("usb", "")); err == nil {
 		t.Error("backup without a target accepted")
 	}
 	if n := len(b.in.Backups()); n != 0 {

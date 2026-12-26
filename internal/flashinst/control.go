@@ -12,6 +12,7 @@ import (
 
 // State is what the web page shows.
 type State struct {
+	Version    string     `json:"version"`
 	Ready      bool       `json:"ready"` // started from the stick, partitions known
 	BootedFrom string     `json:"booted_from"`
 	Installed  bool       `json:"installed"`
@@ -26,7 +27,7 @@ type State struct {
 
 // State reads the current situation.
 func (in *Installer) State() State {
-	s := State{BootedFrom: in.Sys.BootedFrom(), Job: in.Job(), Targets: []Target{}, Backups: []Manifest{}}
+	s := State{Version: in.Version, BootedFrom: in.Sys.BootedFrom(), Job: in.Job(), Targets: []Target{}, Backups: []Manifest{}}
 	if env, err := in.Sys.EnvGet(); err == nil {
 		s.Installed = env["ihc_flash"] == "1"
 	}
@@ -51,9 +52,10 @@ func (in *Installer) haveJava() bool {
 
 // Request is one command from the web page or the command line.
 type Request struct {
-	Action string `json:"action"` // backup, java, check, install, restore, stick, restart, cancel
+	Action string `json:"action"` // backup, rename, java, check, install, restore, stick, restart, cancel
 	Target string `json:"target"` // backup: where to; stick: "start" or "spare"
-	Backup string `json:"backup"` // check, install, restore: which one
+	Backup string `json:"backup"` // rename, check, install, restore: which one
+	Name   string `json:"name"`   // backup, rename: the user's name for it
 	Java   bool   `json:"java"`   // check, install: include stock Java
 	// check, install: drivers to copy to the internal flash
 	Drivers []string `json:"drivers"`
@@ -69,7 +71,9 @@ func (in *Installer) Do(r Request) error {
 	}
 	switch r.Action {
 	case "backup":
-		return in.Backup(r.Target)
+		return in.Backup(r.Target, r.Name)
+	case "rename":
+		return in.Rename(r.Backup, r.Name)
 	case "java":
 		return in.FetchJava()
 	case "check":
@@ -89,7 +93,8 @@ func (in *Installer) Do(r Request) error {
 }
 
 const usage = `ihcflash status
-ihcflash backup <sd|usb>
+ihcflash backup <sd|usb> ["name=NAME"]
+ihcflash rename <backup> "name=NAME"
 ihcflash java                               fetch the stock Java files
 ihcflash check   <backup> [java] [driver=NAME ...]           dry run, writes nothing
 ihcflash install <backup> [java] [driver=NAME ...] --erase   overwrites the internal flash
@@ -121,7 +126,7 @@ func (in *Installer) CLI(args []string, out io.Writer) int {
 			fmt.Fprintf(out, "target %s: %s, %d MB free\n", t.ID, t.Name, t.Free>>20)
 		}
 		for _, b := range s.Backups {
-			fmt.Fprintf(out, "backup %s: %s, %d partitions, installed=%v\n", b.ID, b.Created.Format(time.RFC3339), len(b.Parts), b.Installed)
+			fmt.Fprintf(out, "backup %s: %q %s, %d partitions, installed=%v\n", b.ID, b.Name, b.Created.Format(time.RFC3339), len(b.Parts), b.Installed)
 			for _, p := range b.Parts {
 				fmt.Fprintf(out, "  %-17s %9d bytes  bad %v unreadable %v repaired %d  %s\n", p.Name, p.Bytes, p.Bad, p.Unreadable, p.Corrected, p.SHA256[:16])
 			}
@@ -132,6 +137,9 @@ func (in *Installer) CLI(args []string, out io.Writer) int {
 	for _, w := range words {
 		if d, ok := strings.CutPrefix(w, "driver="); ok {
 			req.Drivers = append(req.Drivers, d)
+		}
+		if n, ok := strings.CutPrefix(w, "name="); ok {
+			req.Name = n
 		}
 	}
 	if erase {
@@ -147,7 +155,7 @@ func (in *Installer) CLI(args []string, out io.Writer) int {
 	default:
 		err = in.Do(req)
 	}
-	if err == nil && req.Action != "stick" {
+	if err == nil && req.Action != "stick" && req.Action != "rename" {
 		err = in.follow(out)
 	}
 	if err != nil {

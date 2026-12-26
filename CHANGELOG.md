@@ -3,6 +3,15 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.6.1
+
+- A backup of the internal memory gets a name. The page asks for it and suggests one, for
+  example "Original firmware". The name is shown in the list of backups and is part of
+  the folder name on the SD card or USB stick.
+- Backups you already have can be renamed. Without a name they are listed as what they
+  hold: the original firmware or IHCore.
+- Before a backup is put back, the page says which one it is.
+
 ## 0.6.0
 
 - Matter, as a first version to try: add the controller to Apple Home, Google Home, Alexa

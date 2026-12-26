@@ -835,7 +835,9 @@
           <div class="actions" style="margin:0"><button class="sec" id="fl_java" data-i18n="fl_dojava">Fetch from this controller</button><span class="msg" id="fl_javamsg"></span></div></div>
         <div class="frow"><label for="fl_with" data-i18n="fl_step3">3. Include stock Java</label>
           <label class="switch" for="fl_with"><input type="checkbox" id="fl_with"><span class="track"></span></label></div>
-        <div class="frow"><label for="fl_bk" data-i18n="fl_step4">4. Backup to rely on</label><select id="fl_bk"></select></div>
+        <div class="frow"><label for="fl_bk" data-i18n="fl_step4">4. Backup to rely on</label>
+          <div class="actions" style="margin:0;min-width:0"><select id="fl_bk" style="width:auto;max-width:100%"></select><button class="sec" id="fl_rename" data-i18n="fl_dorename">Rename…</button></div></div>
+        <div class="hint" id="fl_bkinfo" style="overflow-wrap:anywhere"></div>
         <div id="fl_nosd" hidden>
           <div class="hint"><b data-i18n="fl_nosd">No SD card found. The drivers stay on the USB stick. Keep the stick plugged in, or copy the drivers you need to internal memory.</b></div>
           <div class="hint" id="fl_inuse"></div>
@@ -1006,6 +1008,7 @@ const I18N = {
     fl_step1:'1. Full backup to',fl_dobackup:'Make backup',fl_step2:'2. Stock Java files',fl_dojava:'Fetch from this controller',
     fl_step3:'3. Include stock Java',fl_step4:'4. Backup to rely on',fl_docheck:'Check only',fl_doinstall:'Install…',fl_dorestore:'Restore this backup…',
     fl_sd:'SD card',fl_usb:'USB stick',fl_free:'free',fl_notarget:'No SD card found',fl_nobackup:'No backup yet',
+    fl_dorename:'Rename…',fl_askname:'Name of the backup. It becomes part of the folder name too:',fl_orig:'Original firmware',fl_where:'Folder on the card or stick:',
     fl_javaok:'Fetched.',fl_javano:'Not fetched. Only needed to include stock Java.',
     fl_running:'Working. Do not switch off the controller.',
     fl_done_backup:'The backup is complete and verified.',fl_done_java:'The stock Java files are ready.',fl_done_check:'Everything is ready for the installation. Nothing was written.',
@@ -1224,6 +1227,7 @@ const I18N = {
     fl_step1:'1. Fuld backup til',fl_dobackup:'Lav backup',fl_step2:'2. Original Java',fl_dojava:'Hent fra denne controller',
     fl_step3:'3. Tag original Java med',fl_step4:'4. Backup at stole på',fl_docheck:'Kun kontrol',fl_doinstall:'Installer…',fl_dorestore:'Gendan denne backup…',
     fl_sd:'SD-kort',fl_usb:'USB-stik',fl_free:'ledig',fl_notarget:'Intet SD-kort fundet',fl_nobackup:'Ingen backup endnu',
+    fl_dorename:'Omdøb…',fl_askname:'Navn på backuppen. Det bliver også en del af mappens navn:',fl_orig:'Original firmware',fl_where:'Mappe på kortet eller stikket:',
     fl_javaok:'Hentet.',fl_javano:'Ikke hentet. Kun nødvendigt for at tage original Java med.',
     fl_running:'Arbejder. Sluk ikke controlleren.',
     fl_done_backup:'Backuppen er færdig og kontrolleret.',fl_done_java:'Filerne til original Java er klar.',fl_done_check:'Alt er klar til installationen. Intet blev skrevet.',
@@ -1389,7 +1393,7 @@ $('theme').addEventListener('click',()=>applyTheme(document.documentElement.data
 
 $('lang').addEventListener('change', async ()=>{
   LANG = $('lang').value; localStorage.setItem('ihc_lang', LANG); applyLang();
-  loadHolidays(); loadStatus(); if(TAB==='wireless') loadWireless();
+  loadHolidays(); loadStatus(); if(TAB==='wireless') loadWireless(); if(TAB==='system') loadFlash();
   try{ await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify({web_language:LANG})}); }catch(e){}
 });
 
@@ -2200,12 +2204,26 @@ async function loadFirmware(){
 }
 
 // Installation to the internal flash: only offered when started from the USB stick.
-let flTimer=0, flRunning=false, flInstalled=false;
+let flTimer=0, flRunning=false, flInstalled=false, flState=null;
+// A backup without a name is called what is in it.
+const flKind=b=>b.installed?'{{BRAND}}':t('fl_orig');
+const flStamp=id=>id.slice(-15); // the end of the folder's name; stays when the name changes
+function flLabel(b){
+  const kind=flKind(b), l=[b.name||kind,new Date(b.created).toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'})];
+  if(b.name&&!b.name.toLowerCase().includes(kind.toLowerCase())) l.push(kind);
+  l.push(t(b.id.startsWith('sd/')?'fl_sd':'fl_usb'));
+  return l.join(' · ');
+}
+function flInfo(){
+  const id=$('fl_bk').value;
+  $('fl_bkinfo').textContent=id?t('fl_where')+' ihc-backup/'+id.slice(id.indexOf('/')+1):'';
+}
 async function loadFlash(){
   clearTimeout(flTimer);
   let s=null; try{ s=await getJSON('api/flash'); }catch(e){}
   if(!s){ if(flRunning) flTimer=setTimeout(loadFlash,2000); return; }
   if(!s.booted_from) return; // the old kernel: nothing to install
+  flState=s;
   $('flcard').dataset.tab='system'; $('flcard').hidden=TAB!=='system';
   $('fl_note').textContent=t(s.ready?'fl_note':(s.booted_from==='usb'?'fl_old':'fl_nousb'));
   $('fl_main').hidden=!s.ready;
@@ -2221,18 +2239,18 @@ async function loadFlash(){
   const j=s.job&&s.job.kind!=='update'?s.job:null, run=!!j&&j.state==='running'; flInstalled=s.installed;
   const fill=(el,items,none)=>{ const v=el.value; el.innerHTML='';
     for(const [val,txt] of (items.length?items:[['',none]])){ const o=document.createElement('option'); o.value=val; o.textContent=txt; el.appendChild(o); }
-    if(items.some(i=>i[0]===v)) el.value=v; };
+    const again=items.find(i=>i[0]===v)||items.find(i=>v.includes('/')&&flStamp(i[0])===flStamp(v)); if(again) el.value=again[0]; };
   const mb=n=>Math.round(n/1048576);
   if(!run||!flRunning){
     fill($('fl_target'),s.targets.map(x=>[x.id,`${x.id==='sd'?t('fl_sd'):t('fl_usb')} (${mb(x.free)} MB ${t('fl_free')})`]),t('fl_notarget'));
-    fill($('fl_bk'),s.backups.map(b=>[b.id,new Date(b.created).toLocaleString(locale())+(b.installed?' · 6.18':'')]),t('fl_nobackup'));
+    fill($('fl_bk'),s.backups.map(b=>[b.id,flLabel(b)]),t('fl_nobackup')); flInfo();
   }
   $('fl_javamsg').textContent=t(s.java_files?'fl_javaok':'fl_javano');
   if(!s.java_files) $('fl_with').checked=false;
   $('fl_with').disabled=run||!s.java_files;
   $('fl_backup').disabled=run||!s.targets.length;
   $('fl_java').disabled=run||s.java_files;
-  for(const id of ['fl_check','fl_install','fl_restore']) $(id).disabled=run||!s.backups.length;
+  for(const id of ['fl_check','fl_install','fl_restore','fl_rename']) $(id).disabled=run||!s.backups.length;
   $('fl_job').hidden=!j; $('fl_cancel').hidden=!run||!j.can_cancel;
   if(j){
     const mark={done:'✓',failed:'✕',running:'…',pending:'·'};
@@ -2262,7 +2280,17 @@ async function flDo(req){
   if(!r.ok){ $('msg_fl').className='msg err'; $('msg_fl').textContent=await r.text(); return; }
   loadFlash();
 }
-$('fl_backup').onclick=()=>flDo({action:'backup',target:$('fl_target').value});
+$('fl_backup').onclick=()=>{
+  const s=flState, plain=s.installed?'{{BRAND}} '+s.version:t('fl_orig');
+  const name=prompt(t('fl_askname'),plain);
+  if(name!==null) flDo({action:'backup',target:$('fl_target').value,name:name.trim()||plain});
+};
+$('fl_bk').onchange=flInfo;
+$('fl_rename').onclick=()=>{
+  const b=flState.backups.find(x=>x.id===$('fl_bk').value); if(!b) return;
+  const name=prompt(t('fl_askname'),b.name||flKind(b));
+  if(name!==null&&name.trim()) flDo({action:'rename',backup:b.id,name});
+};
 $('fl_java').onclick=()=>flDo({action:'java'});
 $('fl_check').onclick=()=>flDo({action:'check',backup:$('fl_bk').value,java:$('fl_with').checked,drivers:flPicked()});
 $('fl_cancel').onclick=()=>flDo({action:'cancel'});
@@ -2280,7 +2308,8 @@ async function flRestart(pull){
 }
 // Both overwrite the flash: a word has to be typed, a click is not enough.
 function flErase(action,text,word){
-  const a=prompt(text+'\n\n'+t('fl_type')+' '+word);
+  const b=flState.backups.find(x=>x.id===$('fl_bk').value);
+  const a=prompt(text+'\n\n'+(action==='restore'&&b?flLabel(b)+'\n\n':'')+t('fl_type')+' '+word);
   if(a===null) return;
   if(a.trim().toUpperCase()!==word){ $('msg_fl').className='msg err'; $('msg_fl').textContent=t('fl_notyped'); return; }
   const id=$('fl_bk').value; flDo({action,backup:id,java:$('fl_with').checked,drivers:flPicked(),erase:id});

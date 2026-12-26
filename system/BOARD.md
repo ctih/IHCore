@@ -121,6 +121,8 @@ SD spare. **Not tested yet:** a complete installation and a start from the inter
 
 As a way back, the stock application can run beside the new system: `/mnt/fsuser-1/stock`
 holds the libraries, Java runtime and application **fetched from the same controller**
-(nothing of it is in this repository). `ihc-java` runs it in a chroot, `ihc-switch
+(nothing of it is in this repository). The FAT file systems of the SD card and the stick
+can keep it only as an archive, `ihc-java/original-java.tar.gz`; `ihcflash java
+<sd|usb|nand> [move]` saves and moves it. `ihc-java` runs it in a chroot, `ihc-switch
 java|ihcd` changes over with the same project. It needs the 24 MB of compressed swap in
 RAM that `/init` sets up; without it the application is too slow to use.

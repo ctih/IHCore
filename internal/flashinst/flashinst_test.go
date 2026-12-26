@@ -45,15 +45,16 @@ func (w window) IsBad(b int) (bool, error)             { return w.Sim.IsBad(w.fi
 func (w window) MarkBad(b int) error                   { return w.Sim.MarkBad(w.first + b) }
 
 type box struct {
-	t     *testing.T
-	chip  *nandsim.Sim
-	env   map[string]string
-	from  string
-	stick string // boot partition of the stick
-	sd    string
-	ubi   string // content of the new data area
-	free  int64  // on the SD card
-	in    *Installer
+	t       *testing.T
+	chip    *nandsim.Sim
+	env     map[string]string
+	from    string
+	stick   string // boot partition of the stick
+	sd      string
+	ubi     string // content of the new data area
+	free    int64  // on the SD card
+	mounted bool   // something is mounted in the Java directory
+	in      *Installer
 }
 
 // images is where the stick has the system now.
@@ -150,13 +151,15 @@ func newBox(t *testing.T) *box {
 			maps.Copy(b.env, ch)
 			return true, nil
 		},
-		BootedFrom: func() string { return b.from },
-		Images:     func() (string, func(), error) { return b.images(), func() {}, nil },
-		Stick:      func() string { return b.stick },
-		StickWrite: func(f func(string) error) error { return f(b.stick) },
-		Free:       func(string) int64 { return b.free },
-		SDCard:     func() string { return b.sd },
-		Targets:    func() []Target { return []Target{{ID: "sd", Name: "SD card", Dir: b.sd, Free: 1 << 30}} },
+		BootedFrom:  func() string { return b.from },
+		DataOnStick: func() bool { return b.from == "usb" },
+		MountedIn:   func(string) bool { return b.mounted },
+		Images:      func() (string, func(), error) { return b.images(), func() {}, nil },
+		Stick:       func() string { return b.stick },
+		StickWrite:  func(f func(string) error) error { return f(b.stick) },
+		Free:        func(string) int64 { return b.free },
+		SDCard:      func() string { return b.sd },
+		Targets:     func() []Target { return []Target{{ID: "sd", Name: "SD card", Dir: b.sd, Free: 1 << 30}} },
 		NewDataArea: func() (string, func() error, error) {
 			// UBI accepts only erased flash
 			for i := parts["data"][0]; i < 1024; i++ {

@@ -5,6 +5,13 @@ page when it is offered as an update, so write them for people who use a control
 
 ## 0.6.4
 
+- "Install to internal memory (NAND)" on the System page is easier to follow. It shows
+  whether the controller runs from the USB stick or the internal memory, and what is in
+  each. Then come two steps, backup and install, and a separate part for going back.
+- Original Java can be saved on the USB stick, the SD card or in the internal memory, and
+  moved between them. The page shows where it is. It can only be started from where the
+  controller runs; elsewhere it is kept as one file. To take it along when installing,
+  switch on "Include original Java" in the install step.
 - Restarting takes the power from the USB port for two seconds. Before, a USB stick could
   hang after a restart, for example after an update, and the original LK firmware started
   instead of IHCore. The restart that installs this version is still the old one. If the

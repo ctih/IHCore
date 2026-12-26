@@ -23,7 +23,7 @@ const flagRel = "utcs/controller/storage/" + stockjava.Flag
 // skipData: what the data area on the stick has but the flash does not need.
 func skipData(rel string) bool {
 	base := filepath.Base(rel)
-	return rel == "lost+found" || rel == progFile+".prev" || rel == progFile+".new" || rel == updateDir || rel == "stock.new" || rel == kmod.FlashFolder || rel == kmod.FlashFolder+sfxNew || rel == kmod.FlashFolder+sfxPrev || rel == backupDir ||
+	return rel == "lost+found" || rel == progFile+".prev" || rel == progFile+".new" || rel == updateDir || rel == stockNew || rel == stockOld || rel == kmod.FlashFolder || rel == kmod.FlashFolder+sfxNew || rel == kmod.FlashFolder+sfxPrev || rel == backupDir ||
 		// the storage directory shows up here a second time while Java runs
 		strings.HasPrefix(rel, "stock/mnt/fsuser-1/utcs/controller/storage/") ||
 		(!strings.Contains(rel, "/") && strings.HasPrefix(base, "ihcd-") && strings.HasSuffix(base, ".log"))
@@ -225,45 +225,7 @@ func javaFile(part, p string) string {
 	return ""
 }
 
-// FetchJava copies the stock Java application and the libraries it needs from
-// the internal flash to the data area. Reading only.
-func (in *Installer) FetchJava() error {
-	dst := filepath.Join(in.Data, "stock")
-	tmp := dst + ".new"
-	steps := []step{{name: "Prepare", run: func(context.Context, *reporter) error {
-		if in.Sys.BootedFrom() != "usb" {
-			return fmt.Errorf("this needs a start from the USB stick")
-		}
-		if exists(dst) {
-			return fmt.Errorf("%s exists already", dst)
-		}
-		if err := os.RemoveAll(tmp); err != nil {
-			return err
-		}
-		return os.MkdirAll(tmp, 0o755)
-	}}}
-	for _, part := range []string{"rootFS", "userFS"} {
-		steps = append(steps, step{name: "Fetch from " + part, run: func(ctx context.Context, r *reporter) error {
-			d, err := in.Sys.Open(part, false)
-			if err != nil {
-				return err
-			}
-			defer d.Close()
-			return fetch(ctx, r, d, part, tmp)
-		}})
-	}
-	steps = append(steps, step{name: "Finish", run: func(context.Context, *reporter) error {
-		for _, f := range []string{"mnt/fsuser-1/j8/bin/java", "mnt/fsuser-1/utcs/controller/controller.jar", "lib/libc.so.6", "bin/sh"} {
-			if _, err := os.Lstat(filepath.Join(tmp, f)); err != nil {
-				return fmt.Errorf("the stock system is not complete: %w", err)
-			}
-		}
-		syncAll()
-		return os.Rename(tmp, dst)
-	}})
-	return in.start("java", steps)
-}
-
+// fetch copies the files Java needs from one stock partition. Reading only.
 func fetch(ctx context.Context, r *reporter, d nand.Dev, part, dst string) error {
 	fsys, err := yaffs.Open(d, r.progress)
 	if err != nil {

@@ -32,6 +32,10 @@ type Sys struct {
 
 	// BootedFrom is the ihcboot= value of the kernel command line.
 	BootedFrom func() string
+	// DataOnStick: the data area is the one on the USB stick.
+	DataOnStick func() bool
+	// MountedIn: is anything mounted on dir or below it?
+	MountedIn func(dir string) bool
 	// Images mounts the USB stick's boot partition read-only and returns the
 	// directory with the 6.18 images.
 	Images func() (dir string, done func(), err error)
@@ -528,13 +532,23 @@ func (in *Installer) Install(backupID string, java bool, drivers []string, dry b
 	if err != nil {
 		return err
 	}
+	var steps []step
+	if java && !in.haveJava() { // from another place or the original system
+		places := in.javaPlaces()
+		if steps, err = in.javaSteps(places[0], places); err != nil {
+			return err
+		}
+		if dry {
+			steps = nil // it writes nothing, not even to the stick
+		}
+	}
 	imgs := map[string][]byte{}
 	var plan copyPlan
 	var drv driverPlan
 	card := in.Sys.SDCard() != ""
-	noJava := func(rel string) bool { return !java && (rel == "stock" || rel == flagRel) }
+	noJava := func(rel string) bool { return !java && (rel == stockDir || rel == flagRel) }
 
-	steps := []step{
+	steps = append(steps, []step{
 		{name: "Check the system", run: func(ctx context.Context, r *reporter) error {
 			if from := in.Sys.BootedFrom(); from != "usb" {
 				return fmt.Errorf("this needs a start from the USB stick (now: %q)", from)
@@ -542,8 +556,8 @@ func (in *Installer) Install(backupID string, java bool, drivers []string, dry b
 			if bk.Installed {
 				return errors.New("this backup is not of the stock system")
 			}
-			if java && !in.haveJava() {
-				return errors.New("the stock Java files have not been fetched yet")
+			if java && !dry && !in.haveJava() {
+				return errors.New("the stock Java files are missing")
 			}
 			var err error
 			if plan, err = planCopy(in.Data, noJava); err != nil {
@@ -590,7 +604,7 @@ func (in *Installer) Install(backupID string, java bool, drivers []string, dry b
 			return nil
 		}},
 		{name: "Check the backup", run: func(ctx context.Context, r *reporter) error { return in.verify(ctx, r, bk) }},
-	}
+	}...)
 	if dry {
 		return in.start("check", steps)
 	}

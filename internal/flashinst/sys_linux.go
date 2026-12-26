@@ -110,7 +110,17 @@ func BoxSys() Sys {
 			}
 			return err
 		},
-		Free: free,
+		Free:        free,
+		DataOnStick: func() bool { return onStick(dataDir) },
+		MountedIn: func(dir string) bool {
+			b, err := os.ReadFile("/proc/mounts")
+			for _, l := range strings.Split(string(b), "\n") {
+				if f := strings.Fields(l); len(f) > 1 && (f[1] == dir || strings.HasPrefix(f[1], dir+"/")) {
+					return true
+				}
+			}
+			return err != nil // cannot tell
+		},
 		Images: func() (string, func(), error) {
 			if mounted(stickDir) {
 				dir := filepath.Join(stickDir, stickStart)

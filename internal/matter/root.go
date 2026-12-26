@@ -32,7 +32,7 @@ const (
 )
 
 // revisions of the device types.
-var typeRevision = map[uint32]uint64{typeRoot: 3, typeAggregator: 2, typeBridged: 3,
+var typeRevision = map[uint32]uint64{typeRoot: 3, typeAggregator: 2, typeBridged: 3, typePower: 1,
 	0x0100: 3, 0x0101: 3, 0x010A: 3, 0x0015: 2, 0x0107: 4, 0x0302: 2, 0x0307: 2, 0x0106: 3, 0x0043: 1, 0x0076: 1}
 
 var descriptor = &cluster{id: clDescriptor, revision: 2, attrs: []attribute{

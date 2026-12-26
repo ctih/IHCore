@@ -146,6 +146,7 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		return ""
 	})
 	a.wlReg.known = p.Airlink
+	a.wlReg.onBattery = func() { go a.matterBatteries() }
 	a.drv = kmod.New(filepath.Join(storageDir, "drivers"), filepath.Join(storageDir, "drivers.json"))
 	a.netAdapters = netcfg.LoadAdapterStore(filepath.Join(storageDir, "netadapters.json"))
 	// Migrate the legacy single-WiFi config into the per-adapter store on first run

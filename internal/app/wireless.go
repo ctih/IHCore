@@ -74,6 +74,28 @@ type wlRegistry struct {
 	known   []project.AirlinkDevice      // the project's devices, listed even if never heard
 	recent  []wlActivity                 // newest last
 	pressed map[uint64]map[int]time.Time // serial -> channel -> time it went down (held buttons)
+	// onBattery is called when the battery of a device has another state than before. It
+	// must not wait, as the driver calls it.
+	onBattery func()
+}
+
+// battery is the state of a device: -1 unknown, 0 low, 1 ok.
+func (r *wlRegistry) battery(serial uint64) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if d := r.devs[serial]; d != nil {
+		return d.Battery
+	}
+	return -1
+}
+
+func (r *wlRegistry) setBatteryLocked(d *wlDevice, battery int) {
+	if d.Battery != battery {
+		d.Battery = battery
+		if r.onBattery != nil {
+			r.onBattery()
+		}
+	}
 }
 
 func newWLRegistry(path string, resolve func(serial uint64) string) *wlRegistry {
@@ -183,7 +205,7 @@ func (r *wlRegistry) seen(serial uint64, signal, battery int) {
 		d.Signal = signal
 	}
 	if battery >= 0 {
-		d.Battery = battery
+		r.setBatteryLocked(d, battery)
 	}
 	r.saveLocked()
 }
@@ -195,7 +217,7 @@ func (r *wlRegistry) addDetected(dd driver.DetectedDevice) {
 	now := time.Now()
 	d := r.devs[dd.Serial]
 	if d == nil {
-		d = &wlDevice{Serial: dd.Serial, Name: defaultName(dd.Serial), FirstPaired: now}
+		d = &wlDevice{Serial: dd.Serial, Name: defaultName(dd.Serial), Battery: -1, FirstPaired: now}
 		r.devs[dd.Serial] = d
 	} else {
 		d.FirstPaired = now // re-detected: treat as freshly paired for the "new" badge
@@ -204,14 +226,17 @@ func (r *wlRegistry) addDetected(dd driver.DetectedDevice) {
 	d.Version = dd.Version
 	d.Channels = dd.Channels
 	d.Signal = dd.Signal
-	d.Battery = dd.Battery
+	r.setBatteryLocked(d, dd.Battery)
 	d.LastSeen = now
 	r.saveLocked()
 }
 
 func (r *wlRegistry) remove(serial uint64) {
 	r.mu.Lock()
-	delete(r.devs, serial)
+	if d := r.devs[serial]; d != nil {
+		r.setBatteryLocked(d, -1)
+		delete(r.devs, serial)
+	}
 	r.saveLocked()
 	r.mu.Unlock()
 }

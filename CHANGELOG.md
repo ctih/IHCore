@@ -3,6 +3,13 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.6.3
+
+- Matter shows the battery of wireless products that run on one: OK, or low. It comes with
+  what the product offers, so choose at least one of its buttons or contacts under Smart
+  home. The battery appears after the product has been used once. A percentage is not
+  possible, as the products only report OK or low.
+
 ## 0.6.2
 
 - The project page on GitHub shows about how many controllers run IHCore. For that each

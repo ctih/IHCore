@@ -13,6 +13,7 @@ const (
 	typeRoot       = 0x0016
 	typeAggregator = 0x000E
 	typeBridged    = 0x0013
+	typePower      = 0x0011
 )
 
 // Results of reading, writing and commands. The upper byte is a result that only the

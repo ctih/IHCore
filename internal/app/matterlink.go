@@ -231,12 +231,21 @@ func (a *App) matterItems() (all []matterItem) {
 }
 
 func (a *App) matterDevices(items []matterItem) (ds []matter.Device) {
+	mains := a.mainsPowered()
 	for _, it := range items {
 		if !it.offered {
 			continue
 		}
 		id := it.r.ID
 		d := matter.Device{ID: id, Kind: it.kind, Name: it.name, Room: strings.TrimSpace(it.r.Room), Product: strings.TrimSpace(it.r.In.Name)}
+		if s := it.r.Serial; s != 0 && !mains[s] {
+			switch a.wlReg.battery(s) {
+			case 0:
+				d.Battery = matter.BatteryLow
+			case 1:
+				d.Battery = matter.BatteryOK
+			}
+		}
 		if it.d.Controllable() {
 			d.Set = func(level int) {
 				if err := a.setOutput(id, level > 0, &level); err != nil {
@@ -247,6 +256,28 @@ func (a *App) matterDevices(items []matterItem) (ds []matter.Device) {
 		ds = append(ds, d)
 	}
 	return ds
+}
+
+// mainsPowered returns the wireless products that switch or dim something. They are wired
+// to the mains, but some of them report a battery all the same.
+func (a *App) mainsPowered() map[uint64]bool {
+	m := map[uint64]bool{}
+	for _, r := range a.proj.Resources {
+		if r.Serial != 0 && isOutput(r) {
+			m[r.Serial] = true
+		}
+	}
+	return m
+}
+
+// matterBatteries tells the apps about the batteries when one has changed.
+func (a *App) matterBatteries() {
+	m := &a.matter
+	m.op.Lock()
+	defer m.op.Unlock()
+	if n := m.get(); n != nil {
+		n.SetDevices(a.matterDevices(a.matterItems()))
+	}
 }
 
 // startMatter turns Matter on, if the settings say so.

@@ -29,6 +29,14 @@ page says how it works and how far it is.
 | water, smoke | Water Leak Detector, Smoke CO Alarm |
 | temperature, humidity, light | the sensor of that name |
 
+**Batteries**: a wireless product that runs on a battery shows it with each of its offered
+devices (cluster Power Source): OK or low, no percentage, because the products report no
+more. It appears when the product has been heard for the first time. Wireless relays and
+dimmers are wired to the mains and show none, although some of them report a battery. A
+smoke alarm also warns about a low battery itself. The push buttons of a wall transmitter
+are not offered at first; choose one to see its battery. This is tested with matter.js, not
+yet with a real app.
+
 It is the same classification that Home Assistant gets over MQTT
 ([`internal/devices`](../internal/devices)).
 

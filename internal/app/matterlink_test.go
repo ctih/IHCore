@@ -12,6 +12,7 @@ import (
 	"ihc-fw/internal/devices"
 	"ihc-fw/internal/driver"
 	"ihc-fw/internal/engine"
+	"ihc-fw/internal/matter"
 	"ihc-fw/internal/project"
 )
 
@@ -132,6 +133,68 @@ func TestMatter(t *testing.T) {
 	do(`{"do":"open"}`)
 	if v := view(); v.Digits != code || len(offered()) != 3 {
 		t.Errorf("%q %v", v.Digits, offered())
+	}
+}
+
+// Only products that run on a battery get one in the apps, and only when it is known.
+func TestMatterBattery(t *testing.T) {
+	const button, combi = 0x640111223344, 0x640811223344
+	p := matterHouse()
+	wireless := func(id int, kind string, serial uint64) {
+		p.Resources = append(p.Resources, project.Resource{ID: id, Kind: kind, Room: "Hall", Serial: serial, Channel: 1})
+	}
+	wireless(20, "airlink_input", button)
+	wireless(21, "airlink_input", combi)
+	wireless(22, "airlink_relay", combi)
+	mock := driver.NewMock()
+	a := Build(&config.Config{HolidayCountry: "DK", NetName: "IHCore", MatterEnabled: true}, p, t.TempDir(), "", "0.6.3", mock, mock, nil, nil)
+	a.matter.quiet = true
+	a.Start()
+	defer a.Stop()
+	waitFor(t, "not started", func() bool { return a.matterView().(matterView).Running })
+	has := func() (b [3]matter.Battery) {
+		items := a.matterItems()
+		for i := range items {
+			items[i].offered = true
+		}
+		for _, d := range a.matterDevices(items) {
+			if d.ID >= 20 {
+				b[d.ID-20] = d.Battery
+			} else if d.Battery != matter.NoBattery {
+				t.Errorf("a wired product has a battery: %+v", d)
+			}
+		}
+		return b
+	}
+	if err := a.matterOffer(20, true); err != nil {
+		t.Fatal(err)
+	}
+	if b := has(); b != [3]matter.Battery{} {
+		t.Error("known before anything was heard:", b)
+	}
+	told := make(chan bool, 10)
+	tell := a.wlReg.onBattery
+	a.wlReg.onBattery = func() { tell(); told <- true }
+	for _, c := range []struct {
+		battery int
+		want    matter.Battery
+		news    int
+	}{{1, matter.BatteryOK, 2}, {1, matter.BatteryOK, 0}, {-1, matter.BatteryOK, 0}, {0, matter.BatteryLow, 2}} {
+		a.wlReg.seen(button, 40, c.battery)
+		a.wlReg.seen(combi, 40, c.battery)
+		if b := has(); b != [3]matter.Battery{c.want} {
+			t.Error(c, b)
+		}
+		if len(told) != c.news {
+			t.Errorf("%+v: told %d times", c, len(told))
+		}
+		for len(told) > 0 {
+			<-told
+		}
+	}
+	a.wlReg.remove(button)
+	if b := has(); b != [3]matter.Battery{} || len(told) != 1 {
+		t.Error("after removing it:", b, len(told))
 	}
 }
 

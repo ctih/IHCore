@@ -33,7 +33,17 @@ type Device struct {
 	Room    string
 	Product string
 	Set     func(level int) // 0..100, for those that can be switched
+	Battery Battery
 }
+
+// Battery is what a device with a battery says about it. More than this it does not know.
+type Battery uint8
+
+const (
+	NoBattery Battery = iota // or nothing is known about it
+	BatteryOK
+	BatteryLow
+)
 
 type device struct {
 	Device
@@ -48,6 +58,7 @@ const (
 	clOnOff       = 0x06
 	clLevel       = 0x08
 	clActions     = 0x25
+	clPower       = 0x2F
 	clBridged     = 0x39
 	clBoolean     = 0x45
 	clSmoke       = 0x5C
@@ -76,7 +87,11 @@ func (n *Node) build(devices []Device) {
 		}
 		x := &device{Device: d, endpoint: id, level: 100}
 		n.model.devices[d.ID] = x
-		e := newEndpoint(id, []uint32{uint32(d.Kind), typeBridged}, append([]*cluster{bridged}, own...)...)
+		types, has := []uint32{uint32(d.Kind), typeBridged}, append([]*cluster{bridged}, own...)
+		if d.Battery != NoBattery {
+			types, has = append(types, typePower), append(has, battery)
+		}
+		e := newEndpoint(id, types, has...)
 		e.device = x
 		add(e)
 		if d.Room != "" {
@@ -140,26 +155,64 @@ func (n *Node) SetDevices(devices []Device) {
 		old := n.model
 		n.build(devices)
 		for _, e := range n.model.endpoints {
-			i := slices.IndexFunc(old.endpoints, func(o *endpoint) bool { return o.id == e.id })
-			if i < 0 {
-				for _, k := range e.clusters {
-					for _, a := range slices.Concat(k.attrs, everyCluster) {
-						n.changed(e.id, k.id, a.id)
+			var o *endpoint
+			if i := slices.IndexFunc(old.endpoints, func(o *endpoint) bool { return o.id == e.id }); i >= 0 {
+				o = old.endpoints[i]
+			}
+			for i, k := range e.clusters {
+				if o != nil {
+					if before, j := o.cluster(k.id); before != nil {
+						e.versions[i] = o.versions[j]
+						continue
 					}
 				}
+				for _, a := range slices.Concat(k.attrs, everyCluster) {
+					n.changed(e.id, k.id, a.id)
+				}
+			}
+			if o == nil || o.device == nil {
 				continue
 			}
-			o := old.endpoints[i]
-			e.versions = o.versions
-			if o.device != nil {
-				e.device.value, e.device.known, e.device.level = o.device.value, o.device.known, o.device.level
+			d, was := e.device, o.device
+			d.value, d.known, d.level = was.value, was.known, was.level
+			if !slices.Equal(e.types, o.types) {
+				n.changed(e.id, clDescriptor, 0, 1)
 			}
+			if d.Battery != was.Battery {
+				n.changed(e.id, clPower, batLevel, batReplace)
+				n.changed(e.id, clSmoke, 0, 3)
+			}
+		}
+		if slices.EqualFunc(old.endpoints, n.model.endpoints, func(a, b *endpoint) bool { return a.id == b.id }) {
+			return
 		}
 		n.changed(0, clDescriptor, 3)
 		n.changed(1, clDescriptor, 3)
 		n.changed(1, clActions, 1)
 	})
 }
+
+const (
+	batLevel   = 14
+	batReplace = 15
+)
+
+// lowBattery is 1 when the battery is low, which is a warning to Matter.
+func lowBattery(c *ctx) uint64 {
+	if c.e.device.Battery == BatteryLow {
+		return 1
+	}
+	return 0
+}
+
+var battery = &cluster{id: clPower, revision: 3, features: 2, attrs: []attribute{
+	fixed(0, 1), fixed(1, 0), // in use, and the first choice
+	text(2, func(*ctx) string { return "Battery" }),
+	number(batLevel, lowBattery),
+	{id: batReplace, read: func(c *ctx, w *Writer, t Tag) { w.Bool(t, lowBattery(c) != 0) }},
+	fixed(16, 0), // who can replace it depends on the product
+	{id: 31, read: func(c *ctx, w *Writer, t Tag) { w.Array(t); w.Uint(Anon, uint64(c.e.id)); w.End() }},
+}}
 
 func (c *ctx) on() bool { return c.e.device.value != 0 }
 
@@ -351,8 +404,13 @@ var clustersOf = map[Kind][]*cluster{
 		fixed(1, 0), fixed(2, 1), // by warmth (PIR)
 	}}},
 	Smoke: {identify, {id: clSmoke, revision: 1, features: 1, attrs: []attribute{
-		number(0, func(c *ctx) uint64 { return smokeState(c) / 2 }), number(1, smokeState),
-		fixed(3, 0), fixedBool(5, false), fixedBool(6, false), fixed(7, 0),
+		number(0, func(c *ctx) uint64 { // the most important
+			if c.on() {
+				return 1
+			}
+			return 3 * lowBattery(c)
+		}), number(1, smokeState),
+		number(3, lowBattery), fixedBool(5, false), fixedBool(6, false), fixed(7, 0),
 	}}},
 }
 

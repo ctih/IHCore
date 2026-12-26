@@ -764,6 +764,89 @@ func TestChangeWhatIsOffered(t *testing.T) {
 	}
 }
 
+// The battery of a wireless product is told when it is known, and when it changes.
+func TestBattery(t *testing.T) {
+	h := start(t, nil, 0)
+	var ds []Device
+	h.call(func() {
+		for _, d := range h.model.devices {
+			ds = append(ds, d.Device)
+		}
+	})
+	slices.SortFunc(ds, func(a, b Device) int { return a.ID - b.ID })
+	ds = append(ds, Device{ID: 16, Kind: Smoke, Name: "Hall smoke", Battery: BatteryOK})
+	h.SetDevices(ds)
+	h.Update(13, 1)
+	h.OpenWindow()
+	p := newPhone(t, h.Node)
+	p.pair(h.st.Passcode)
+	p.add(5)
+	p.finish(5)
+	num := func(g got, e uint16, c, a uint32) uint64 {
+		t.Helper()
+		v, there := g[path{e, c, a}]
+		if !there {
+			t.Fatalf("nothing about %d/%#x/%d in %+v", e, c, a, g)
+		}
+		if b, yes := v.Bool(); yes && b {
+			return 1
+		}
+		return v.num
+	}
+	news := func() got {
+		t.Helper()
+		m, good := p.hear(2 * time.Second)
+		if !good {
+			t.Fatal("no news")
+		}
+		return p.reports(m)
+	}
+	g := p.subscribe(0, 30, everything)
+	if _, there := g[path{4, clPower, 0}]; there {
+		t.Error("the door has a battery that nobody has heard of")
+	}
+	if num(g, 7, clPower, batLevel) != 0 || num(g, 7, clPower, batReplace) != 0 || num(g, 7, clSmoke, 3) != 0 || num(g, 7, clPower, 0xFFFC) != 2 ||
+		len(g[path{7, clDescriptor, 0}].Items()) != 3 {
+		t.Errorf("%+v", g)
+	}
+	if l := g[path{7, clPower, 31}].Items(); len(l) != 1 || l[0].num != 7 {
+		t.Errorf("%+v", l)
+	}
+
+	// the door is heard for the first time, and the smoke alarm gets low
+	ds[2].Battery, ds[5].Battery = BatteryOK, BatteryLow
+	h.SetDevices(ds)
+	g = news()
+	if num(g, 4, clPower, batLevel) != 0 || num(g, 4, clPower, 0) != 1 || len(g[path{4, clDescriptor, 0}].Items()) != 3 ||
+		!slices.ContainsFunc(g[path{4, clDescriptor, 1}].Items(), func(v Value) bool { return v.num == clPower }) {
+		t.Errorf("%+v", g)
+	}
+	if num(g, 7, clPower, batLevel) != 1 || num(g, 7, clPower, batReplace) != 1 || num(g, 7, clSmoke, 3) != 1 || num(g, 7, clSmoke, 0) != 3 {
+		t.Errorf("%+v", g)
+	}
+	if _, told := g[path{1, clDescriptor, 3}]; told {
+		t.Error("the list of devices is the same as before")
+	}
+	if on, _ := p.read(one(4, clBoolean, 0))[path{4, clBoolean, 0}].Bool(); on {
+		t.Error("the door forgot that it is open")
+	}
+	h.Update(16, 1)
+	if g = news(); num(g, 7, clSmoke, 0) != 1 || num(g, 7, clSmoke, 1) != 2 {
+		t.Errorf("smoke matters more than the battery: %+v", g)
+	}
+
+	// the same again is no news; taken out of the list of products it is
+	h.SetDevices(ds)
+	ds[2].Battery = NoBattery
+	h.SetDevices(ds)
+	if g = news(); len(g) != 2 || len(g[path{4, clDescriptor, 0}].Items()) != 2 {
+		t.Errorf("%+v", g)
+	}
+	if v := p.read(one(4, clPower, 0))[path{4, clPower, 0}]; status(v.Get(0).num) != unsupportedCluster {
+		t.Errorf("%+v", v)
+	}
+}
+
 func TestLargeHouse(t *testing.T) {
 	h := start(t, nil, 400)
 	h.OpenWindow()

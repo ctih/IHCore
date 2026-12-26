@@ -130,8 +130,10 @@ jobs:
           (cd files && sha256sum -c ihcore.img.xz.sha256)
           awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
           printf '\n%s\n' 'Source code and licences of all programs in the image: `ihcore-sources.txt` below.' >> notes.md
+          # controllers fetch this one once a day, which counts them (docs/active.md)
+          echo "IHCore $v: fetching this file once a day counts the active controllers. See docs/active.md." > files/ihcore-active.txt
           # a beta is a pre-release: never GitHub's "latest", so only offered where it is wanted
           case "$v" in *-beta.*) pre=--prerelease;; *) pre=;; esac
           gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --title "IHCore ${v/-beta./ beta }" --notes-file notes.md \
             files/ihcore.img.xz files/ihcore.img.xz.sha256 \
-            "files/update/ihcore-$v-update.tar.gz" files/update/ihcore-update.txt files/ihcore-sources.txt
+            "files/update/ihcore-$v-update.tar.gz" files/update/ihcore-update.txt files/ihcore-sources.txt files/ihcore-active.txt

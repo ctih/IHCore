@@ -1,0 +1,47 @@
+# Once a day: how many controllers are active, from GitHub's own download counts. The
+# badge in the README and the numbers are on the branch "stats". See docs/active.md.
+name: Active controllers
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the branch "stats"
+
+concurrency:
+  group: active
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: The numbers so far
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code origin refs/heads/stats; then
+            git fetch --depth=1 origin stats
+            git worktree add -B stats "$RUNNER_TEMP/stats" FETCH_HEAD
+          else
+            git worktree add --orphan -b stats "$RUNNER_TEMP/stats"
+          fi
+      - name: Count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          go run ./cmd/activecount "$RUNNER_TEMP/stats" < "$RUNNER_TEMP/releases.json"
+      - name: Keep
+        run: |
+          cd "$RUNNER_TEMP/stats"
+          git add counts.json active.svg README.md
+          git commit -q -m "Active controllers, $(date -u +%F)"
+          git push origin stats

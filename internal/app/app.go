@@ -322,6 +322,7 @@ func (a *App) Start() {
 	a.startNetwork()
 	if a.Controller {
 		go a.updateLoop(a.roamStop)
+		go a.activeLoop(a.roamStop)
 	}
 
 	if a.cfg.NTPEnabled {

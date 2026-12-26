@@ -3,6 +3,13 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.6.2
+
+- The project page on GitHub shows about how many controllers run IHCore. For that each
+  controller fetches a small file from GitHub once a day, also when looking for new
+  versions is switched off. No identification and nothing about your house is sent; GitHub
+  sees your internet address, as with every visit.
+
 ## 0.6.1
 
 - A backup of the internal memory gets a name. The page asks for it and suggests one, for

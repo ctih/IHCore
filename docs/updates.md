@@ -4,6 +4,9 @@ Once a day, and with *Check now* under System, the controller asks GitHub for th
 published release. Only a file is fetched; nothing about the house or the controller is
 sent. Looking by itself can be switched off, and nothing is ever installed by itself.
 
+Separate from that, and without a switch, a small file is fetched once a day to count the
+controllers in use: [Active controllers](active.md).
+
 With *Also offer beta versions* the controller also reads GitHub's list of releases and
 offers the newest version, beta or finished. Without it a beta is never offered. A
 controller that runs a beta keeps it until a newer version is out.
@@ -45,7 +48,8 @@ at the start. Code: `internal/update` (find, download, check), `internal/flashin
 1. Write what is new in [`CHANGELOG.md`](../CHANGELOG.md) below `## 1.2.3`. The web page shows it.
 2. Push the tag `v1.2.3`. GitHub builds the image and the update, signs the update and makes a
    **draft** release.
-3. Try the draft's image. Then press *Publish*: from that moment it is the newest version for
+3. Try the draft's image, but leave `ihcore-active.txt` alone: each download counts as a
+   [controller](active.md). Then press *Publish*: from that moment it is the newest version for
    the download link and for every controller.
 
 A **beta** has the tag `v1.2.3-beta.1` and the heading `## 1.2.3-beta.1`. Its draft is marked as a

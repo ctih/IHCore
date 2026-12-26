@@ -1,5 +1,7 @@
 # IHCore — firmware for the LK IHC Visual Controller V3
 
+[![Active controllers](https://raw.githubusercontent.com/ctih/IHCore/stats/active.svg)](https://github.com/ctih/IHCore/blob/stats/README.md)
+
 IHCore runs **on the controller itself** and takes over from the stock Java application. It
 reads the same IHC Visual project, drives the same wired and wireless products, and adds a
 modern web page and Home Assistant support.
@@ -62,6 +64,9 @@ What is new in each version is on the
 - **Services**: time from the internet, public-holiday calendar, status LEDs.
 - **Updates**: a new version is shown on the web page and installed with one click. If it
   does not run well, the controller goes back to the old one by itself.
+- **Counted**: once a day, and without a switch, every controller fetches a small file from
+  GitHub, for the number of active controllers at the top. Nothing about you or your house
+  is sent; [what it means](docs/active.md).
 - **Way back**: the stock application can be started again from the web page.
 
 The daemon is one static program without Java or other dependencies, written in Go using
@@ -81,6 +86,7 @@ only the standard library.
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
 | [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
 | [`docs/matter.md`](docs/matter.md) | Matter: how it works, and how far it is |
+| [`docs/active.md`](docs/active.md) | how the active controllers are counted, and what is sent for it |
 | [`docs/updates.md`](docs/updates.md) | updates: how they work and how a version is released |
 | [`CHANGELOG.md`](CHANGELOG.md) | what is new in each version |
 | other `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |
@@ -94,7 +100,7 @@ only the standard library.
 | Installing the new system to the internal flash | works on **one test controller**: install, update, power cut, spare copy, and back to the original system |
 
 Not tested: other controller versions than V3; wireless relays without a dimmer; wired
-sensors for temperature, humidity and light; Matter with real apps.
+sensors for temperature, humidity and light; Matter with Google Home, Alexa and Home Assistant.
 
 ## Build
 

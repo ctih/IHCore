@@ -3,6 +3,13 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.6.4
+
+- Restarting takes the power from the USB port for two seconds. Before, a USB stick could
+  hang after a restart, for example after an update, and the original LK firmware started
+  instead of IHCore. The restart that installs this version is still the old one. If the
+  LK firmware starts after it, switch the controller off and on again.
+
 ## 0.6.3
 
 - Matter shows the battery of wireless products that run on one: OK, or low. It comes with

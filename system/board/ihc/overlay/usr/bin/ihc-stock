@@ -43,6 +43,22 @@ release() {
 	fi
 }
 
+# Take the power from the USB port for 2 seconds. A reset of the controller leaves it on,
+# and then a stick can stay in a state in which the stock U-Boot does not find it: the
+# stock system starts instead of ours. PB0 (PIOB 0xFFFFF600) switches the power, 1 = on,
+# also after a reset. The USB driver goes first, or it would talk to the stick again.
+# Nothing here may wait: a stuck driver must not stop the restart.
+usb_power_cycle() {
+	echo 500000.usb > /sys/bus/platform/drivers/at91_ohci/unbind &
+	sleep 1
+	devmem 0xFFFFF634 32 1 # off (CODR)
+	devmem 0xFFFFF600 32 1 # the pin is a GPIO (PER)
+	devmem 0xFFFFF610 32 1 # and an output (OER)
+	sleep 2
+	devmem 0xFFFFF630 32 1 # on (SODR)
+	sleep 1
+}
+
 # the USB disk we run from, for IHC_PULL_STICK
 disk=$(sed -n 's|^/dev/\(sd[a-z]\)[0-9]* /mnt/stick .*|\1|p' /proc/mounts | head -n1)
 
@@ -71,5 +87,5 @@ if [ -n "$IHC_PULL_STICK" ] && [ -n "$disk" ]; then
 	done
 fi
 say "rebooting"
-sleep 1
+usb_power_cycle 2>/dev/null
 reboot -f

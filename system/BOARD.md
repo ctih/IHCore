@@ -38,7 +38,10 @@ Things that cost time to find out:
   Linux starts. A kick is one
   single toggle of PC4, at least about 1 s apart. The kernel's `gpio-wdt` driver does it.
   The SoC's own watchdog is switched off by the boot loader and cannot be used.
-- **PB0 and PB21** affect the USB host power: leave them alone.
+- **PB0 switches the power of the USB host port** (1 = on, also after a reset through its
+  pull-up). A reset does not take the power away, so a stick can stay in a state in which
+  the stock U-Boot does not find it, and the stock system starts. `ihc-stock` therefore
+  switches the power off for 2 seconds before each restart. PB21 has no effect on USB.
 - The I/O processor is an STM32: reset PA4 (active low), BOOT0 PB8. It keeps the state of
   its outputs itself, also while the controller restarts.
 - PB3 (MCLR), PB28/PB29 (PGC/PGD) and PB12/PB13 are programming lines of other chips.

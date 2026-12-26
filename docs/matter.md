@@ -55,12 +55,24 @@ the app or not finished. A bridge needs only a part of Matter:
 | Part | State |
 |---|---|
 | Data format (TLV), AES-CCM, pairing arithmetic (SPAKE2+), QR code and digits | done, tested against published values |
-| Messages over UDP: counters, repeats, acknowledgements | |
-| Pairing with the code (PASE), certificates, connecting again (CASE) | |
-| Being found: mDNS over IPv6 | |
-| Reading, writing, commands, subscriptions | |
-| Bridge with its devices and rooms, engine | |
+| Messages over UDP: counters, repeats, acknowledgements | done
+| Pairing with the code (PASE), certificates, connecting again (CASE) | done
+| Being found: mDNS over IPv6 | done
+| Reading, writing, commands, subscriptions | done
+| Bridge with its devices and rooms | done |
+| Connection to the engine of the controller | |
 | Web page, QR code, settings | |
+
+It is tested in two ways: with a small app written for the tests (`internal/matter/phone_test.go`),
+and by hand with the shell of [matter.js](https://github.com/matter-js/matter.js), an independent
+Matter software. That one adds a house of 150 devices in about 5 seconds on a PC, reads all of
+it, switches, hears about changes, lets a second app in, and finds the controller again after a
+restart. **No real app of Apple, Google, Amazon or Home Assistant has been tried yet.**
+
+After a restart of the controller, apps notice only after about a minute that they must ask
+again for news. Switching works at once.
+
+Not supported: groups and scenes of Matter, events, continuing a session without new keys.
 
 - **Speed**, measured on the controller: a signature takes 29 ms, checking one 94 ms, a key
   exchange 100 ms, a packet of 1200 bytes 1.2 ms. That is one or two seconds of computing to

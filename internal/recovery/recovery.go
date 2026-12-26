@@ -15,6 +15,7 @@ package recovery
 
 import (
 	"html/template"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -124,7 +125,11 @@ func (s *Server) Serve() error {
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	return srv.ListenAndServe()
+	ln, err := net.Listen("tcp4", s.Addr) // no login here: nothing that the internet could reach over IPv6
+	if err != nil {
+		return err
+	}
+	return srv.Serve(ln)
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {

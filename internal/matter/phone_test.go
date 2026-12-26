@@ -611,6 +611,9 @@ func TestWholeWay(t *testing.T) {
 	if len(g) != 4 {
 		t.Errorf("%+v", g)
 	}
+	if !h.Status().Apps[0].Active {
+		t.Error("the app listens, but does not count as connected")
+	}
 	h.Update(13, 0)
 	h.Update(14, 2000) // not asked for
 	m, good := p.hear(2 * time.Second)
@@ -721,6 +724,43 @@ func TestSecondAppAndUndo(t *testing.T) {
 		if time.Sleep(50 * time.Millisecond); i > 40 {
 			t.Fatal("not removed")
 		}
+	}
+}
+
+func TestChangeWhatIsOffered(t *testing.T) {
+	h := start(t, nil, 0)
+	h.OpenWindow()
+	p := newPhone(t, h.Node)
+	p.pair(h.st.Passcode)
+	p.add(5)
+	p.finish(5)
+	h.Update(13, 1)
+	p.subscribe(0, 30, everything)
+	var ds []Device
+	h.call(func() {
+		for _, d := range h.model.devices {
+			if d.ID != 12 {
+				ds = append(ds, d.Device)
+			}
+		}
+	})
+	h.SetDevices(append(ds, Device{ID: 77, Kind: Light, Name: "Garage lamp", Room: "Garage"}))
+	m, good := p.hear(2 * time.Second)
+	if !good {
+		t.Fatal("no news")
+	}
+	g := p.reports(m)
+	if v := g[path{1, clDescriptor, 3}].Items(); len(v) != 5 || v[4].num != 7 {
+		t.Errorf("%+v", v)
+	}
+	if s, _ := g[path{7, clBridged, 5}].Text(); s != "Garage lamp" || !g[path{7, clOnOff, 0xFFFD}].Exists() {
+		t.Error("the new one is not told completely")
+	}
+	if on, _ := p.read(one(4, clBoolean, 0))[path{4, clBoolean, 0}].Bool(); on {
+		t.Error("the door forgot that it is open")
+	}
+	if v := p.read(one(3, clOnOff, 0))[path{3, clOnOff, 0}]; status(v.Get(0).num) != unsupportedEndpoint {
+		t.Errorf("%+v", v)
 	}
 }
 

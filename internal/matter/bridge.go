@@ -92,36 +92,72 @@ func (n *Node) build(devices []Device) {
 	n.save()
 }
 
-// Update tells the node the value of a device.
+// Update tells the node the value of a device. It never waits, because the engine of the
+// house calls it.
 func (n *Node) Update(id int, value int64) {
-	n.post(func() {
-		d := n.model.devices[id]
-		if d == nil || d.known && d.value == value {
-			return
+	n.mu.Lock()
+	n.fresh[id] = value
+	n.mu.Unlock()
+	select {
+	case n.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (n *Node) update(id int, value int64) {
+	d := n.model.devices[id]
+	if d == nil || d.known && d.value == value {
+		return
+	}
+	d.value, d.known = value, true
+	if value > 0 {
+		d.level = int(min(value, 100))
+	}
+	switch d.Kind {
+	case Dimmer:
+		n.changed(d.endpoint, clLevel, 0)
+		n.changed(d.endpoint, clOnOff, 0)
+	case Light, Plug:
+		n.changed(d.endpoint, clOnOff, 0)
+	case Contact, Leak:
+		n.changed(d.endpoint, clBoolean, 0)
+	case Occupancy:
+		n.changed(d.endpoint, clOccupancy, 0)
+	case Smoke:
+		n.changed(d.endpoint, clSmoke, 0, 1)
+	case Temperature:
+		n.changed(d.endpoint, clTemperature, 0)
+	case Humidity:
+		n.changed(d.endpoint, clHumidity, 0)
+	case Illuminance:
+		n.changed(d.endpoint, clIlluminance, 0)
+	}
+}
+
+// SetDevices changes what is offered, while the apps stay connected.
+func (n *Node) SetDevices(devices []Device) {
+	n.call(func() {
+		old := n.model
+		n.build(devices)
+		for _, e := range n.model.endpoints {
+			i := slices.IndexFunc(old.endpoints, func(o *endpoint) bool { return o.id == e.id })
+			if i < 0 {
+				for _, k := range e.clusters {
+					for _, a := range slices.Concat(k.attrs, everyCluster) {
+						n.changed(e.id, k.id, a.id)
+					}
+				}
+				continue
+			}
+			o := old.endpoints[i]
+			e.versions = o.versions
+			if o.device != nil {
+				e.device.value, e.device.known, e.device.level = o.device.value, o.device.known, o.device.level
+			}
 		}
-		d.value, d.known = value, true
-		if value > 0 {
-			d.level = int(min(value, 100))
-		}
-		switch d.Kind {
-		case Dimmer:
-			n.changed(d.endpoint, clLevel, 0)
-			n.changed(d.endpoint, clOnOff, 0)
-		case Light, Plug:
-			n.changed(d.endpoint, clOnOff, 0)
-		case Contact, Leak:
-			n.changed(d.endpoint, clBoolean, 0)
-		case Occupancy:
-			n.changed(d.endpoint, clOccupancy, 0)
-		case Smoke:
-			n.changed(d.endpoint, clSmoke, 0, 1)
-		case Temperature:
-			n.changed(d.endpoint, clTemperature, 0)
-		case Humidity:
-			n.changed(d.endpoint, clHumidity, 0)
-		case Illuminance:
-			n.changed(d.endpoint, clIlluminance, 0)
-		}
+		n.changed(0, clDescriptor, 3)
+		n.changed(1, clDescriptor, 3)
+		n.changed(1, clActions, 1)
 	})
 }
 

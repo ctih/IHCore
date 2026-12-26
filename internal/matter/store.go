@@ -134,7 +134,7 @@ type App struct {
 	Index  byte   `json:"index"`
 	Name   string `json:"name"` // "" if the app did not give one
 	Vendor uint16 `json:"vendor"`
-	Active int    `json:"active"` // connections right now
+	Active bool   `json:"active"` // it is there right now
 }
 
 // Status is for the web page.
@@ -150,10 +150,8 @@ func (n *Node) Status() (st Status) {
 		st = Status{Open: n.setup.open && n.setup.own, Until: n.setup.until, Apps: []App{}, Devices: len(n.model.devices)}
 		for _, f := range n.st.Fabrics {
 			a := App{Index: f.Index, Name: f.Label, Vendor: f.Vendor}
-			for _, s := range n.sessions {
-				if s.fabric == f {
-					a.Active++
-				}
+			for _, sub := range n.subs { // an app that is there wants to hear the news
+				a.Active = a.Active || sub.s.fabric == f
 			}
 			st.Apps = append(st.Apps, a)
 		}

@@ -24,6 +24,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -226,6 +227,8 @@ type Options struct {
 	OutputSetFn  func(id int, on bool, level *int) error
 	HAEntitiesFn func() any                      // exposable entities + include flags
 	HAExposeFn   func(id int, expose bool) error // include/exclude one from HA
+	MatterFn     func() any
+	MatterDoFn   func(body []byte) error
 
 	// Driver manager (loadable kernel modules). All optional.
 	DriversFn             func() any                                // installed + loaded drivers (GET)
@@ -327,6 +330,7 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/outputs/set", s.handleOutputSet)
 	mux.HandleFunc("/api/ha/entities", s.handleHAEntities)
 	mux.HandleFunc("/api/ha/expose", s.handleHAExpose)
+	mux.HandleFunc("/api/matter", s.handleMatter)
 	mux.HandleFunc("/api/drivers", s.handleDrivers)
 	mux.HandleFunc("/api/drivers/upload", s.handleDriverUpload)
 	mux.HandleFunc("/api/drivers/install", s.handleDriverInstall)
@@ -382,7 +386,21 @@ func (s *Server) ListenAndServe() error {
 	s.mu.Lock()
 	srv := s.http
 	s.mu.Unlock()
-	return srv.ListenAndServe()
+	ln, err := Listen(srv.Addr)
+	if err != nil {
+		return err
+	}
+	return srv.Serve(ln)
+}
+
+// Listen opens the web pages on IPv4 only, unless the address is one of IPv6. Matter
+// turns IPv6 on, and with it a controller may get an address that the whole internet can
+// reach.
+func Listen(addr string) (net.Listener, error) {
+	if strings.HasPrefix(addr, "[") {
+		return net.Listen("tcp6", addr)
+	}
+	return net.Listen("tcp4", addr)
 }
 
 // Shutdown gracefully stops the server.
@@ -409,7 +427,7 @@ func (s *Server) Reconfigure(user, pass string, trustedCIDRs []string, addr stri
 // down. The triggering request has already been answered by the old listener.
 func (s *Server) restartListener(addr string) {
 	time.Sleep(300 * time.Millisecond) // let the response flush
-	ln, err := net.Listen("tcp", addr)
+	ln, err := Listen(addr)
 	if err != nil {
 		log.Printf("web: cannot move to %s: %v (staying on current address)", addr, err)
 		return
@@ -526,15 +544,25 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 
 // handleFlash reports (GET) or controls (POST) the installation to flash.
 func (s *Server) handleFlash(w http.ResponseWriter, r *http.Request) {
+	handleJob(w, r, s.opt.FlashFn, s.opt.FlashDoFn)
+}
+
+// handleMatter reports (GET) or controls (POST) the connection to apps over Matter.
+func (s *Server) handleMatter(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store") // the setup code
+	handleJob(w, r, s.opt.MatterFn, s.opt.MatterDoFn)
+}
+
+func handleJob(w http.ResponseWriter, r *http.Request, view func() any, do func([]byte) error) {
 	switch {
-	case s.opt.FlashFn == nil || s.opt.FlashDoFn == nil:
+	case view == nil || do == nil:
 		http.Error(w, "not available", http.StatusNotImplemented)
 	case r.Method == http.MethodGet:
-		writeJSON(w, s.opt.FlashFn())
+		writeJSON(w, view())
 	case r.Method == http.MethodPost:
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<10))
 		if err == nil {
-			err = s.opt.FlashDoFn(body)
+			err = do(body)
 		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)

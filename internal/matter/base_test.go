@@ -3,7 +3,9 @@ package matter
 import (
 	"bytes"
 	"crypto/aes"
+	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -240,5 +242,30 @@ func TestSetupCode(t *testing.T) {
 		if ValidPasscode(p) != ok {
 			t.Error(p)
 		}
+	}
+}
+
+// The squares were compared with the ones of another program (qrcode-terminal), for all
+// eight masks. Here only a sum of them.
+func TestQRSquares(t *testing.T) {
+	h := sha256.New()
+	for _, s := range []string{"MT:Y.K904QI14O18U62V00", "MT:Y.K90AFN00KA0648G00", "ABC", "A"} {
+		b, err := qrBytes(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for m := range 8 {
+			q := layQR(b, m)
+			fmt.Fprintln(h, q)
+		}
+	}
+	if got := hexID(h.Sum(nil))[:16]; got != "FF9228E25793B6E3" {
+		t.Error(got)
+	}
+	if _, err := drawQR(strings.Repeat("A", 30)); err == nil {
+		t.Error("too long, but no error")
+	}
+	if _, err := drawQR("abc"); err == nil {
+		t.Error("small letters cannot be in it")
 	}
 }

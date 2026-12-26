@@ -305,9 +305,21 @@
     background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px;max-height:220px;overflow:auto;margin:6px 0}
   .foot{color:var(--muted);font-size:12px;text-align:center;padding:8px 0 24px}
   /* ---- front-panel digital twin (borderless hero) ---- */
-  /* The photo has a free spot for a square code (Matter setup, later):
-     left 58.9%, top 44.4%, width 12.1% of .twin-img. Changing the photo needs a
-     new ?v= in its address, because browsers keep it for a week. */
+  /* Changing the photo needs a new ?v= in its address, because browsers keep it for a
+     week. While an app can be added, the setup code of Matter is in its free spot. */
+  .mt-spot{position:absolute;left:47%;top:40.5%;width:18.5%;padding:0;border:0;border-radius:4px;background:#fff;cursor:pointer;line-height:0}
+  .mt-spot[hidden]{display:none}
+  .mt-num{position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);color:#fff;font:600 13px/1.45 ui-monospace,Menlo,Consolas,monospace;text-align:right}
+  .mt-qr{display:block;width:100%;height:auto;background:#fff;border-radius:4px}
+  .mt-qr path{fill:#000}
+  .mt-code{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:12px 0}
+  .mt-code[hidden]{display:none}
+  .mt-code>div:first-child{width:200px;max-width:100%}
+  .mt-code>div:last-child{flex:1 1 220px}
+  .mt-digits{font:600 22px ui-monospace,Menlo,Consolas,monospace;margin:6px 0}
+  .mt-app{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .mt-app small{color:var(--muted)}
+  .mt-app button{margin-left:auto}
   .twin{display:flex;justify-content:center;padding:6px 0}
   .twin-img{position:relative;width:100%;max-width:400px;line-height:0}
   .twin-img img{width:100%;height:auto;display:block;border-radius:10px;
@@ -419,7 +431,7 @@
       <span data-i18n="tab_project">Project</span></button>
     <button class="tabbtn" data-tabsel="ha">
       <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/></svg>
-      <span data-i18n="tab_ha">Home Assistant</span></button>
+      <span data-i18n="tab_ha">Smart home</span></button>
     <button class="tabbtn" data-tabsel="logs">
       <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
       <span data-i18n="tab_logs">Logs</span></button>
@@ -440,6 +452,7 @@
         <span class="led green" id="led-green" style="left:21.3%;top:41.9%"></span>
         <span class="led red"   id="led-red"   style="left:21.3%;top:52.8%"></span>
         <span class="led blue"  id="led-blue"  style="left:21.3%;top:63.5%"></span>
+        <button class="mt-spot" id="mt_spot" hidden></button>
       </div>
     </div>
   </section>
@@ -657,6 +670,40 @@
     </div>
   </section>
 
+  <!-- MATTER -->
+  <section class="card" data-tab="ha" id="mtcard">
+    <h2>Matter</h2>
+    <div class="body">
+      <div class="hint" data-i18n="mt_note">Adds the controller to Apple Home, Google Home, Alexa or Home Assistant directly, without a broker. Phone and controller must be on the same network.</div>
+      <div class="frow"><label class="switch" for="mt_on"><input type="checkbox" id="mt_on"><span class="track"></span></label><span data-i18n="mt_on">Use Matter</span><span class="msg" id="mt_msg"></span></div>
+      <div id="mt_run" hidden>
+        <div id="mt_apps"></div>
+        <div class="mt-code" id="mt_code" hidden>
+          <div id="mt_qr"></div>
+          <div><div data-i18n="mt_scan">Add a device in the app and scan this code, or type the digits:</div><div class="mt-digits" id="mt_digits"></div><div class="hint" id="mt_left"></div></div>
+        </div>
+        <div class="actions"><button id="mt_add" data-i18n="mt_add">Add to an app</button><button class="sec" id="mt_close" data-i18n="mt_close" hidden>Close</button></div>
+        <details class="wl-help" style="margin-top:14px">
+          <summary data-i18n="mt_help_h">If the app does not want to add it</summary>
+          <div class="wl-help-body"><ul>
+            <li data-i18n="mt_help_1">Apple Home says that the accessory is not certified. Choose "Add Anyway".</li>
+            <li data-i18n="mt_help_2">Google Home needs an entry in the developer console of Google first: a Matter device with vendor FFF1 and product 8000. The same is true for Home Assistant with an Android phone.</li>
+            <li data-i18n="mt_help_3">The network must have IPv6 between phone and controller. Most home networks do; guest networks often keep devices apart.</li>
+            <li data-i18n="mt_help_4">With MQTT and Matter in the same Home Assistant, everything appears twice.</li>
+          </ul></div>
+        </details>
+      </div>
+      <details class="wl-help" id="mt_box">
+        <summary><span data-i18n="mt_dev_h">Devices for the apps</span> <span class="cnt" id="mt_count"></span></summary>
+        <div class="wl-help-body">
+          <div class="hint" data-i18n="mt_dev_note">Lamps, outlets, contacts and sensors are offered. Other outputs, such as fans, pumps or a siren, and push buttons are off until you turn them on. An app may keep the name it saw first.</div>
+          <div class="proj-tools"><input id="mt_filter" type="text" data-i18n-ph="ctl_filter_ph" placeholder="Filter by name or address…"></div>
+          <div id="mt_list" class="ha-list"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <!-- VERSION AND UPDATES -->
   <section class="card" data-tab="" id="updcard" hidden>
     <h2 data-i18n="up_title">Version and updates</h2>
@@ -857,7 +904,7 @@ const I18N = {
     ssh_title:'SSH access',ssh_note:'For experts: a command line on the controller. Only the owner of this key can log in (user root); without a key nobody can.',
     ssh_key:'Public key',ssh_del:'Remove key',ssh_none:'No key: SSH login is off.',ssh_now:'Allowed:',ssh_confirm:'Remove the key? Nobody can log in with SSH then.',
     tab_dashboard:'Dashboard',tab_network:'Network',tab_wireless:'IHC Wireless',tab_automation:'Automation',
-    tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
+    tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
     ctl_filter_ph:'Filter by name or address…',ctl_none:'No controllable outputs in this project.',ctl_summary:'%on of %n on',
     ha_expose_h:'Exposed entities',ha_expose_summary:'%on of %n exposed',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
@@ -905,8 +952,16 @@ const I18N = {
     time:'Time (NTP)',ntp_enable:'Sync clock over the internet',ntp_servers:'Servers',
     holiday:'Holiday calendar',holiday_enable:'Set the holiday flag on public holidays',country:'Country',
     update_now:'Update now',date:'Date',day:'Day',holiday_name:'Holiday',
-    mqtt_on:'Connect to Home Assistant',ha_show:'Home Assistant settings',usb_tip:'Connected over the USB cable',
-    ha_ask:'The Home Assistant settings came with your project from the internal memory. The connection is off, so that two controllers never report and switch the same lights. Turn it on under Home Assistant if no other controller uses these settings.',
+    mt_note:'Adds the controller to Apple Home, Google Home, Alexa or Home Assistant directly, without a broker. Phone and controller must be on the same network.',
+ mt_on:'Use Matter',mt_starting:'Starting…',mt_failed:'Matter could not start: ',mt_none:'Not added to any app yet.',mt_app:'App %n',mt_active:'connected',mt_away:'not connected now',
+ mt_remove:'Remove',mt_remove_q:'Remove the controller from %n? The app cannot see or switch anything then.',mt_add:'Add to an app',mt_close:'Close',
+ mt_scan:'Add a device in the app and scan this code, or type the digits:',mt_left:'Works for another %t minutes.',mt_dev_h:'Devices for the apps',mt_dev_sum:'%on of %n offered',
+ mt_dev_note:'Lamps, outlets, contacts and sensors are offered. Other outputs, such as fans, pumps or a siren, and push buttons are off until you turn them on. An app may keep the name it saw first.',mt_button:'button',
+ mt_help_h:'If the app does not want to add it',mt_help_1:'Apple Home says that the accessory is not certified. Choose "Add Anyway".',
+ mt_help_2:'Google Home needs an entry in the developer console of Google first: a Matter device with vendor FFF1 and product 8000. The same is true for Home Assistant with an Android phone.',
+ mt_help_3:'The network must have IPv6 between phone and controller. Most home networks do; guest networks often keep devices apart.',mt_help_4:'With MQTT and Matter in the same Home Assistant, everything appears twice.',
+ mqtt_on:'Connect to Home Assistant',ha_show:'Home Assistant settings',usb_tip:'Connected over the USB cable',
+    ha_ask:'The Home Assistant settings came with your project from the internal memory. The connection is off, so that two controllers never report and switch the same lights. Turn it on under Smart home if no other controller uses these settings.',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker host',mqtt_port:'Port',user:'User',
     use_tls:'Use TLS',discovery_prefix:'Discovery prefix',device_name:'Device name',
     nn_title:'Name in the network',nn_note:'With automatic addresses (DHCP) the controller gives your router this name. Most routers then let you open this page by its name.',
@@ -1066,7 +1121,7 @@ const I18N = {
     ssh_title:'SSH-adgang',ssh_note:'For eksperter: en kommandolinje på controlleren. Kun ejeren af denne nøgle kan logge ind (bruger root); uden nøgle kan ingen.',
     ssh_key:'Offentlig nøgle',ssh_del:'Fjern nøgle',ssh_none:'Ingen nøgle: SSH-login er slået fra.',ssh_now:'Tilladt:',ssh_confirm:'Fjern nøglen? Så kan ingen logge ind med SSH.',
     tab_dashboard:'Oversigt',tab_network:'Netværk',tab_wireless:'IHC Wireless',tab_automation:'Automatik',
-    tab_ha:'Home Assistant',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
+    tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
     ctl_filter_ph:'Filtrér på navn eller adresse…',ctl_none:'Ingen styrbare udgange i dette projekt.',ctl_summary:'%on af %n tændt',
     ha_expose_h:'Eksponerede enheder',ha_expose_summary:'%on af %n eksponeret',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
@@ -1115,8 +1170,16 @@ const I18N = {
     time:'Tid (NTP)',ntp_enable:'Synkronisér uret via internettet',ntp_servers:'Servere',
     holiday:'Helligdagskalender',holiday_enable:'Sæt helligdagsflaget på helligdage',country:'Land',
     update_now:'Opdatér nu',date:'Dato',day:'Dag',holiday_name:'Helligdag',
-    mqtt_on:'Forbind til Home Assistant',ha_show:'Indstillinger for Home Assistant',usb_tip:'Forbundet via USB-kablet',
-    ha_ask:'Indstillingerne til Home Assistant fulgte med dit projekt fra den interne hukommelse. Forbindelsen er slået fra, så to controllere aldrig melder og styrer de samme lamper. Slå den til under Home Assistant, hvis ingen anden controller bruger disse indstillinger.',
+    mt_note:'Tilføjer controlleren direkte til Apple Home, Google Home, Alexa eller Home Assistant, uden en broker. Telefon og controller skal være på samme netværk.',
+ mt_on:'Brug Matter',mt_starting:'Starter…',mt_failed:'Matter kunne ikke starte: ',mt_none:'Endnu ikke føjet til en app.',mt_app:'App %n',mt_active:'forbundet',mt_away:'ikke forbundet nu',
+ mt_remove:'Fjern',mt_remove_q:'Fjern controlleren fra %n? Så kan appen ikke længere se eller styre noget.',mt_add:'Føj til en app',mt_close:'Luk',
+ mt_scan:'Tilføj en enhed i appen, og scan denne kode, eller tast tallene:',mt_left:'Virker i %t minutter endnu.',mt_dev_h:'Enheder til apps',mt_dev_sum:'%on af %n tilbydes',
+ mt_dev_note:'Lamper, stikkontakter, kontakter og sensorer tilbydes. Andre udgange, f.eks. ventilatorer, pumper eller en sirene, og trykknapper er slået fra, indtil du slår dem til. En app beholder måske det navn, den så først.',mt_button:'tryk',
+ mt_help_h:'Hvis appen ikke vil tilføje den',mt_help_1:'Apple Home siger, at tilbehøret ikke er certificeret. Vælg "Tilføj alligevel".',
+ mt_help_2:'Google Home kræver først en post i Googles udviklerkonsol: en Matter-enhed med producent FFF1 og produkt 8000. Det samme gælder for Home Assistant med en Android-telefon.',
+ mt_help_3:'Netværket skal have IPv6 mellem telefon og controller. Det har de fleste hjemmenetværk; gæstenetværk holder ofte enheder adskilt.',mt_help_4:'Med MQTT og Matter i samme Home Assistant vises alt to gange.',
+ mqtt_on:'Forbind til Home Assistant',ha_show:'Indstillinger for Home Assistant',usb_tip:'Forbundet via USB-kablet',
+    ha_ask:'Indstillingerne til Home Assistant fulgte med dit projekt fra den interne hukommelse. Forbindelsen er slået fra, så to controllere aldrig melder og styrer de samme lamper. Slå den til under Smart home, hvis ingen anden controller bruger disse indstillinger.',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker-vært',mqtt_port:'Port',user:'Bruger',
     use_tls:'Brug TLS',discovery_prefix:'Discovery-præfiks',device_name:'Enhedsnavn',
     nn_title:'Navn på netværket',nn_note:'Med automatiske adresser (DHCP) giver controlleren din router dette navn. De fleste routere lader dig så åbne denne side med navnet.',
@@ -1288,6 +1351,7 @@ function applyLang(){
   if (typeof adData !== 'undefined' && adData) renderAdapters();
   if (typeof drvData !== 'undefined' && drvData) renderDrivers();
   if (typeof upData !== 'undefined' && upData) showUpdate(upData);
+  if (typeof mtData !== 'undefined' && mtData) renderMatter();
 }
 
 /* ---------- tabs ---------- */
@@ -1300,11 +1364,11 @@ function showTab(name){
   if(name==='wireless') loadWireless();
   if(name==='logs') refreshLogs();
   if(name==='automation') loadHolidays();
-  if(name==='dashboard'){ loadMetrics(); loadLeds(); }
+  if(name==='dashboard'){ loadMetrics(); loadLeds(); loadMatter(); }
   if(name==='network') loadAdapters();
   if(name==='project') loadProject();
   if(name==='control') loadOutputs();
-  if(name==='ha') loadHAEntities();
+  if(name==='ha'){ loadHAEntities(); loadMatter(); }
   if(name==='drivers') loadDrivers();
   if(name==='system'){ loadFlash(); loadUpdate(); }
 }
@@ -1839,6 +1903,63 @@ $('ha_list').addEventListener('change', async e=>{
     haCount(); $('ha_msg').textContent=t('saved');
   }catch(err){ cb.checked=!expose; if(row) row.classList.toggle('off',expose); $('ha_msg').textContent=String(err.message||err); }
 });
+
+/* ---------- Matter ---------- */
+let mtData=null, mtEnd=0, mtTimer=0;
+async function loadMatter(){
+  clearTimeout(mtTimer);
+  let d; try{ d=await getJSON("api/matter"); }catch(e){ return; }
+  mtData=d; mtEnd=d.open?Date.now()+d.seconds*1000:0; renderMatter();
+  if(d.busy) mtTimer=setTimeout(loadMatter,1500);
+}
+function renderMatter(){
+  const d=mtData; if(!d) return;
+  $("mt_on").checked=d.enabled; $("mt_run").hidden=!d.running;
+  $("mt_msg").className=d.error?"msg err":"msg";
+  $("mt_msg").textContent=d.error?t("mt_failed")+d.error:d.busy?t("mt_starting"):"";
+  $("mt_apps").innerHTML=(d.apps||[]).map(a=>{ const n=a.name||t("mt_app").replace("%n",a.index);
+    return `<div class="mt-app"><b>${esc(n)}</b><small>${t(a.active?"mt_active":"mt_away")}</small><button class="danger" data-mtapp="${a.index}" data-name="${escAttr(n)}">${t("mt_remove")}</button></div>`; }).join("")
+    || `<p class="hint">${t("mt_none")}</p>`;
+  const svg=d.open?`<svg class="mt-qr" viewBox="-3 -3 31 31" shape-rendering="crispEdges" role="img" aria-label="QR"><path d="${escAttr(d.qr)}"/></svg>`:"";
+  $("mt_qr").innerHTML=svg; $("mt_digits").textContent=d.digits||"";
+  $("mt_spot").innerHTML=svg+(d.open?`<span class="mt-num">${esc(d.digits).split("-").join("<br>")}</span>`:"");
+  $("mt_code").hidden=$("mt_close").hidden=$("mt_spot").hidden=!d.open; $("mt_add").hidden=!!d.open;
+  mtLeft(); renderMatterList();
+}
+function mtLeft(){
+  if(!mtEnd) return;
+  const s=Math.round((mtEnd-Date.now())/1000);
+  if(s<=0){ mtEnd=0; loadMatter(); return; }
+  $("mt_left").textContent=t("mt_left").replace("%t",Math.floor(s/60)+":"+String(s%60).padStart(2,"0"));
+}
+setInterval(mtLeft,1000);
+function renderMatterList(){
+  if(!mtData) return;
+  const q=$("mt_filter").value.trim().toLowerCase(), all=mtData.devices||[];
+  $("mt_count").textContent=t("mt_dev_sum").replace("%on",all.filter(x=>x.offered).length).replace("%n",all.length);
+  $("mt_list").innerHTML=all.filter(x=>!q||(x.name+" "+x.label).toLowerCase().includes(q)).map(x=>`<div class="ha-row${x.offered?"":" off"}">`
+    +`<span><span class="rn">${esc(x.label)}</span><br><span class="meta">${esc(x.name)}</span></span>`
+    +`<span class="comp">${t(x.class?"hc_"+x.class:{switch:"ha_switch",light:"ha_light"}[x.component]||"mt_button")}</span>`
+    +`<label class="switch sw"><input type="checkbox" data-mt="${x.id}"${x.offered?" checked":""}><span class="track"></span></label></div>`).join("")
+    ||`<div class="wl-feed-empty" style="padding:12px">${t("proj_none")}</div>`;
+}
+async function matterDo(what){
+  $("mt_msg").className="msg"; $("mt_msg").textContent=t("saving");
+  try{
+    const r=await fetch("api/matter",{method:"POST",headers:JH,body:JSON.stringify(what)});
+    if(!r.ok) throw new Error(await r.text());
+    await loadMatter();
+  }catch(e){ await loadMatter(); $("mt_msg").className="msg err"; $("mt_msg").textContent=t("failed")+e.message; }
+}
+$("mt_on").addEventListener("change",()=>matterDo({do:$("mt_on").checked?"on":"off"}));
+$("mt_add").addEventListener("click",()=>matterDo({do:"open"}));
+$("mt_close").addEventListener("click",()=>matterDo({do:"close"}));
+$("mt_spot").addEventListener("click",()=>showTab("ha"));
+$("mt_filter").addEventListener("input",renderMatterList);
+$("mt_apps").addEventListener("click",e=>{ const b=e.target.closest("[data-mtapp]");
+  if(b && confirm(t("mt_remove_q").replace("%n",b.dataset.name))) matterDo({do:"remove",index:Number(b.dataset.mtapp)}); });
+$("mt_list").addEventListener("change",e=>{ const b=e.target.closest("input[data-mt]");
+  if(b) matterDo({do:"offer",id:Number(b.dataset.mt),on:b.checked}); });
 
 /* ---------- IHC Wireless ---------- */
 let wlCardSig='';      // device-set signature; rebuild cards only when it changes
@@ -2745,6 +2866,7 @@ function startEvents(){
       if(TAB==='control') applyOutputEvent(d);
     });
     es.addEventListener('drivers', ()=>{ if(TAB==='drivers'){ loadDrivers(); if($('drv_lib_box').open) loadLibrary(); } });
+    es.addEventListener('matter', ()=>{ if(TAB==='ha'||TAB==='dashboard') loadMatter(); });
     es.addEventListener('network', ()=>{ if(TAB==='network') liveAdapters(); });
   }catch(e){}
 }

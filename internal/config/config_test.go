@@ -25,6 +25,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.MQTTUser = "ha"
 	c.MQTTPass = "s3cret"
 	c.MQTTTLS = true
+	c.MatterEnabled, c.MatterDevices = true, "12,-34"
 	c.HolidayEnabled = true
 	c.HolidayCountry = "DK"
 	c.WebUser = "operator"
@@ -134,5 +135,17 @@ func TestHelpers(t *testing.T) {
 	c.NTPServers = " a , , b "
 	if got := c.NTPServerList(); len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Errorf("NTPServerList = %v", got)
+	}
+}
+
+func TestMatterChoices(t *testing.T) {
+	c := &Config{MatterDevices: " 12, -34,x,0"}
+	m := c.MatterChoices()
+	if len(m) != 2 || !m[12] || m[34] {
+		t.Error(m)
+	}
+	m[7] = false
+	if c.SetMatterChoices(m); c.MatterDevices != "-7,12,-34" {
+		t.Error(c.MatterDevices)
 	}
 }

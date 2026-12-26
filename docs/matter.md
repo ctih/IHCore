@@ -1,17 +1,18 @@
 # Matter
 
-Work in progress. With Matter the controller can be added to Apple Home, Google Home,
-Alexa and Home Assistant directly, without an MQTT broker. This page says how it is going
-to work and how far it is.
+With Matter the controller can be added to Apple Home, Google Home, Alexa and Home Assistant
+directly, without an MQTT broker. It is new in version 0.6.0 and **has not been tried with
+these apps yet**, only with an independent test program. This page says how it works and how
+far it is.
 
 ## For the user
 
-- Matter is **off** until it is turned on under System. While it is off, nothing of it is
-  in memory.
+- Matter is **off** until it is turned on under Smart home. While it is off, nothing of it is
+  in memory. (After turning it off, IPv6 stays loaded until the next restart, about 350 KB.)
 - "Add to an app" opens the controller for 15 minutes and shows a QR code and an 11 digit
-  code in the picture of the controller. The code is made by the controller itself; no two
-  are the same. The app finds it over the network: controller and phone must be on the same
-  one. There is no Bluetooth.
+  code, also in the picture of the controller. The code is made by the controller itself; no
+  two are the same. The app finds it over the network: controller and phone must be on the
+  same one. There is no Bluetooth.
 - Several apps can use the controller at the same time. The page lists them, and each can be
   removed.
 - A list says what is offered. At first that is lamps, outlets, contacts and sensors; other
@@ -60,14 +61,18 @@ the app or not finished. A bridge needs only a part of Matter:
 | Being found: mDNS over IPv6 | done
 | Reading, writing, commands, subscriptions | done
 | Bridge with its devices and rooms | done |
-| Connection to the engine of the controller | |
-| Web page, QR code, settings | |
+| Connection to the engine of the controller | done |
+| Web page, QR code, settings | done |
 
 It is tested in two ways: with a small app written for the tests (`internal/matter/phone_test.go`),
 and by hand with the shell of [matter.js](https://github.com/matter-js/matter.js), an independent
 Matter software. That one adds a house of 150 devices in about 5 seconds on a PC, reads all of
 it, switches, hears about changes, lets a second app in, and finds the controller again after a
 restart. **No real app of Apple, Google, Amazon or Home Assistant has been tried yet.**
+
+On a real controller (65 devices offered), measured with the same program: adding it takes
+8 seconds, a lamp switches 0.1 to 0.2 seconds after the command, and the app hears about a
+change in the house after 0.04 seconds.
 
 After a restart of the controller, apps notice only after about a minute that they must ask
 again for news. Switching works at once.
@@ -77,9 +82,12 @@ Not supported: groups and scenes of Matter, events, continuing a session without
 - **Speed**, measured on the controller: a signature takes 29 ms, checking one 94 ms, a key
   exchange 100 ms, a packet of 1200 bytes 1.2 ms. That is one or two seconds of computing to
   add the controller, and nothing one would notice when a lamp is switched.
-- **IPv6** is a driver (`ipv6.ko`, 440 KB) that is loaded when Matter is turned on. It has to
-  be in the system itself then, not only in the folder `Drivers`. The web pages stay on IPv4.
+- **IPv6** is a driver that is loaded when Matter is turned on. A packed copy (200 KB) is in
+  the system itself, so Matter does not depend on the folder `Drivers`. The web pages listen
+  on IPv4 only: with IPv6 the controller may get an address that the internet can reach.
   The stock Linux 2.6.38 is not supported.
+- **Names** can have 32 bytes. They are made from the room, the product and the output
+  (`matterNames` in `internal/app/matterlink.go`); what does not fit is left out.
 - **Numbers of the devices** (endpoints) are stored, so that a device stays the same one for
   the apps when the project changes.
 - **Keys** of the apps are kept with the settings and never shown or logged.

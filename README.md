@@ -54,6 +54,9 @@ What is new in each version is on the
 - **Home Assistant** over MQTT, with automatic discovery: lamps, dimmers, outlets, contacts
   and sensors as what they are, each in its room from the project. Home Assistant needs
   nothing but an MQTT broker.
+- **Matter** (new, first version): add the controller to Apple Home, Google Home, Alexa or
+  Home Assistant with a QR code, without a broker. Tried with a test program only so far;
+  [more about it](docs/matter.md).
 - **Network**: wired and several USB adapters, WiFi with a connect guide, WPA3 on the new
   Linux system.
 - **Services**: time from the internet, public-holiday calendar, status LEDs.
@@ -77,7 +80,7 @@ only the standard library.
 | `configs/` | example settings |
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
 | [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
-| [`docs/matter.md`](docs/matter.md) | Matter: how it is going to work, and how far it is |
+| [`docs/matter.md`](docs/matter.md) | Matter: how it works, and how far it is |
 | [`docs/updates.md`](docs/updates.md) | updates: how they work and how a version is released |
 | [`CHANGELOG.md`](CHANGELOG.md) | what is new in each version |
 | other `docs/` | building kernel drivers and WiFi software for the stock Linux 2.6.38 |
@@ -91,7 +94,7 @@ only the standard library.
 | Installing the new system to the internal flash | works on **one test controller**: install, update, power cut, spare copy, and back to the original system |
 
 Not tested: other controller versions than V3; wireless relays without a dimmer; wired
-sensors for temperature, humidity and light.
+sensors for temperature, humidity and light; Matter with real apps.
 
 ## Build
 

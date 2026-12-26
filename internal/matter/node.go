@@ -28,11 +28,15 @@ type Node struct {
 	cfg   Config
 	conn  *net.UDPConn
 	jobs  chan func()
+	wake  chan struct{} // there is something in fresh
 	quit  chan struct{}
 	ended chan struct{}
 	once  sync.Once
 	now   func() time.Time
 	write func(p []byte, to netip.AddrPort)
+
+	mu    sync.Mutex
+	fresh map[int]int64 // values that the goroutine has not taken yet
 
 	counter    uint32
 	exchangeID uint16
@@ -40,6 +44,7 @@ type Node struct {
 	plain      map[uint64]*session // without keys yet, by what they call themselves
 	reserved   map[uint16]bool     // session numbers of connections being made
 	exchanges  map[exchangeKey]*exchange
+	timers     map[*timer]bool
 	subs       map[uint32]*subscription
 
 	st     state // what is stored
@@ -77,7 +82,7 @@ func Start(cfg Config, devices []Device) (*Node, error) {
 	case -1: // any, for tests
 		cfg.Port = 0
 	}
-	n.conn, err = net.ListenUDP("udp", &net.UDPAddr{Port: cfg.Port})
+	n.conn, err = listenBoth(cfg.Port)
 	if err != nil {
 		return nil, err
 	}
@@ -95,9 +100,9 @@ func Start(cfg Config, devices []Device) (*Node, error) {
 }
 
 func newNode(cfg Config, devices []Device) (*Node, error) {
-	n := &Node{cfg: cfg, jobs: make(chan func(), 64), quit: make(chan struct{}), ended: make(chan struct{}), now: time.Now,
+	n := &Node{cfg: cfg, jobs: make(chan func(), 64), wake: make(chan struct{}, 1), fresh: map[int]int64{}, quit: make(chan struct{}), ended: make(chan struct{}), now: time.Now,
 		counter: newCounter(), exchangeID: uint16(newCounter()), sessions: map[uint16]*session{}, plain: map[uint64]*session{},
-		reserved: map[uint16]bool{}, exchanges: map[exchangeKey]*exchange{}, subs: map[uint32]*subscription{},
+		reserved: map[uint16]bool{}, exchanges: map[exchangeKey]*exchange{}, timers: map[*timer]bool{}, subs: map[uint32]*subscription{},
 		write: func([]byte, netip.AddrPort) {}, booted: time.Now()}
 	if err := n.load(); err != nil {
 		return nil, err
@@ -117,7 +122,10 @@ func (n *Node) run() {
 	for {
 		select {
 		case f := <-n.jobs:
+			n.take()
 			f()
+		case <-n.wake:
+			n.take()
 		case <-n.quit:
 			for _, s := range n.sessions {
 				n.closeSession(s, true)
@@ -126,6 +134,9 @@ func (n *Node) run() {
 				n.news.close()
 			}
 			n.conn.Close()
+			for t := range n.timers {
+				t.stop()
+			}
 			return
 		}
 	}
@@ -156,6 +167,21 @@ func (n *Node) post(f func()) {
 	}
 }
 
+// take applies the new values.
+func (n *Node) take() {
+	n.mu.Lock()
+	fresh := n.fresh
+	if len(fresh) == 0 {
+		n.mu.Unlock()
+		return
+	}
+	n.fresh = map[int]int64{}
+	n.mu.Unlock()
+	for id, v := range fresh {
+		n.update(id, v)
+	}
+}
+
 // call runs f in the goroutine of the node and waits. It returns false when the node is
 // closed.
 func (n *Node) call(f func()) bool {
@@ -170,17 +196,19 @@ func (n *Node) call(f func()) bool {
 }
 
 type timer struct {
+	n    *Node
 	t    *time.Timer
 	dead bool
 }
 
 // after runs f later, in the goroutine of the node.
 func (n *Node) after(d time.Duration, f func()) *timer {
-	t := &timer{}
+	t := &timer{n: n}
+	n.timers[t] = true // so that a closed node does not stay in the memory until they ring
 	t.t = time.AfterFunc(d, func() {
 		n.post(func() {
 			if !t.dead {
-				t.dead = true
+				t.stop()
 				f()
 			}
 		})
@@ -192,5 +220,6 @@ func (t *timer) stop() {
 	if t != nil {
 		t.dead = true
 		t.t.Stop()
+		delete(t.n.timers, t)
 	}
 }

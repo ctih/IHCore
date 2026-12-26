@@ -37,6 +37,10 @@ type Config struct {
 	HADeviceName      string
 	HAExclude         string // comma-separated resource ids NOT to expose to HA
 
+	// Matter (see internal/matter)
+	MatterEnabled bool
+	MatterDevices string // what the user decided: resource ids to offer, and with a minus not to
+
 	// Holiday calendar (fetched from an online source; see internal/holiday)
 	HolidayEnabled bool
 	HolidayCountry string // ISO 3166-1 alpha-2, e.g. DK / SE / DE / NO
@@ -195,6 +199,10 @@ func Parse(b []byte) (*Config, error) {
 			c.HADeviceName = val
 		case "ha.exclude":
 			c.HAExclude = val
+		case "matter.enabled":
+			c.MatterEnabled = parseBool(val)
+		case "matter.devices":
+			c.MatterDevices = val
 		case "holiday.enabled":
 			c.HolidayEnabled = parseBool(val)
 		case "holiday.country":
@@ -328,6 +336,10 @@ func (c *Config) Bytes() []byte {
 	w("ha.device_name", c.HADeviceName)
 	w("ha.exclude", c.HAExclude)
 
+	b.WriteString("\n# Matter: ids of devices to offer besides the usual ones, with a minus not to offer\n")
+	wb("matter.enabled", c.MatterEnabled)
+	w("matter.devices", c.MatterDevices)
+
 	b.WriteString("\n# Web control plane\n")
 	wb("web.enabled", c.WebEnabled)
 	w("web.addr", c.WebAddr)
@@ -441,6 +453,34 @@ func (c *Config) SetHAExcludeSet(set map[int]bool) {
 		parts[i] = strconv.Itoa(id)
 	}
 	c.HAExclude = strings.Join(parts, ",")
+}
+
+// MatterChoices returns what the user decided about devices: offer (true) or not.
+func (c *Config) MatterChoices() map[int]bool {
+	m := map[int]bool{}
+	for _, s := range splitCSV(c.MatterDevices) {
+		if n, err := strconv.Atoi(s); err == nil && n != 0 {
+			m[max(n, -n)] = n > 0
+		}
+	}
+	return m
+}
+
+// SetMatterChoices stores them, sorted.
+func (c *Config) SetMatterChoices(m map[int]bool) {
+	ids := make([]int, 0, len(m))
+	for id := range m {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		if !m[id] {
+			id = -id
+		}
+		parts[i] = strconv.Itoa(id)
+	}
+	c.MatterDevices = strings.Join(parts, ",")
 }
 
 func splitCSV(s string) []string {

@@ -3,6 +3,19 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.6.0
+
+- Matter, as a first version to try: add the controller to Apple Home, Google Home, Alexa
+  or Home Assistant with a QR code, without a broker. Turn it on under Smart home; it is
+  off until then. Lamps, dimmers, outlets, contacts and sensors come with the name of
+  their room. Fans, pumps, sirens and push buttons only if you choose them.
+- Matter was tried with a test program only, not yet with the real apps. The controller is
+  not certified: Apple Home warns ("Add Anyway"), Google Home needs an entry in its
+  developer console first. Please tell us on GitHub what works for you.
+- The page "Home Assistant" is called "Smart home" now.
+- Turned on, Matter loads IPv6. The web pages stay on IPv4, so they cannot be reached
+  from the internet that way.
+
 ## 0.5.0
 
 - In Home Assistant every lamp, outlet and contact is a device of its own now and comes

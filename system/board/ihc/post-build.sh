@@ -47,10 +47,15 @@ for d in "$T"/lib/modules/*; do
 	fi
 done
 
+# IPv6 for Matter: packed inside the system, because Matter must not depend on the folder
+# Drivers. ihcd loads it when Matter is turned on; until then it takes only its 200 KB.
+mkdir -p "$T/usr/lib/ihc"
+TREE=$(ls -d "$BINARIES_DIR"/modules/* | tail -n1)
+gzip -9nc "$TREE/kernel/net/ipv6/ipv6.ko" > "$T/usr/lib/ihc/ipv6.ko.gz"
+
 # Firmware: exactly the files the drivers ask for, from linux-firmware (fetched by
 # build.sh into ../fw-src).
 FWSRC=$(ls -d "$BASE_DIR"/../fw-src/linux-firmware-* 2>/dev/null | tail -n1)
-TREE=$(ls -d "$BINARIES_DIR"/modules/* | tail -n1)
 HERE=$(dirname "$0")
 NAME=$(sed -n 's/^const Name = "\(.*\)"$/\1/p' "$HERE/../../../internal/brand/brand.go")
 python3 "$HERE/drivers.py" "$TREE" "$FWSRC" "$HOST_DIR/sbin/depmod" "$NAME" "$BINARIES_DIR/Drivers"

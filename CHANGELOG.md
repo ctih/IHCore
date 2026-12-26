@@ -9,9 +9,10 @@ page when it is offered as an update, so write them for people who use a control
   or Home Assistant with a QR code, without a broker. Turn it on under Smart home; it is
   off until then. Lamps, dimmers, outlets, contacts and sensors come with the name of
   their room. Fans, pumps, sirens and push buttons only if you choose them.
-- Matter was tried with a test program only, not yet with the real apps. The controller is
-  not certified: Apple Home warns ("Add Anyway"), Google Home needs an entry in its
-  developer console first. Please tell us on GitHub what works for you.
+- Matter works with Apple Home. Google Home, Alexa and Home Assistant have not been tried
+  yet. The controller is not certified: Apple Home warns ("Add Anyway"), Google Home
+  needs an entry in its developer console first. Please tell us on GitHub what works for
+  you.
 - The page "Home Assistant" is called "Smart home" now.
 - Turned on, Matter loads IPv6. The web pages stay on IPv4, so they cannot be reached
   from the internet that way.

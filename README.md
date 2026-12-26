@@ -55,8 +55,8 @@ What is new in each version is on the
   and sensors as what they are, each in its room from the project. Home Assistant needs
   nothing but an MQTT broker.
 - **Matter** (new, first version): add the controller to Apple Home, Google Home, Alexa or
-  Home Assistant with a QR code, without a broker. Tried with a test program only so far;
-  [more about it](docs/matter.md).
+  Home Assistant with a QR code, without a broker. Of these only Apple Home has been
+  tried so far; [more about it](docs/matter.md).
 - **Network**: wired and several USB adapters, WiFi with a connect guide, WPA3 on the new
   Linux system.
 - **Services**: time from the internet, public-holiday calendar, status LEDs.

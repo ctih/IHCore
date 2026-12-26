@@ -1,9 +1,9 @@
 # Matter
 
 With Matter the controller can be added to Apple Home, Google Home, Alexa and Home Assistant
-directly, without an MQTT broker. It is new in version 0.6.0 and **has not been tried with
-these apps yet**, only with an independent test program. This page says how it works and how
-far it is.
+directly, without an MQTT broker. It is new in version 0.6.0. **Of these apps only Apple Home
+has been tried**: adding the controller, switching a lamp and connecting again work. This
+page says how it works and how far it is.
 
 ## For the user
 
@@ -56,10 +56,10 @@ the app or not finished. A bridge needs only a part of Matter:
 | Part | State |
 |---|---|
 | Data format (TLV), AES-CCM, pairing arithmetic (SPAKE2+), QR code and digits | done, tested against published values |
-| Messages over UDP: counters, repeats, acknowledgements | done
-| Pairing with the code (PASE), certificates, connecting again (CASE) | done
-| Being found: mDNS over IPv6 | done
-| Reading, writing, commands, subscriptions | done
+| Messages over UDP: counters, repeats, acknowledgements | done |
+| Pairing with the code (PASE), certificates, connecting again (CASE) | done |
+| Being found: mDNS over IPv6 | done |
+| Reading, writing, commands, subscriptions | done |
 | Bridge with its devices and rooms | done |
 | Connection to the engine of the controller | done |
 | Web page, QR code, settings | done |
@@ -68,7 +68,8 @@ It is tested in two ways: with a small app written for the tests (`internal/matt
 and by hand with the shell of [matter.js](https://github.com/matter-js/matter.js), an independent
 Matter software. That one adds a house of 150 devices in about 5 seconds on a PC, reads all of
 it, switches, hears about changes, lets a second app in, and finds the controller again after a
-restart. **No real app of Apple, Google, Amazon or Home Assistant has been tried yet.**
+restart. Of the real apps, Apple Home has been tried on a controller. **Google Home, Alexa and
+Home Assistant have not been tried yet.**
 
 On a real controller (65 devices offered), measured with the same program: adding it takes
 8 seconds, a lamp switches 0.1 to 0.2 seconds after the command, and the app hears about a

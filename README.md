@@ -1,6 +1,12 @@
 # Active controllers
 
-Counting has just begun. There is a number after one day.
+About **4** controllers run IHCore, on average over the last 1 days.
+
+| Version | Controllers |
+|---|---|
+| 0.6.5 | 2 |
+| 0.6.2 | 2 |
+
 
 # Installations
 

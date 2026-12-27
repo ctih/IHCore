@@ -1,6 +1,7 @@
 # IHCore — firmware for the LK IHC Visual Controller V3
 
 [![Active controllers](https://raw.githubusercontent.com/ctih/IHCore/stats/active.svg)](https://github.com/ctih/IHCore/blob/stats/README.md)
+[![Installs](https://raw.githubusercontent.com/ctih/IHCore/stats/installs.svg)](https://github.com/ctih/IHCore/blob/stats/README.md)
 
 IHCore runs **on the controller itself** and takes over from the stock Java application. It
 reads the same IHC Visual project, drives the same wired and wireless products, and adds a
@@ -65,8 +66,8 @@ What is new in each version is on the
 - **Updates**: a new version is shown on the web page and installed with one click. If it
   does not run well, the controller goes back to the old one by itself.
 - **Counted**: once a day, and without a switch, every controller fetches a small file from
-  GitHub, for the number of active controllers at the top. Nothing about you or your house
-  is sent; [what it means](docs/active.md).
+  GitHub, for the number of active controllers at the top, and a new installation fetches
+  another one once. Nothing about you or your house is sent; [what it means](docs/active.md).
 - **Way back**: the stock application can be started again from the web page.
 
 The daemon is one static program without Java or other dependencies, written in Go using

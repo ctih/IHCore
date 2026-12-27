@@ -78,9 +78,31 @@ func TestSayActive(t *testing.T) {
 		t.Errorf("%d requests", len(asked))
 	}
 
+	// a new installation is counted once
+	asked = nil
+	for _, c := range []struct {
+		code int
+		want time.Duration
+	}{{http.StatusInternalServerError, firstRetry}, {http.StatusNotFound, activeEvery}, {http.StatusOK, 0}} {
+		if _, err := os.Stat(a.firstFile()); err == nil {
+			t.Error("remembered although it was not counted")
+		}
+		code = c.code
+		if w := a.sayFirst(); w != c.want {
+			t.Errorf("answer %d: again in %v", c.code, w)
+		}
+	}
+	a.firstLoop(nil) // ends at once, without a request
+	if len(asked) != 3 || asked[2] != "/download/v0.6.2/"+update.FirstName {
+		t.Errorf("first start: asked for %q", asked)
+	}
+
 	// a developer's version does not ask at all, and the loop ends by itself
 	a.version = "0.6.2-dev"
 	a.activeLoop(nil)
+	os.Remove(a.firstFile())
+	a.firstLoop(nil)
+	a.sayFirst()
 	if a.sayActive(); len(asked) != 3 {
 		t.Error("a developer's version is counted")
 	}

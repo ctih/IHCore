@@ -324,6 +324,7 @@ func (a *App) Start() {
 	if a.Controller {
 		go a.updateLoop(a.roamStop)
 		go a.activeLoop(a.roamStop)
+		go a.firstLoop(a.roamStop)
 	}
 
 	if a.cfg.NTPEnabled {

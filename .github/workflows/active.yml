@@ -1,10 +1,12 @@
-# Once a day: how many controllers are active, from GitHub's own download counts. The
-# badge in the README and the numbers are on the branch "stats". See docs/active.md.
+# Every day: how many controllers are active and how many installations there were, from GitHub's own download counts. The
+# badges in the README and the numbers are on the branch "stats". See docs/active.md.
 name: Active controllers
 
 on:
   schedule:
+    # twice, as GitHub leaves out a run now and then; the numbers are per day all the same
     - cron: '23 4 * * *'
+    - cron: '47 16 * * *'
   workflow_dispatch:
 
 permissions:
@@ -42,6 +44,6 @@ jobs:
       - name: Keep
         run: |
           cd "$RUNNER_TEMP/stats"
-          git add counts.json active.svg README.md
+          git add counts.json active.svg installs.svg README.md
           git commit -q -m "Active controllers, $(date -u +%F)"
           git push origin stats

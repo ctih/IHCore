@@ -28,7 +28,7 @@ func TestReadReleases(t *testing.T) {
 		{"tag_name":"test","assets":[{"name":"` + update.ActiveName + `","download_count":5}]},
 		{"tag_name":"v0.6.1","assets":[{"name":"ihcore.img.xz","download_count":5}]}]`
 	got, err := readReleases(strings.NewReader(two + draft))
-	if err != nil || len(got) != 2 || got["0.6.2"] != 7 || got["0.7.0-beta.1"] != 2 {
+	if err != nil || len(got.Downloads) != 2 || got.Downloads["0.6.2"] != 7 || got.Downloads["0.7.0-beta.1"] != 2 {
 		t.Errorf("%v %v", got, err)
 	}
 	for _, bad := range []string{"", "x", `{"message":"rate limit"}`, two + "["} {
@@ -91,7 +91,9 @@ func TestCount(t *testing.T) {
 
 func TestCountOdd(t *testing.T) {
 	t0 := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
-	at := func(h int, n map[string]int) snapshot { return snapshot{t0.Add(time.Duration(h) * time.Hour), n} }
+	at := func(h int, n map[string]int) snapshot {
+		return snapshot{Time: t0.Add(time.Duration(h) * time.Hour), Downloads: n}
+	}
 	if count(nil).Known || count([]snapshot{at(0, nil), at(3, map[string]int{"1.0.0": 5})}).Known {
 		t.Error("a number after three hours")
 	}
@@ -107,9 +109,55 @@ func TestCountOdd(t *testing.T) {
 	}
 }
 
+// Every release gets a few downloads of all its files from automatic programs.
+func TestOthers(t *testing.T) {
+	dir := t.TempDir()
+	start := time.Date(2027, 1, 1, 4, 23, 0, 0, time.UTC)
+	rel := func(v string, active, first, others int) string {
+		f := ""
+		if first >= 0 {
+			f = fmt.Sprintf(`{"name":%q,"download_count":%d},`, update.FirstName, first+others)
+		}
+		return fmt.Sprintf(`[{"tag_name":"v%s","assets":[%s{"name":%q,"download_count":%d},{"name":%q,"download_count":%d}]}]`,
+			v, f, update.ActiveName, active+others, update.SourcesName, others)
+	}
+	read := func(name string) string { b, _ := os.ReadFile(filepath.Join(dir, name)); return string(b) }
+	step := func(d int, l ...string) estimate {
+		t.Helper()
+		e, err := run(dir, strings.NewReader(strings.Join(l, "\n")), start.Add(time.Duration(d)*day))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	// a snapshot from before the others were known
+	os.WriteFile(filepath.Join(dir, "counts.json"), []byte(`[{"time":"2026-12-31T04:23:00Z","downloads":{"0.6.2":4}}]`), 0o644)
+	if e := step(0, rel("0.6.2", 4, -1, 2)); e.Total != 2 || !strings.Contains(read("installs.svg"), "installs: counting") {
+		t.Errorf("first: %+v", e)
+	}
+	step(1, rel("0.6.2", 6, -1, 2), rel("0.7.0", 0, 0, 3))
+	if s := read("installs.svg"); !strings.Contains(s, "installs: 0<") {
+		t.Error("automatic downloads are installations:", s)
+	}
+	if e := step(2, rel("0.6.2", 6, -1, 2), rel("0.7.0", 2, 5, 3)); e.Versions["0.7.0"] != 1 || e.Total != 2 {
+		t.Errorf("%+v", e) // two controllers for two days, one with the new version now
+	}
+	if p := read("README.md"); !strings.Contains(p, "**5** in all, 5 of them") {
+		t.Error(p)
+	}
+	step(9, rel("0.7.0", 9, 5, 3), rel("0.8.0", 9, 2, 1))
+	if p := read("README.md"); !strings.Contains(p, "**7** in all, 2 of them") {
+		t.Error(p)
+	}
+	step(10, rel("0.8.0", 9, 2, 1)) // 0.7.0 was deleted
+	if s := read("installs.svg"); !strings.Contains(s, "installs: 7<") {
+		t.Error(s)
+	}
+}
+
 // The release and the daily job name the file and this program themselves.
 func TestWorkflows(t *testing.T) {
-	for file, want := range map[string]string{"image.yml": update.ActiveName, "active.yml": "./cmd/activecount"} {
+	for file, want := range map[string]string{"image.yml": update.ActiveName, "./image.yml": update.FirstName, "../workflows/image.yml": update.SourcesName, "active.yml": "./cmd/activecount", "./active.yml": "installs.svg"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", file))
 		if err != nil || !strings.Contains(string(b), want) {
 			t.Errorf("%s does not have %s: %v", file, want, err)

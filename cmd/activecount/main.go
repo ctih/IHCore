@@ -5,8 +5,14 @@
 //
 //	gh api --paginate "repos/<owner>/<name>/releases?per_page=100" | activecount <directory>
 //
-// The directory keeps counts.json from one day to the next and gets active.svg, the badge
-// for the README, and a README.md with the numbers for each version.
+// New installations fetch another file, once (update.FirstName): all its downloads together
+// are the number of installations.
+//
+// Some programs on the internet fetch every file of every new release. They fetch the list
+// of sources too, which no controller does, so its downloads are taken off.
+//
+// The directory keeps counts.json from one day to the next and gets the badges for the
+// README, active.svg and installs.svg, and a README.md with the numbers for each version.
 package main
 
 import (
@@ -37,11 +43,22 @@ const (
 type snapshot struct {
 	Time      time.Time      `json:"time"`
 	Downloads map[string]int `json:"downloads"`
+	First     map[string]int `json:"first,omitempty"`  // the file for new installations
+	Others    map[string]int `json:"others,omitempty"` // downloads that are not by controllers
+}
+
+// installs is the number of installations so far.
+func (s snapshot) installs() int {
+	sum := 0
+	for v, n := range s.First {
+		sum += max(0, n-s.Others[v])
+	}
+	return sum
 }
 
 // readReleases reads GitHub's lists of releases, one after the other.
-func readReleases(r io.Reader) (map[string]int, error) {
-	out := map[string]int{}
+func readReleases(r io.Reader) (snapshot, error) {
+	out := snapshot{Downloads: map[string]int{}, First: map[string]int{}, Others: map[string]int{}}
 	d := json.NewDecoder(r)
 	lists := 0
 	for {
@@ -58,7 +75,7 @@ func readReleases(r io.Reader) (map[string]int, error) {
 			return out, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("list of releases: %w", err)
+			return out, fmt.Errorf("list of releases: %w", err)
 		}
 		lists++
 		for _, rel := range list {
@@ -67,8 +84,13 @@ func readReleases(r io.Reader) (map[string]int, error) {
 				continue
 			}
 			for _, a := range rel.Assets {
-				if a.Name == update.ActiveName {
-					out[v] = a.Count
+				switch a.Name {
+				case update.ActiveName:
+					out.Downloads[v] = a.Count
+				case update.FirstName:
+					out.First[v] = a.Count
+				case update.SourcesName:
+					out.Others[v] = a.Count
 				}
 			}
 		}
@@ -106,7 +128,11 @@ func count(s []snapshot) estimate {
 	sum := 0.0
 	for v, n := range now.Downloads {
 		// a version that was not out then had none
-		if per := float64(n-from.Downloads[v]) / e.Days; per > 0 {
+		more, others := n-from.Downloads[v], now.Others[v]-from.Others[v]
+		if _, out := from.Downloads[v]; out && from.Others == nil {
+			others = 0 // the first snapshots do not have them
+		}
+		if per := float64(more-max(0, others)) / e.Days; per > 0 {
 			sum += per
 			if r := int(math.Round(per)); r > 0 {
 				e.Versions[v] = r
@@ -131,7 +157,7 @@ func badge(label, value string) string {
 `, a+b, label, value, a, b, a/2, a-pad, a+b/2, b-pad)
 }
 
-func page(e estimate, now time.Time) string {
+func page(e estimate, s []snapshot, now time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Active controllers\n\n")
 	if !e.Known {
@@ -150,6 +176,19 @@ func page(e estimate, now time.Time) string {
 			}
 			fmt.Fprintln(&b)
 		}
+	}
+	last := s[len(s)-1]
+	fmt.Fprintf(&b, "\n# Installations\n\n")
+	if len(last.First) == 0 {
+		fmt.Fprintf(&b, "Counted from the next version on.\n")
+	} else {
+		week := last.installs()
+		for _, x := range s { // the newest one that is a week old
+			if now.Sub(x.Time) >= window-day/2 {
+				week = last.installs() - x.installs()
+			}
+		}
+		fmt.Fprintf(&b, "**%d** in all, %d of them in the last 7 days.\n", last.installs(), max(0, week))
 	}
 	fmt.Fprintf(&b, "\nWritten by a daily job, last on %s. How it is counted, and what is not:\n[docs/active.md](../main/docs/active.md).\n", now.Format("2 January 2006"))
 	return b.String()
@@ -175,15 +214,29 @@ func run(dir string, in io.Reader, now time.Time) (estimate, error) {
 			kept = append(kept, x)
 		}
 	}
-	kept = append(kept, snapshot{now.UTC().Truncate(time.Second), got})
+	got.Time = now.UTC().Truncate(time.Second)
+	if len(kept) > 0 { // a release that was deleted still had its installations
+		old := kept[len(kept)-1]
+		for v, n := range old.First {
+			if _, ok := got.First[v]; !ok {
+				got.First[v], got.Others[v] = n, old.Others[v]
+			}
+		}
+	}
+	kept = append(kept, got)
 	e := count(kept)
 	value := "counting"
 	if e.Known {
 		value = fmt.Sprint(e.Total)
 	}
+	installs := "counting"
+	if len(got.First) > 0 {
+		installs = fmt.Sprint(got.installs())
+	}
 	b, _ = json.MarshalIndent(kept, "", " ")
 	for name, text := range map[string]string{
-		"counts.json": string(b) + "\n", "active.svg": badge("active controllers", value), "README.md": page(e, now),
+		"counts.json": string(b) + "\n", "active.svg": badge("active controllers", value), "README.md": page(e, kept, now),
+		"installs.svg": badge("installs", installs),
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			return e, err

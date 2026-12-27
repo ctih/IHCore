@@ -3,6 +3,13 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.6.5
+
+- The project page on GitHub also shows how many times IHCore has been installed. For that
+  a new installation fetches a small file from GitHub once, about two minutes after its
+  first start. An installation from before this version is counted once after the update.
+  No identification and nothing about your house is sent.
+
 ## 0.6.4
 
 - "Install to internal memory (NAND)" on the System page is easier to follow. It shows

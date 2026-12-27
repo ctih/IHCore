@@ -738,7 +738,7 @@
       <div class="frow"><label for="up_auto" data-i18n="up_auto">Look for a new version once a day</label>
         <label class="switch" for="up_auto"><input type="checkbox" id="up_auto"><span class="track"></span></label></div>
       <div class="hint" data-i18n="up_auto_note">Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.</div>
-      <div class="hint" data-i18n="up_active_note">Once a day, also when this is switched off, the controller fetches a small file from GitHub. That is how the number of active controllers on the project page is counted. No identification and nothing about your house is sent; GitHub sees your internet address, as with every visit.</div>
+      <div class="hint" data-i18n="up_active_note">Once a day, also when this is switched off, the controller fetches a small file from GitHub, and once another one after a new installation. That is how the active controllers and the installations on the project page are counted. No identification and nothing about your house is sent; GitHub sees your internet address, as with every visit.</div>
       <div class="frow"><label for="up_beta" data-i18n="up_beta">Also offer beta versions</label>
         <label class="switch" for="up_beta"><input type="checkbox" id="up_beta"><span class="track"></span></label></div>
       <div class="hint" data-i18n="up_beta_note">Beta versions come out earlier and are less tested. You are offered the newest version, beta or finished.</div>
@@ -955,7 +955,7 @@ const I18N = {
     up_title:'Version and updates',up_ver:'Version %v',up_newest:'This is the newest version.',up_none:'No version has been published yet.',
     up_sig:'The answer is not signed by IHCore, so it is not used.',up_checked:'Last looked: %t',up_never:'Not looked for a new version yet.',up_check:'Check now',up_checking:'Looking…',
     up_auto:'Look for a new version once a day',up_auto_note:'Only the version is asked for; nothing about your house is sent. A new version is never installed by itself.',
-    up_active_note:'Once a day, also when this is switched off, the controller fetches a small file from GitHub. That is how the number of active controllers on the project page is counted. No identification and nothing about your house is sent; GitHub sees your internet address, as with every visit.',
+    up_active_note:'Once a day, also when this is switched off, the controller fetches a small file from GitHub, and once another one after a new installation. That is how the active controllers and the installations on the project page are counted. No identification and nothing about your house is sent; GitHub sees your internet address, as with every visit.',
     up_beta:'Also offer beta versions',up_beta_note:'Beta versions come out earlier and are less tested. You are offered the newest version, beta or finished.',
     up_betarun:'This is a beta version. You are offered the next finished version when it is out.',
     sparenote:'The controller did not start from its internal memory 3 times in a row and runs from the spare copy now. Your project and settings are the same. The next restart tries the internal memory again. If this message comes back, install the newest version under System.',
@@ -1188,7 +1188,7 @@ const I18N = {
     up_title:'Version og opdateringer',up_ver:'Version %v',up_newest:'Dette er den nyeste version.',up_none:'Der er ikke udgivet en version endnu.',
     up_sig:'Svaret er ikke signeret af IHCore, så det bruges ikke.',up_checked:'Sidst undersøgt: %t',up_never:'Der er ikke søgt efter en ny version endnu.',up_check:'Søg nu',up_checking:'Søger…',
     up_auto:'Søg efter en ny version en gang om dagen',up_auto_note:'Der spørges kun efter versionen; intet om dit hus sendes. En ny version installeres aldrig af sig selv.',
-    up_active_note:'En gang om dagen, også når dette er slået fra, henter controlleren en lille fil fra GitHub. Sådan tælles de aktive controllere, som vises på projektets side. Der sendes ingen identifikation og intet om dit hus; GitHub ser din internetadresse, som ved ethvert besøg.',
+    up_active_note:'En gang om dagen, også når dette er slået fra, henter controlleren en lille fil fra GitHub, og én gang en anden fil efter en ny installation. Sådan tælles de aktive controllere og installationerne, som vises på projektets side. Der sendes ingen identifikation og intet om dit hus; GitHub ser din internetadresse, som ved ethvert besøg.',
     up_beta:'Tilbyd også betaversioner',up_beta_note:'Betaversioner kommer tidligere og er mindre afprøvet. Du får tilbudt den nyeste version, beta eller færdig.',
     up_betarun:'Dette er en betaversion. Du får tilbudt den næste færdige version, når den er klar.',
     sparenote:'Controlleren kunne ikke starte fra sin interne hukommelse 3 gange i træk og kører nu fra reservekopien. Dit projekt og dine indstillinger er de samme. Næste genstart prøver den interne hukommelse igen. Hvis beskeden kommer tilbage, så installer den nyeste version under System.',

@@ -2,7 +2,6 @@ package app
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"ihc-fw/internal/config"
@@ -61,49 +60,6 @@ func TestHASelect(t *testing.T) {
 	}
 	if c, err := config.Load(a.cfgPath); err != nil || c.HADevices != "-3" || c.HAAll {
 		t.Errorf("stored: %+v %v", c, err)
-	}
-}
-
-func TestRoomSet(t *testing.T) {
-	a := haApp(t, config.Default())
-	const kitchen = "G\u00e6stev\u00e6relse"
-	if err := a.roomSet("Gastevarelse", "  "+kitchen+" "); err != nil {
-		t.Fatal(err)
-	}
-	seen := 0
-	for _, e := range a.haEntities().(haEntitiesView).Entities {
-		if e.RoomID == "Gastevarelse" {
-			seen++
-			if e.Room != kitchen || !strings.HasPrefix(e.Name, kitchen+" / ") || strings.Contains(strings.ToLower(e.Label), "gastevarelse") {
-				t.Errorf("%+v", e)
-			}
-		} else if e.Room != "Hall" {
-			t.Errorf("%+v", e)
-		}
-	}
-	if seen != 2 {
-		t.Errorf("%d in the kitchen", seen)
-	}
-	if r := a.outputs().(outputsView).Rooms; len(r) != 1 || r[0].Name != kitchen {
-		t.Errorf("control: %+v", r)
-	}
-	if m := a.matterItems(); m[0].name != kitchen+" loft" {
-		t.Errorf("matter: %q", m[0].name)
-	}
-	if a.proj.Resources[0].Room != "Gastevarelse " {
-		t.Error("the project was changed")
-	}
-	c, err := config.Load(a.cfgPath)
-	if err != nil || c.Rooms()["Gastevarelse"] != kitchen {
-		t.Errorf("stored: %q %v", c.RoomNames, err)
-	}
-	for _, bad := range [][2]string{{"Kitchen", "x"}, {"", "x"}, {"Hall", strings.Repeat("\u00f8", 41)}, {"Hall", "a\x01"}, {"Hall", "\xff"}} {
-		if a.roomSet(bad[0], bad[1]) == nil {
-			t.Errorf("%q accepted", bad)
-		}
-	}
-	if err := a.roomSet("Gastevarelse", ""); err != nil || a.cfg.RoomNames != "" || a.room("Gastevarelse") != "Gastevarelse" {
-		t.Errorf("taking it back: %v %q", err, a.cfg.RoomNames)
 	}
 }
 

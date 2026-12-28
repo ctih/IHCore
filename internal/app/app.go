@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"ihc-fw/internal/config"
@@ -63,13 +62,14 @@ type App struct {
 	// on: outputs stay as they are. Set it before Start.
 	Restarted bool
 
-	mu      sync.Mutex // guards cfg, mq, stopNTP
+	mu      sync.Mutex // guards cfg, mq, stopNTP, renamed
 	cfg     *config.Config
 	cfgPath string
 	proj    *project.Project
 	storage string
 
-	roomNames atomic.Pointer[map[string]string] // names the user gave to rooms of the project
+	projMu  sync.Mutex     // guards the project file
+	renamed map[int]string // names changed in the project file since the start
 
 	version string
 
@@ -136,8 +136,6 @@ const ioWait = 10 * time.Second
 func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version string, out driver.OutputDriver, in driver.InputSource, wl Wireless, logRing *logbuf.Ring) *App {
 	a := &App{cfg: cfg, cfgPath: cfgPath, proj: p, storage: storageDir, version: version, wl: wl, logRing: logRing,
 		mqttKick: make(chan struct{}, 1), sources: projsrc.Box(), restartFn: restartDaemon}
-	rooms := cfg.Rooms()
-	a.roomNames.Store(&rooms)
 	a.stick.Dir = dataDir
 	a.stick.Done = func(i stick.Info, err error) {
 		log.Printf("stick: data area now %d of %d MB: %v", i.Size>>20, i.Disk>>20, err)
@@ -147,7 +145,6 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 	a.sampler = sysstat.New(storageDir)
 	a.wlReg = newWLRegistry(filepath.Join(storageDir, "wireless.json"), func(serial uint64) string {
 		if dev, ok := p.AirlinkBySerial(serial); ok {
-			dev.Room = a.room(dev.Room)
 			return dev.FriendlyName()
 		}
 		return ""
@@ -231,7 +228,6 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		HAEntitiesFn:     a.haEntities,
 		HAExposeFn:       a.haSetExpose,
 		HAUsualFn:        a.haUsual,
-		RoomSetFn:        a.roomSet,
 		MatterFn:         a.matterView,
 		MatterDoFn:       a.matterDo,
 		DriversFn:        a.driversView,

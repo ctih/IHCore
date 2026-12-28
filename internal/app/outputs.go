@@ -74,7 +74,6 @@ func (a *App) outputs() any {
 		if !isOutput(r) {
 			continue
 		}
-		r.Room = a.room(r.Room)
 		it := outItem{
 			ID: r.ID, Name: r.FriendlyName(), Kind: r.Kind, Addr: resourceAddr(r), On: state[r.ID] != engine.Off,
 		}

@@ -170,6 +170,8 @@
   .proj-room>summary:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
   .proj-room .cnt{margin-left:auto;color:var(--muted);font-weight:500;font-size:11.5px;
     background:var(--bar);border-radius:20px;padding:1px 9px}
+  .proj-room>summary button{margin-left:auto;padding:3px 10px;font-size:12px}
+  .proj-room>summary button+.cnt{margin-left:0}
   .proj-prod{padding:2px 14px 10px}
   .proj-prod-h{font-size:11px;color:var(--muted);margin:11px 0 3px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
   .proj-res{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
@@ -201,7 +203,6 @@
   .ha-room{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:1}
   .ha-room:first-child{border-top:none}
   .ha-room small{color:var(--muted);font-size:11px}
-  .ha-room button{margin-left:auto;padding:3px 10px;font-size:12px}
   .tabs{display:flex;gap:6px;margin-bottom:12px}
   .tabs button{background:var(--panel2);color:var(--muted);border-color:var(--line);font-weight:500}
   .tabs button.on{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
@@ -539,7 +540,7 @@
         <div class="stat"><div class="k" data-i18n="proj_resources">Resources</div><div class="v" id="proj_resources">—</div></div>
         <div class="stat"><div class="k" data-i18n="proj_programs">Programs</div><div class="v" id="proj_programs">—</div></div>
       </div>
-      <div class="hint" data-i18n="proj_edit_hint">Click a resource name to rename it. Edits are saved to the project file and take effect after a restart.</div>
+      <div class="hint" data-i18n="proj_edit_hint">Click the name of a resource to rename it; rooms have a button for that. The names are changed in the IHC project itself and take effect after a restart.</div>
       <div id="proj_banner" class="proj-banner" hidden><span data-i18n="proj_restart_note">Saved to the project file. It is used after a restart.</span><button id="proj_restart" data-i18n="proj_restart">Restart now</button></div>
       <div class="proj-tools">
         <input id="proj_filter" type="text" data-i18n-ph="proj_filter_ph" placeholder="Filter by name or address…">
@@ -676,7 +677,7 @@
       <details class="wl-help" id="ha_expose_box">
         <summary><span data-i18n="ha_expose_h">Exposed entities</span> <span class="cnt" id="ha_expose_count"></span></summary>
         <div class="wl-help-body">
-          <div class="hint" data-i18n="ha_expose_note">Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. If a room has the wrong name, rename it here.</div>
+          <div class="hint" data-i18n="ha_expose_note">Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. Rooms can be renamed on the Project page.</div>
           <div class="proj-tools">
             <input id="ha_filter" type="text" data-i18n-ph="ctl_filter_ph" placeholder="Filter by name or address…">
             <button class="sec" id="ha_usual" data-i18n="ha_usual" hidden>Only lights, fans and outlets</button>
@@ -949,9 +950,9 @@ const I18N = {
     tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
     ctl_filter_ph:'Filter by name or address…',ctl_none:'No controllable outputs in this project.',ctl_summary:'%on of %n on',
-    ha_expose_h:'Devices in Home Assistant',ha_expose_summary:'%on of %n sent',ha_usual:'Only lights, fans and outlets',ha_usual_q:'%n other devices are removed from Home Assistant. Automations that use them stop working. You can turn devices on again one by one. Continue?',ha_no_room:'No room',ha_room_sum:'%on of %n',ha_room_was:'“%n” in the project',ha_rename:'Rename',ha_rename_q:'New name for the room “%n”. It is used here, in Home Assistant and in Matter; the IHC project is not changed. Leave it empty to use the name from the project.',hc_fan:'fan',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
+    ha_expose_h:'Devices in Home Assistant',ha_expose_summary:'%on of %n sent',ha_usual:'Only lights, fans and outlets',ha_usual_q:'%n other devices are removed from Home Assistant. Automations that use them stop working. You can turn devices on again one by one. Continue?',ha_no_room:'No room',ha_room_sum:'%on of %n',hc_fan:'fan',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
     flt_offline:'does not answer',flt_overcurrent:'overcurrent',flt_overvoltage:'overvoltage',flt_overheating:'overheating',flt_loadfailure:'load failure',
-    ha_expose_note:'Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. If a room has the wrong name, rename it here.',
+    ha_expose_note:'Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. Rooms can be renamed on the Project page.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Battery',twin_antenna:'Antenna',
     twin_note:'Live mirror of the front-panel LEDs.',
     status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',
@@ -979,9 +980,9 @@ const I18N = {
     project_title:'IHC project',proj_customer:'Customer',proj_installer:'Installer',
     proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
     proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
-    proj_edit_hint:'Click a resource name to rename it. Edits are saved to the project file and take effect after a restart.',
+    proj_edit_hint:'Click the name of a resource to rename it; rooms have a button for that. The names are changed in the IHC project itself and take effect after a restart.',
     proj_restart_note:'Saved to the project file. It is used after a restart.',
-    proj_rename_tip:'Click to rename',proj_rename_fail:'Rename failed:',
+    proj_rename_tip:'Click to rename',proj_room_ren:'Rename',proj_room_tip:'Rename the room',proj_rename_fail:'Rename failed:',
     proj_expand:'Expand all',proj_collapse:'Collapse all',
     proj_download:'Download .vis',
     proj_upload_confirm:'Replace the whole project with “%f”? The current one is kept as a copy. The house is not controlled for a moment while the program restarts.',
@@ -1182,9 +1183,9 @@ const I18N = {
     tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
     ctl_filter_ph:'Filtrér på navn eller adresse…',ctl_none:'Ingen styrbare udgange i dette projekt.',ctl_summary:'%on af %n tændt',
-    ha_expose_h:'Enheder i Home Assistant',ha_expose_summary:'%on af %n sendes',ha_usual:'Kun lys, ventilatorer og stikkontakter',ha_usual_q:'%n andre enheder fjernes fra Home Assistant. Automatiseringer, der bruger dem, holder op med at virke. Du kan slå enheder til igen en ad gangen. Fortsæt?',ha_no_room:'Intet rum',ha_room_sum:'%on af %n',ha_room_was:'“%n” i projektet',ha_rename:'Omdøb',ha_rename_q:'Nyt navn til rummet “%n”. Det bruges her, i Home Assistant og i Matter; IHC-projektet ændres ikke. Lad feltet være tomt for at bruge navnet fra projektet.',hc_fan:'ventilator',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
+    ha_expose_h:'Enheder i Home Assistant',ha_expose_summary:'%on af %n sendes',ha_usual:'Kun lys, ventilatorer og stikkontakter',ha_usual_q:'%n andre enheder fjernes fra Home Assistant. Automatiseringer, der bruger dem, holder op med at virke. Du kan slå enheder til igen en ad gangen. Fortsæt?',ha_no_room:'Intet rum',ha_room_sum:'%on af %n',hc_fan:'ventilator',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
     flt_offline:'svarer ikke',flt_overcurrent:'overstrøm',flt_overvoltage:'overspænding',flt_overheating:'overophedning',flt_loadfailure:'fejl i belastning',
-    ha_expose_note:'Lys, ventilatorer og stikkontakter sendes til Home Assistant fra starten. Slå det til, som du ellers har brug for. Ændringer træder i kraft med det samme. Hvert rum er én enhed dér. Har et rum et forkert navn, kan du omdøbe det her.',
+    ha_expose_note:'Lys, ventilatorer og stikkontakter sendes til Home Assistant fra starten. Slå det til, som du ellers har brug for. Ændringer træder i kraft med det samme. Hvert rum er én enhed dér. Rum kan omdøbes på siden Projekt.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Batteri',twin_antenna:'Antenne',
     twin_note:'Live-gengivelse af front-LED’erne.',
     status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',
@@ -1213,9 +1214,9 @@ const I18N = {
     project_title:'IHC-projekt',proj_customer:'Kunde',proj_installer:'Installatør',
     proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
     proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
-    proj_edit_hint:'Klik på et ressourcenavn for at omdøbe det. Ændringer gemmes i projektfilen og træder i kraft efter en genstart.',
+    proj_edit_hint:'Klik på navnet på en ressource for at omdøbe den; rum har en knap til det. Navnene ændres i selve IHC-projektet og træder i kraft efter en genstart.',
     proj_restart_note:'Gemt i projektfilen. Det bruges efter en genstart.',
-    proj_rename_tip:'Klik for at omdøbe',proj_rename_fail:'Omdøbning mislykkedes:',
+    proj_rename_tip:'Klik for at omdøbe',proj_room_ren:'Omdøb',proj_room_tip:'Omdøb rummet',proj_rename_fail:'Omdøbning mislykkedes:',
     proj_expand:'Fold alle ud',proj_collapse:'Fold alle sammen',
     proj_download:'Hent .vis',
     proj_upload_confirm:'Erstat hele projektet med “%f”? Det nuværende gemmes som kopi. Huset styres ikke et øjeblik, mens programmet genstarter.',
@@ -1587,7 +1588,7 @@ $('ha_show').addEventListener('click',()=>showTab('ha'));
 
 /* ---------- project ---------- */
 let projData=null;
-let projIndex={};   // decimal id -> resource object (shared with projData, so edits persist)
+let projIndex={};   // decimal id -> resource or room object (shared with projData, so edits persist)
 async function loadProject(){
   try{ projData = await getJSON('api/project'); }catch(e){ return; }
   const v=projData;
@@ -1596,18 +1597,20 @@ async function loadProject(){
   $('proj_resources').textContent = v.resources || 0;
   $('proj_programs').textContent  = v.programs  || 0;
   projIndex={};
-  (v.rooms||[]).forEach(room=>(room.products||[]).forEach(p=>(p.resources||[]).forEach(r=>{ projIndex[r.id]=r; })));
+  (v.rooms||[]).forEach(room=>{ projIndex[room.id]=room; (room.products||[]).forEach(p=>(p.resources||[]).forEach(r=>{ projIndex[r.id]=r; })); });
+  if(v.changed) projDirty();
   renderProjTree();
 }
 function renderProjTree(){
   if(!projData){ return; }
-  const q=($('proj_filter').value||'').trim().toLowerCase();
+  const q=plain(($('proj_filter').value||'').trim());
   let shown=0;
   const html=(projData.rooms||[]).map(room=>{
+    const whole=!q||plain(room.name||'').includes(q);
     const prods=(room.products||[]).map(prod=>{
       const res=(prod.resources||[]).filter(r=>{
-        if(!q) return true;
-        return (r.name||'').toLowerCase().includes(q)
+        if(whole) return true;
+        return plain(r.name||'').includes(q)
             || (r.addr||'').toLowerCase().includes(q)
             || (r.kind||'').toLowerCase().includes(q);
       });
@@ -1626,7 +1629,8 @@ function renderProjTree(){
     }).join('');
     if(!prods) return '';
     const cnt=(room.products||[]).reduce((a,p)=>a+(p.resources||[]).length,0);
-    return `<details class="proj-room"${q?' open':''}><summary>${esc(room.name)||'—'}`
+    return `<details class="proj-room"${q?' open':''}><summary data-id="${room.id}" data-name="${escAttr(room.name||'')}"><span class="rname">${esc(room.name)||'—'}</span>`
+      + (room.id?`<button class="sec" data-room-ren title="${escAttr(t('proj_room_tip'))}">${t('proj_room_ren')}</button>`:'')
       + `<span class="cnt">${cnt}</span></summary>${prods}</details>`;
   }).join('');
   $('proj_tree').innerHTML = html || `<div class="wl-feed-empty">${t('proj_none')}</div>`;
@@ -1637,14 +1641,23 @@ $('proj_filter').addEventListener('input', renderProjTree);
 $('proj_expand').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=true));
 $('proj_collapse').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=false));
 
-// Inline rename: click a resource name to edit it.
+// Inline rename: click a resource name to edit it. Rooms have a button, because a click on
+// their name opens them.
 $('proj_tree').addEventListener('click', e=>{
+  const sum=e.target.closest('summary');
+  if(sum){
+    const b=e.target.closest('[data-room-ren]');
+    if(b||e.target.closest('.rn-input')) e.preventDefault();
+    const name=sum.querySelector('.rname');
+    if(b&&name) startRename(sum, name);
+    return;
+  }
   const span=e.target.closest('.rn'); if(!span) return;
   const row=span.closest('.proj-res'); if(!row||row.querySelector('.rn-input')) return;
   startRename(row, span);
 });
 function startRename(row, span){
-  const id=Number(row.dataset.id), cur=row.dataset.name||'';
+  const id=Number(row.dataset.id), cur=row.dataset.name||'', room=row.tagName==='SUMMARY';
   const inp=document.createElement('input');
   inp.className='rn-input'; inp.value=cur; inp.maxLength=120;
   span.replaceWith(inp); inp.focus(); inp.select();
@@ -1652,19 +1665,24 @@ function startRename(row, span){
   const finish=async(save)=>{
     if(done) return; done=true;
     const val=inp.value.trim();
-    const ns=document.createElement('span');
-    const apply=(name)=>{ ns.className='rn'+(name?'':' empty'); ns.tabIndex=0;
-      ns.title=t('proj_rename_tip'); ns.textContent=name||t('proj_unnamed'); inp.replaceWith(ns); };
-    if(save && val!==cur){
+    const apply=(name)=>{ if(!room) span.classList.toggle('empty',!name);
+      span.textContent=name||t('proj_unnamed'); inp.replaceWith(span); };
+    if(save && val!==cur && (val||!room)){
+      const note=document.createElement('small'); note.className='msg'; note.textContent=t('saving');
+      inp.disabled=true; inp.after(note);
       try{
         const r=await fetch('api/project/rename',{method:'POST',headers:JH,body:JSON.stringify({id,name:val})});
         if(!r.ok) throw new Error(await r.text());
         row.dataset.name=val; if(projIndex[id]) projIndex[id].name=val;
+        if(!inp.isConnected) renderProjTree(); // the list was filtered meanwhile
         apply(val); projDirty();
       }catch(err){ apply(cur); $('proj_io_msg').textContent=t('proj_rename_fail')+' '+String(err.message||err); }
+      note.remove();
     } else { apply(cur); }
   };
+  inp.addEventListener('keyup',ev=>ev.stopPropagation());
   inp.addEventListener('keydown',ev=>{
+    ev.stopPropagation(); // a space must not open the room
     if(ev.key==='Enter'){ ev.preventDefault(); finish(true); }
     else if(ev.key==='Escape'){ ev.preventDefault(); finish(false); }
   });
@@ -1956,12 +1974,10 @@ function renderHAList(){
   const rows=all.filter(en=>!q || plain(en.name+' '+en.label).includes(q));
   let room=null;
   const head=en=>{
-    if(en.room_id===room) return '';
-    room=en.room_id;
-    const of=all.filter(x=>x.room_id===room), sum=t('ha_room_sum').replace('%on',of.filter(x=>x.exposed).length).replace('%n',of.length);
-    return `<div class="ha-room"><b>${esc(en.room)||t('ha_no_room')}</b><small data-room-sum="${escAttr(room)}">${sum}</small>`
-      + (en.room!==room?`<small>${esc(t('ha_room_was').replace('%n',room))}</small>`:'')
-      + (room?`<button class="sec" data-room="${escAttr(room)}" data-name="${escAttr(en.room)}">${t('ha_rename')}</button>`:'')+`</div>`; };
+    if(en.room===room) return '';
+    room=en.room;
+    const of=all.filter(x=>x.room===room), sum=t('ha_room_sum').replace('%on',of.filter(x=>x.exposed).length).replace('%n',of.length);
+    return `<div class="ha-room"><b>${esc(en.room)||t('ha_no_room')}</b><small data-room-sum="${escAttr(room)}">${sum}</small></div>`; };
   $('ha_list').innerHTML = rows.map(en=>head(en)+`<div class="ha-row${en.exposed?'':' off'}" data-id="${en.id}">`
     + `<span class="rn">${esc(en.label||en.name)||'—'}</span>`
     + `<span class="comp">${t(en.class?'hc_'+en.class:{switch:'ha_switch',light:'ha_light'}[en.component]||'ha_sensor')}</span>`
@@ -1974,7 +1990,7 @@ function haCount(){
   const all=haData.entities||[];
   $('ha_expose_count').textContent = t('ha_expose_summary').replace('%on',haData.exposed||0).replace('%n',haData.total||0);
   $('ha_usual').hidden = !all.some(x=>x.exposed&&!x.usual);
-  document.querySelectorAll('[data-room-sum]').forEach(s=>{ const of=all.filter(x=>x.room_id===s.dataset.roomSum);
+  document.querySelectorAll('[data-room-sum]').forEach(s=>{ const of=all.filter(x=>x.room===s.dataset.roomSum);
     s.textContent=t('ha_room_sum').replace('%on',of.filter(x=>x.exposed).length).replace('%n',of.length); });
 }
 // letters as in plain English, so that "varelse" finds "Værelse"
@@ -1990,11 +2006,6 @@ async function haPost(url,body){
 $('ha_usual').addEventListener('click',()=>{
   const n=(haData.entities||[]).filter(x=>x.exposed&&!x.usual).length;
   if(confirm(t('ha_usual_q').replace('%n',n))) haPost('api/ha/usual',{});
-});
-$('ha_list').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-room]'); if(!b) return;
-  const name=prompt(t('ha_rename_q').replace('%n',b.dataset.room),b.dataset.name);
-  if(name!==null) haPost('api/rooms',{room:b.dataset.room,name});
 });
 $('ha_filter').addEventListener('input', renderHAList);
 $('ha_expose_box').addEventListener('toggle', ()=>{ if($('ha_expose_box').open && !haData) loadHAEntities(); });

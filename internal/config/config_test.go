@@ -27,7 +27,6 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.MQTTTLS = true
 	c.MatterEnabled, c.MatterDevices = true, "12,-34"
 	c.HAAll, c.HADevices = true, "-5,7"
-	c.SetRooms(map[string]string{"Gastevarelse": "G\u00e6stev\u00e6relse = \"1\"\nx"})
 	c.HolidayEnabled = true
 	c.HolidayCountry = "DK"
 	c.WebUser = "operator"
@@ -170,19 +169,5 @@ func TestHAChoices(t *testing.T) {
 		if again, err := Parse(c.Bytes()); err != nil || *again != *c {
 			t.Errorf("%q: after saving %+v", file, again)
 		}
-	}
-}
-
-func TestRooms(t *testing.T) {
-	c := &Config{RoomNames: "damaged"}
-	if len(c.Rooms()) != 0 {
-		t.Error(c.Rooms())
-	}
-	c.SetRooms(map[string]string{"Gastevarelse": "G\u00e6stev\u00e6relse"})
-	if c.RoomNames != "{\"Gastevarelse\":\"G\u00e6stev\u00e6relse\"}" || c.Rooms()["Gastevarelse"] != "G\u00e6stev\u00e6relse" {
-		t.Error(c.RoomNames)
-	}
-	if c.SetRooms(nil); c.RoomNames != "" {
-		t.Error(c.RoomNames)
 	}
 }

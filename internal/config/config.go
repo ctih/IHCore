@@ -7,7 +7,6 @@ package config
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -38,8 +37,6 @@ type Config struct {
 	HADeviceName      string
 	HAAll             bool   // send everything and not only the usual devices (set up before 0.7.0)
 	HADevices         string // what the user decided: resource ids to send, and with a minus not to
-
-	RoomNames string // other names for the rooms of the project, as JSON {"room":"name"}
 
 	// Matter (see internal/matter)
 	MatterEnabled bool
@@ -208,8 +205,6 @@ func Parse(b []byte) (*Config, error) {
 			c.HAAll = parseBool(val)
 		case "ha.devices":
 			c.HADevices = val
-		case "room.names":
-			c.RoomNames = val
 		case "matter.enabled":
 			c.MatterEnabled = parseBool(val)
 		case "matter.devices":
@@ -360,7 +355,6 @@ func (c *Config) Bytes() []byte {
 	w("ha.devices", c.HADevices)
 
 	b.WriteString("\n# Other names for the rooms of the project\n")
-	w("room.names", c.RoomNames)
 
 	b.WriteString("\n# Matter: ids of devices to offer besides the usual ones, with a minus not to offer\n")
 	wb("matter.enabled", c.MatterEnabled)
@@ -489,22 +483,6 @@ func formatChoices(m map[int]bool) string {
 		parts[i] = strconv.Itoa(id)
 	}
 	return strings.Join(parts, ",")
-}
-
-// Rooms returns the names the user gave to rooms, by their name in the project.
-func (c *Config) Rooms() map[string]string {
-	m := map[string]string{}
-	_ = json.Unmarshal([]byte(c.RoomNames), &m)
-	return m
-}
-
-// SetRooms stores them.
-func (c *Config) SetRooms(m map[string]string) {
-	c.RoomNames = ""
-	if len(m) > 0 {
-		b, _ := json.Marshal(m)
-		c.RoomNames = string(b)
-	}
 }
 
 func splitCSV(s string) []string {

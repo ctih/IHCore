@@ -2,30 +2,24 @@ package app
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"ihc-fw/internal/devices"
 	"ihc-fw/internal/northbound"
 	"ihc-fw/internal/project"
 )
 
-// What Home Assistant gets, and the names of the rooms (GET /api/ha/entities, POST
-// /api/ha/expose, /api/ha/usual, /api/rooms).
+// What Home Assistant gets (GET /api/ha/entities, POST /api/ha/expose, /api/ha/usual).
 
 type haEntity struct {
 	ID        int    `json:"id"`
 	Name      string `json:"name"`  // with the room and the product
 	Label     string `json:"label"` // in Home Assistant, within the room
 	Room      string `json:"room"`
-	RoomID    string `json:"room_id"`   // its name in the project
 	Component string `json:"component"` // switch | binary_sensor | light | sensor
 	Class     string `json:"class,omitempty"`
 	Usual     bool   `json:"usual"`
@@ -58,10 +52,8 @@ func (a *App) haEntities() any {
 	}
 	for _, e := range northbound.Entities(a.homeResources()) {
 		r := in[e.ID]
-		h := haEntity{ID: e.ID, Label: e.Name, Room: e.Room, RoomID: strings.TrimSpace(r.Room), Component: e.Component,
+		h := haEntity{ID: e.ID, Name: r.FriendlyName(), Label: e.Name, Room: e.Room, Component: e.Component,
 			Class: e.Class, Usual: e.Device.Usual(), Exposed: sel.Has(e)}
-		r.Room = e.Room
-		h.Name = r.FriendlyName()
 		if e.Device.Class == devices.Fan {
 			h.Class = devices.Fan
 		}
@@ -75,9 +67,6 @@ func (a *App) haEntities() any {
 		x, y := v.Entities[i], v.Entities[j]
 		if x.Room != y.Room {
 			return x.Room < y.Room
-		}
-		if x.RoomID != y.RoomID {
-			return x.RoomID < y.RoomID
 		}
 		if x.Usual != y.Usual {
 			return x.Usual
@@ -138,76 +127,14 @@ func (a *App) haSelect(change func(*northbound.Selection)) error {
 	return nil
 }
 
-// ---- rooms -----------------------------------------------------------------
-
-// room returns the name to show for a room of the project.
-func (a *App) room(name string) string {
-	if m := a.roomNames.Load(); m != nil {
-		if s := (*m)[strings.TrimSpace(name)]; s != "" {
-			return s
-		}
-	}
-	return name
-}
-
-// homeResources returns what can matter outside the logic, with the names of the rooms
-// as the user wants them.
+// homeResources returns what can matter outside the logic.
 func (a *App) homeResources() (rs []project.Resource) {
 	for _, r := range a.proj.Resources {
 		if r.Physical() || r.Measure != 0 {
-			r.Room = a.room(r.Room)
 			rs = append(rs, r)
 		}
 	}
 	return rs
-}
-
-const roomNameLimit = 40 // characters
-
-// roomSet gives a room of the project another name everywhere outside the project. An
-// empty one takes that back.
-func (a *App) roomSet(room, name string) error {
-	room, name = strings.TrimSpace(room), strings.Join(strings.Fields(name), " ")
-	if utf8.RuneCountInString(name) > roomNameLimit {
-		return fmt.Errorf("the name can have %d characters at most", roomNameLimit)
-	}
-	if !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) {
-		return errors.New("the name has characters that cannot be used")
-	}
-	found := false
-	for _, r := range a.proj.Resources {
-		found = found || room != "" && strings.TrimSpace(r.Room) == room
-	}
-	if !found {
-		return errors.New("the project has no such room")
-	}
-
-	a.mu.Lock()
-	m := a.cfg.Rooms()
-	old := m[room]
-	if delete(m, room); name != "" && name != room {
-		m[room] = name
-	}
-	if m[room] == old {
-		a.mu.Unlock()
-		return nil
-	}
-	a.cfg.SetRooms(m)
-	var err error
-	if a.cfgPath != "" {
-		err = a.cfg.Save(a.cfgPath)
-	}
-	on := a.cfg.HasMQTT()
-	a.mu.Unlock()
-	if err != nil {
-		return fmt.Errorf("save config: %w", err)
-	}
-	a.roomNames.Store(&m)
-	if on {
-		a.reconnectMQTT()
-	}
-	a.matterRefresh()
-	return nil
 }
 
 // ---- what was announced ----------------------------------------------------

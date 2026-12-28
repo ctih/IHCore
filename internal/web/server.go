@@ -209,7 +209,7 @@ type Options struct {
 	ProjectFn       func() any                      // structured view (GET /api/project)
 	ProjectRawFn    func() (string, error)          // decompressed .vis (download)
 	ProjectSaveFn   func(xml string) error          // replace whole project (upload)
-	ProjectRenameFn func(id int, name string) error // rename one resource
+	ProjectRenameFn func(id int, name string) error // rename one resource or room
 
 	// First-start guide, loading a project from the controller or a stick, SSH key.
 	// All optional.
@@ -228,7 +228,6 @@ type Options struct {
 	HAEntitiesFn func() any                      // exposable entities + include flags
 	HAExposeFn   func(id int, expose bool) error // include/exclude one from HA
 	HAUsualFn    func() error                    // only lamps, outlets and fans
-	RoomSetFn    func(room, name string) error   // another name for a room of the project
 	MatterFn     func() any
 	MatterDoFn   func(body []byte) error
 
@@ -333,7 +332,6 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/ha/entities", s.handleHAEntities)
 	mux.HandleFunc("/api/ha/expose", s.handleHAExpose)
 	mux.HandleFunc("/api/ha/usual", s.handleHAUsual)
-	mux.HandleFunc("/api/rooms", s.handleRooms)
 	mux.HandleFunc("/api/matter", s.handleMatter)
 	mux.HandleFunc("/api/drivers", s.handleDrivers)
 	mux.HandleFunc("/api/drivers/upload", s.handleDriverUpload)
@@ -710,7 +708,7 @@ func (s *Server) handleProjectUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true, "restart_required": true})
 }
 
-// handleProjectRename renames one resource (by decimal id) in the stored .vis.
+// handleProjectRename renames one resource or room (by decimal id) in the stored .vis.
 // The edit is saved to the file and applies on the next restart.
 func (s *Server) handleProjectRename(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -815,26 +813,6 @@ func (s *Server) handleHAUsual(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.opt.HAUsualFn(); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true})
-}
-
-// handleRooms gives a room of the project another name; an empty one is the project's.
-func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Room string `json:"room"`
-		Name string `json:"name"`
-	}
-	if !decodeBody(w, r, &body) {
-		return
-	}
-	if s.opt.RoomSetFn == nil {
-		http.Error(w, "unavailable", http.StatusNotImplemented)
-		return
-	}
-	if err := s.opt.RoomSetFn(body.Room, body.Name); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true})

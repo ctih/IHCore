@@ -38,6 +38,7 @@ type Resource struct {
 	Kind    string // element tag, e.g. dataline_output, resource_enum
 	Name    string
 	Room    string // enclosing group (room) name
+	Group   int    // id of that group, 0 if none
 	Product string // enclosing product position/name or function-block name
 	Init    int64  // initial runtime value in engine units: timer/time → ms; enum → EnumValue id; on/off → 1/0; numbers as they are
 	Backup  bool   // the value survives a power cut (backup="yes")
@@ -349,6 +350,7 @@ func parseHexU64(s string) uint64 {
 type frame struct {
 	setRoom, setProduct, setRes, setSerial bool
 	prevRoom, prevProduct                  string
+	prevGroup                              int
 	prevRes                                int
 	prevSerial                             uint64
 	setLED                                 bool
@@ -364,7 +366,7 @@ func Parse(r io.Reader) (*Project, error) {
 	p := &Project{Indications: map[int]int{}}
 	var stack []frame
 	var curRoom, curProduct string
-	var curRes int
+	var curRes, curGroup int
 	var curSerial uint64
 	var curIn Product
 	var sceneTarget int
@@ -397,9 +399,13 @@ func Parse(r io.Reader) (*Project, error) {
 			// Program subtrees are consumed whole (balanced) by a recursive
 			// helper, so they bypass the context stack entirely.
 			if tag == "program_simple" {
+				first := len(p.Resources)
 				prog, err := parseProgramSimple(dec, p, curRoom, curProduct)
 				if err != nil {
 					return nil, err
+				}
+				for i := range p.Resources[first:] {
+					p.Resources[first+i].Group = curGroup
 				}
 				p.Programs = append(p.Programs, prog)
 				continue
@@ -415,8 +421,8 @@ func Parse(r io.Reader) (*Project, error) {
 			case tag == "installer_info":
 				p.Installer = attr(t, "name")
 			case tag == "group":
-				f.setRoom, f.prevRoom = true, curRoom
-				curRoom = attr(t, "name")
+				f.setRoom, f.prevRoom, f.prevGroup = true, curRoom, curGroup
+				curRoom, curGroup = attr(t, "name"), parseHexID(attr(t, "id"))
 			case isProductTag(tag):
 				f.setProduct, f.prevProduct = true, curProduct
 				f.prevIn, f.first = curIn, len(p.Resources)
@@ -458,7 +464,7 @@ func Parse(r io.Reader) (*Project, error) {
 				}
 			case isResourceTag(tag):
 				r := newResource(t, curRoom, curProduct, curSerial)
-				r.In = curIn
+				r.In, r.Group = curIn, curGroup
 				if led != nil {
 					r.Dimmer = led.Channel
 				}
@@ -507,7 +513,7 @@ func Parse(r io.Reader) (*Project, error) {
 			f := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
 			if f.setRoom {
-				curRoom = f.prevRoom
+				curRoom, curGroup = f.prevRoom, f.prevGroup
 			}
 			if f.setProduct {
 				if t.Name.Local == "product_dataline" {

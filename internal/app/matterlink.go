@@ -187,7 +187,6 @@ func (a *App) matterItems() (all []matterItem) {
 		if !ok {
 			continue
 		}
-		r.Room = a.room(r.Room)
 		kind, offered, ok := matterKind(d)
 		if !ok {
 			continue

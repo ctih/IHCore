@@ -12,9 +12,10 @@ page when it is offered as an update, so write them for people who use a control
 - A new connection to Home Assistant starts with lights, fans and outlets only. Turn on
   what else you need on the Smart home page. If Home Assistant is already connected,
   nothing is removed; the button "Only lights, fans and outlets" does that in one go.
-- Rooms can be renamed on the Smart home page, with æ, ø and å and all other letters. The
-  name is used on the web page, in Home Assistant and in Matter. The IHC project is not
-  changed.
+- Rooms can be renamed on the Project page, with æ, ø and å too. The name is changed in the
+  IHC project itself, so after a restart it is used everywhere: on the web page, in Home
+  Assistant, in Matter and in IHC Visual. Download the project afterwards if you keep a
+  copy on your computer; otherwise the old names come back when you load that copy.
 - Fans are recognised and have a fan icon in Home Assistant.
 
 ## 0.6.5

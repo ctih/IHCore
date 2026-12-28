@@ -188,12 +188,14 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 	a.holiday.UseLoop(a.rt.Loop.Submit)
 
 	a.flash = &flashinst.Installer{Sys: flashinst.BoxSys(), Data: dataDir, Version: version}
+	serial := readSerial(boardChip)
 	a.web = web.New(web.Options{
 		Addr: cfg.WebAddr, User: cfg.WebUser, Pass: cfg.WebPass,
 		TrustedCIDRs: cfg.TrustedCIDRList(), Version: version,
 		Holiday: a.holiday,
 		StatusFn: func() web.Status {
 			return web.Status{
+				Serial:    serial,
 				WallClock: a.rt.Eng.WallClock(),
 				Project:   p.Customer,
 				Resources: len(p.Resources),

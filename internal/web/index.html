@@ -498,6 +498,7 @@
         <div class="stat"><div class="k" data-i18n="project">Project</div><div class="v" id="project">—</div></div>
         <div class="stat"><div class="k" data-i18n="resources">Resources</div><div class="v" id="resources">—</div></div>
         <div class="stat"><div class="k" data-i18n="programs">Programs</div><div class="v" id="programs">—</div></div>
+        <div class="stat" id="serial_box" hidden><div class="k" data-i18n="serial">Serial number</div><div class="v" id="serial" style="font-size:15px;overflow-wrap:anywhere">—</div></div>
       </div>
     </div>
   </section>
@@ -955,7 +956,7 @@ const I18N = {
     ha_expose_note:'Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. Rooms can be renamed on the Project page.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Battery',twin_antenna:'Antenna',
     twin_note:'Live mirror of the front-panel LEDs.',
-    status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',
+    status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',serial:'Serial number',
     system:'System',cpu:'CPU',load:'Load',memory:'Memory',storage:'Storage',
     disk_data:'Internal memory',disk_usb:'USB stick',disk_sd:'SD card',disk_system:'System disk',
     up_title:'Version and updates',up_ver:'Version %v',up_newest:'This is the newest version.',up_none:'No version has been published yet.',
@@ -1188,7 +1189,7 @@ const I18N = {
     ha_expose_note:'Lys, ventilatorer og stikkontakter sendes til Home Assistant fra starten. Slå det til, som du ellers har brug for. Ændringer træder i kraft med det samme. Hvert rum er én enhed dér. Rum kan omdøbes på siden Projekt.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Batteri',twin_antenna:'Antenne',
     twin_note:'Live-gengivelse af front-LED’erne.',
-    status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',
+    status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',serial:'Serienummer',
     system:'System',cpu:'CPU',load:'Belastning',memory:'Hukommelse',storage:'Lager',
     disk_data:'Intern hukommelse',disk_usb:'USB-stik',disk_sd:'SD-kort',disk_system:'Systemdisk',
     up_title:'Version og opdateringer',up_ver:'Version %v',up_newest:'Dette er den nyeste version.',up_none:'Der er ikke udgivet en version endnu.',
@@ -1487,6 +1488,7 @@ async function loadStatus(){
     $('project').textContent = st.project || '—';
     $('resources').textContent = st.resources || 0;
     $('programs').textContent = st.programs || 0;
+    $('serial').textContent = st.serial||''; $('serial_box').hidden = !st.serial;
     // Anchor the live clock to the controller's wall clock; it ticks locally
     // between the 10 s status polls that re-sync it.
     clockBase = (st.wall_clock ? new Date(st.wall_clock) : new Date()).getTime();

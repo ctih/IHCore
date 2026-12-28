@@ -47,6 +47,7 @@ type Status struct {
 	StartedAt     time.Time `json:"started_at"`
 	UptimeSeconds int64     `json:"uptime_seconds"`
 	WallClock     time.Time `json:"wall_clock"`
+	Serial        string    `json:"serial"` // of the controller's board, "" if unknown
 
 	Project   string `json:"project"`
 	Resources int    `json:"resources"`

@@ -17,6 +17,7 @@ page when it is offered as an update, so write them for people who use a control
   Assistant, in Matter and in IHC Visual. Download the project afterwards if you keep a
   copy on your computer; otherwise the old names come back when you load that copy.
 - Fans are recognised and have a fan icon in Home Assistant.
+- The dashboard shows the serial number of the controller.
 
 ## 0.6.5
 

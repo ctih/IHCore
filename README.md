@@ -54,9 +54,10 @@ What is new in each version is on the
 - **Wired inputs and outputs, IHC Wireless and the RS485 LED dimmer.**
 - **Web page** in English and Danish: status, outputs, wireless products and pairing,
   network, drivers, logs, settings.
-- **Home Assistant** over MQTT, with automatic discovery: lamps, dimmers, outlets, contacts
-  and sensors as what they are, each in its room from the project. Home Assistant needs
-  nothing but an MQTT broker.
+- **Home Assistant** over MQTT, with automatic discovery: lamps, dimmers, fans, outlets,
+  contacts and sensors as what they are, with one device for each room. You choose what is
+  sent; lights, fans and outlets are on from the start. Home Assistant needs nothing but an
+  MQTT broker.
 - **Matter** (new, first version): add the controller to Apple Home, Google Home, Alexa or
   Home Assistant with a QR code, without a broker. Of these only Apple Home has been
   tried so far; [more about it](docs/matter.md).

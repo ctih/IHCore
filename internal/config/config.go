@@ -7,6 +7,7 @@ package config
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,7 +36,10 @@ type Config struct {
 	// Home Assistant discovery
 	HADiscoveryPrefix string
 	HADeviceName      string
-	HAExclude         string // comma-separated resource ids NOT to expose to HA
+	HAAll             bool   // send everything and not only the usual devices (set up before 0.7.0)
+	HADevices         string // what the user decided: resource ids to send, and with a minus not to
+
+	RoomNames string // other names for the rooms of the project, as JSON {"room":"name"}
 
 	// Matter (see internal/matter)
 	MatterEnabled bool
@@ -156,6 +160,7 @@ func Parse(b []byte) (*Config, error) {
 	if hasKey(b, "setup.done") {
 		c = Default()
 	}
+	exclude := "" // before 0.7.0: the ids not to send, and everything else is sent
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	line := 0
 	for sc.Scan() {
@@ -198,7 +203,13 @@ func Parse(b []byte) (*Config, error) {
 		case "ha.device_name":
 			c.HADeviceName = val
 		case "ha.exclude":
-			c.HAExclude = val
+			exclude = val
+		case "ha.all":
+			c.HAAll = parseBool(val)
+		case "ha.devices":
+			c.HADevices = val
+		case "room.names":
+			c.RoomNames = val
 		case "matter.enabled":
 			c.MatterEnabled = parseBool(val)
 		case "matter.devices":
@@ -286,6 +297,16 @@ func Parse(b []byte) (*Config, error) {
 	if err := sc.Err(); err != nil {
 		return nil, err
 	}
+	// Home Assistant is already in use: nothing disappears there with the update.
+	if !hasKey(b, "ha.devices") && (exclude != "" || c.HasMQTTHost()) {
+		off := map[int]bool{}
+		for _, s := range splitCSV(exclude) {
+			if n, err := strconv.Atoi(s); err == nil && n > 0 {
+				off[n] = false
+			}
+		}
+		c.HAAll, c.HADevices = true, formatChoices(off)
+	}
 	return c, nil
 }
 
@@ -334,7 +355,12 @@ func (c *Config) Bytes() []byte {
 	wb("mqtt.tls", c.MQTTTLS)
 	w("ha.discovery_prefix", c.HADiscoveryPrefix)
 	w("ha.device_name", c.HADeviceName)
-	w("ha.exclude", c.HAExclude)
+	b.WriteString("# ids of devices to send besides the usual ones, with a minus not to send\n")
+	wb("ha.all", c.HAAll)
+	w("ha.devices", c.HADevices)
+
+	b.WriteString("\n# Other names for the rooms of the project\n")
+	w("room.names", c.RoomNames)
 
 	b.WriteString("\n# Matter: ids of devices to offer besides the usual ones, with a minus not to offer\n")
 	wb("matter.enabled", c.MatterEnabled)
@@ -427,38 +453,21 @@ func (c *Config) NTPServerList() []string { return splitCSV(c.NTPServers) }
 // TrustedCIDRList splits the configured extra no-auth CIDRs.
 func (c *Config) TrustedCIDRList() []string { return splitCSV(c.WebTrustedCIDRs) }
 
-// HAExcludeSet parses ha.exclude into a set of resource ids the bridge must not
-// expose to Home Assistant.
-func (c *Config) HAExcludeSet() map[int]bool {
-	set := map[int]bool{}
-	for _, s := range splitCSV(c.HAExclude) {
-		if n, err := strconv.Atoi(s); err == nil {
-			set[n] = true
-		}
-	}
-	return set
-}
+// HAChoices returns what the user decided about devices: send (true) or not.
+func (c *Config) HAChoices() map[int]bool { return parseChoices(c.HADevices) }
 
-// SetHAExcludeSet stores the exclude set back as a stable, sorted CSV string.
-func (c *Config) SetHAExcludeSet(set map[int]bool) {
-	ids := make([]int, 0, len(set))
-	for id, ex := range set {
-		if ex {
-			ids = append(ids, id)
-		}
-	}
-	sort.Ints(ids)
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = strconv.Itoa(id)
-	}
-	c.HAExclude = strings.Join(parts, ",")
-}
+// SetHAChoices stores them, sorted.
+func (c *Config) SetHAChoices(m map[int]bool) { c.HADevices = formatChoices(m) }
 
 // MatterChoices returns what the user decided about devices: offer (true) or not.
-func (c *Config) MatterChoices() map[int]bool {
+func (c *Config) MatterChoices() map[int]bool { return parseChoices(c.MatterDevices) }
+
+// SetMatterChoices stores them, sorted.
+func (c *Config) SetMatterChoices(m map[int]bool) { c.MatterDevices = formatChoices(m) }
+
+func parseChoices(s string) map[int]bool {
 	m := map[int]bool{}
-	for _, s := range splitCSV(c.MatterDevices) {
+	for _, s := range splitCSV(s) {
 		if n, err := strconv.Atoi(s); err == nil && n != 0 {
 			m[max(n, -n)] = n > 0
 		}
@@ -466,8 +475,7 @@ func (c *Config) MatterChoices() map[int]bool {
 	return m
 }
 
-// SetMatterChoices stores them, sorted.
-func (c *Config) SetMatterChoices(m map[int]bool) {
+func formatChoices(m map[int]bool) string {
 	ids := make([]int, 0, len(m))
 	for id := range m {
 		ids = append(ids, id)
@@ -480,7 +488,23 @@ func (c *Config) SetMatterChoices(m map[int]bool) {
 		}
 		parts[i] = strconv.Itoa(id)
 	}
-	c.MatterDevices = strings.Join(parts, ",")
+	return strings.Join(parts, ",")
+}
+
+// Rooms returns the names the user gave to rooms, by their name in the project.
+func (c *Config) Rooms() map[string]string {
+	m := map[string]string{}
+	_ = json.Unmarshal([]byte(c.RoomNames), &m)
+	return m
+}
+
+// SetRooms stores them.
+func (c *Config) SetRooms(m map[string]string) {
+	c.RoomNames = ""
+	if len(m) > 0 {
+		b, _ := json.Marshal(m)
+		c.RoomNames = string(b)
+	}
 }
 
 func splitCSV(s string) []string {

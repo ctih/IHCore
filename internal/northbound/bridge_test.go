@@ -1,6 +1,9 @@
 package northbound
 
 import (
+	"maps"
+	"slices"
+	"strings"
 	"testing"
 
 	"ihc-fw/internal/driver"
@@ -11,6 +14,7 @@ import (
 
 type fakePub struct {
 	pubs map[string]string
+	all  []string // every topic and payload, in order
 	subs []string
 }
 
@@ -18,12 +22,15 @@ func newFakePub() *fakePub { return &fakePub{pubs: map[string]string{}} }
 
 func (f *fakePub) Publish(topic string, payload []byte, _ bool) error {
 	f.pubs[topic] = string(payload)
+	f.all = append(f.all, topic+" "+string(payload))
 	return nil
 }
 func (f *fakePub) Subscribe(filter string) error {
 	f.subs = append(f.subs, filter)
 	return nil
 }
+
+var everything = Options{Prefix: "homeassistant", Device: "IHC Controller", Version: "1.0", Select: Selection{All: true}}
 
 func TestBridgeDiscoveryStateAndCommand(t *testing.T) {
 	p := &project.Project{Resources: []project.Resource{
@@ -33,7 +40,7 @@ func TestBridgeDiscoveryStateAndCommand(t *testing.T) {
 	}}
 	eng := engine.BuildFromProject(p)
 	pub := newFakePub()
-	b := New(eng, p, pub, func(fn func()) { fn() }, "homeassistant", "IHC Controller", "1.0", nil)
+	b := New(eng, p.Resources, pub, func(fn func()) { fn() }, everything)
 
 	if b.Count() != 2 {
 		t.Fatalf("exposed %d entities, want 2 (physical in+out only)", b.Count())
@@ -82,7 +89,8 @@ func TestBridgeExclude(t *testing.T) {
 	eng := engine.BuildFromProject(p)
 	pub := newFakePub()
 	// Start with the input (id 1) excluded.
-	b := New(eng, p, pub, func(fn func()) { fn() }, "homeassistant", "IHC Controller", "1.0", map[int]bool{1: true})
+	b := New(eng, p.Resources, pub, func(fn func()) { fn() },
+		Options{Prefix: "homeassistant", Select: Selection{All: true, Choice: map[int]bool{1: false}}})
 	if b.Count() != 1 {
 		t.Fatalf("Count = %d, want 1 (output only; input excluded)", b.Count())
 	}
@@ -103,7 +111,7 @@ func TestBridgeExclude(t *testing.T) {
 	}
 
 	// Now flip: expose the input, exclude the output.
-	b.SetExcluded(map[int]bool{4: true})
+	b.SetSelection(Selection{All: true, Choice: map[int]bool{4: false}})
 	if b.Count() != 1 {
 		t.Fatalf("Count after flip = %d, want 1", b.Count())
 	}
@@ -137,7 +145,7 @@ func TestBridgeTypes(t *testing.T) {
 	}}
 	eng := engine.BuildFromProject(p)
 	pub := newFakePub()
-	b := New(eng, p, pub, func(fn func()) { fn() }, "homeassistant", "IHC", "1.0", nil)
+	b := New(eng, p.Resources, pub, func(fn func()) { fn() }, everything)
 	if err := b.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -176,5 +184,85 @@ func TestBridgeTypes(t *testing.T) {
 	eng.Request(1, engine.Off)
 	if pub.pubs[ha.StateTopic(1)] != "ON" {
 		t.Error("still publishes after Stop")
+	}
+}
+
+// Lamps, outlets and fans are there without being asked for; the rest is up to the user.
+func TestSelection(t *testing.T) {
+	es := Entities([]project.Resource{
+		{ID: 1, Kind: "dataline_output", Addr: 1, In: project.Product{ID: 0x2202}},
+		{ID: 2, Kind: "dataline_output", Addr: 2, In: project.Product{ID: 0x2201}},
+		{ID: 3, Kind: "dataline_output", Addr: 3, In: project.Product{ID: 0x220c}},
+		{ID: 4, Kind: "dataline_output", Addr: 4, Name: "Siren"},
+		{ID: 5, Kind: "dataline_input", Addr: 5},
+		{ID: 6, Kind: "resource_output"},
+	})
+	for name, c := range map[string]struct {
+		s    Selection
+		want []int
+	}{
+		"usual":   {Selection{}, []int{1, 2, 3}},
+		"choices": {Selection{Choice: map[int]bool{1: false, 5: true}}, []int{2, 3, 5}},
+		"all":     {Selection{All: true, Choice: map[int]bool{4: false}}, []int{1, 2, 3, 5}},
+	} {
+		var got []int
+		for _, e := range es {
+			if c.s.Has(e) {
+				got = append(got, e.ID)
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	if f := es[2]; f.Component != ha.Switch || f.Icon != "mdi:fan" || f.Class != "" {
+		t.Errorf("fan: %+v", f)
+	}
+}
+
+// An entity that was on another device is taken away before it is announced, once.
+func TestMovesToRoom(t *testing.T) {
+	rs := []project.Resource{
+		{ID: 1, Kind: "dataline_output", Room: "Hall", Name: "A", Addr: 1, In: project.Product{ID: 0x2202}},
+		{ID: 2, Kind: "dataline_output", Room: "hall ", Name: "B", Addr: 2, In: project.Product{ID: 0x2202}},
+		{ID: 3, Kind: "dataline_input", Room: "Hall", Name: "C", Addr: 3},
+	}
+	eng := engine.BuildFromProject(&project.Project{Resources: rs})
+	pub := newFakePub()
+	var saved []map[int]string
+	hall := "ihc_v3_room_hall"
+	b := New(eng, rs, pub, func(fn func()) { fn() }, Options{Prefix: "h", Known: map[int]string{1: hall, 2: "ihc_v3_0x2"},
+		Save: func(m map[int]string) { saved = append(saved, m) }})
+	configs := func(id string) (got []bool) { // false = taken away
+		for _, s := range pub.all {
+			if rest, ok := strings.CutPrefix(s, "h/light/ihc_"+id+"/config "); ok {
+				got = append(got, rest != "")
+				if rest != "" && !strings.Contains(rest, `"ids":["`+hall+`"]`) {
+					t.Errorf("%s: %s", id, rest)
+				}
+			}
+		}
+		pub.all = nil
+		return got
+	}
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	all := pub.all
+	if got := configs("1"); !slices.Equal(got, []bool{true}) {
+		t.Errorf("known: %v", got)
+	}
+	pub.all = all
+	if got := configs("2"); !slices.Equal(got, []bool{false, true}) {
+		t.Errorf("moved: %v", got)
+	}
+	if len(saved) != 1 || !maps.Equal(saved[0], map[int]string{1: hall, 2: hall, 3: hall}) {
+		t.Fatalf("saved %v", saved)
+	}
+	if err := b.Resync(); err != nil {
+		t.Fatal(err)
+	}
+	if got := configs("2"); !slices.Equal(got, []bool{true}) || len(saved) != 1 {
+		t.Errorf("again: %v, saved %d times", got, len(saved))
 	}
 }

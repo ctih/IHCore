@@ -7,6 +7,7 @@ package northbound
 
 import (
 	"errors"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -25,10 +26,43 @@ type Publisher interface {
 	Subscribe(filter string) error
 }
 
-type exposed struct {
+// Entity is a resource that Home Assistant can get.
+type Entity struct {
 	ha.Entity
+	Device devices.Device
+}
+
+// Selection says which entities Home Assistant gets.
+type Selection struct {
+	All    bool         // everything, not only what is usual
+	Choice map[int]bool // what the user decided, by resource id
+}
+
+// Has reports whether Home Assistant gets e.
+func (s Selection) Has(e Entity) bool {
+	if on, ok := s.Choice[e.ID]; ok {
+		return on
+	}
+	return s.All || e.Device.Usual()
+}
+
+// Options are the settings of a Bridge.
+type Options struct {
+	Prefix  string // HA discovery prefix
+	Device  string // name of the controller in HA
+	Version string
+	Select  Selection
+
+	// Known has the device in Home Assistant that every entity was announced on last,
+	// and Save is called when that has changed.
+	Known map[int]string
+	Save  func(map[int]string)
+}
+
+type exposed struct {
+	Entity
 	kind    engine.Kind
-	enabled bool // false = excluded from Home Assistant by the operator
+	enabled bool // false = not for Home Assistant
 }
 
 // Bridge publishes engine state to MQTT/HA and applies HA commands.
@@ -36,9 +70,7 @@ type Bridge struct {
 	eng     *engine.Engine
 	pub     Publisher
 	submit  func(func()) // run on the engine's single goroutine (Loop.Submit)
-	prefix  string       // HA discovery prefix
-	device  string       // name of the controller in HA
-	version string
+	opt     Options
 	exposed []exposed
 	pos     map[int]int // resource id -> index in exposed
 
@@ -46,15 +78,27 @@ type Bridge struct {
 	remove []func() // takes the change publishers out of the engine again
 }
 
-// EntityFor returns what a resource is in Home Assistant, or ok=false when it is not
-// exposed.
-func EntityFor(r project.Resource) (e ha.Entity, ok bool) {
-	d, ok := devices.Of(r)
-	if !ok {
-		return e, false
+// Entities returns what the resources of a project are in Home Assistant. Those that it
+// has no use for are left out.
+func Entities(rs []project.Resource) (es []Entity) {
+	var home []project.Resource
+	for _, r := range rs {
+		if _, ok := devices.Of(r); ok {
+			home = append(home, r)
+		}
 	}
-	e = ha.Entity{ID: r.ID, HexID: r.HexID, Name: r.FriendlyName(), Room: strings.TrimSpace(r.Room),
-		Model: r.In.Name, Class: d.Class, Dimmable: d.Dimmable, Inverted: d.Inverted}
+	names := devices.InRoom(home)
+	for _, r := range home {
+		d, _ := devices.Of(r)
+		e := entity(d)
+		e.ID, e.Name, e.Room = r.ID, names[r.ID], strings.TrimSpace(r.Room)
+		es = append(es, Entity{Entity: e, Device: d})
+	}
+	return es
+}
+
+func entity(d devices.Device) ha.Entity {
+	e := ha.Entity{Class: d.Class, Dimmable: d.Dimmable, Inverted: d.Inverted}
 	switch d.Type {
 	case devices.Light:
 		e.Component = ha.Light
@@ -62,12 +106,15 @@ func EntityFor(r project.Resource) (e ha.Entity, ok bool) {
 		e.Component, e.Class = ha.Switch, "outlet"
 	case devices.Switch:
 		e.Component = ha.Switch
+		if d.Class == devices.Fan { // Home Assistant has no such class of switches
+			e.Class, e.Icon = "", "mdi:fan"
+		}
 	case devices.Sensor:
 		e.Component = ha.Sensor
 	default:
 		e.Component = ha.BinarySensor
 	}
-	return e, true
+	return e
 }
 
 // before returns the component that earlier versions announced a resource as.
@@ -85,25 +132,27 @@ func before(r project.Resource) string {
 	return ""
 }
 
-// New builds a bridge exposing the lamps, outlets, contacts and sensors of the
-// project. Resource ids in exclude are kept in the model but not published to HA.
-// submit funnels commands onto the engine goroutine.
-func New(eng *engine.Engine, p *project.Project, pub Publisher, submit func(func()), prefix, device, version string, exclude map[int]bool) *Bridge {
-	b := &Bridge{eng: eng, pub: pub, submit: submit, prefix: prefix, device: device, version: version, pos: map[int]int{}}
-	for _, r := range p.Resources {
-		e, ok := EntityFor(r)
-		if old := before(r); old != "" && old != e.Component {
-			b.stale = append(b.stale, ha.DiscoveryTopic(prefix, old, r.ID))
-		}
-		if !ok {
-			continue
-		}
-		x := exposed{Entity: e, enabled: !exclude[r.ID]}
-		if res := eng.Get(r.ID); res != nil {
+// New builds a bridge for the lamps, outlets, contacts and sensors among the resources
+// of the project. Those that are not selected are kept in the model but not published to
+// HA. submit funnels commands onto the engine goroutine.
+func New(eng *engine.Engine, rs []project.Resource, pub Publisher, submit func(func()), opt Options) *Bridge {
+	b := &Bridge{eng: eng, pub: pub, submit: submit, opt: opt, pos: map[int]int{}}
+	for _, e := range Entities(rs) {
+		x := exposed{Entity: e, enabled: opt.Select.Has(e)}
+		if res := eng.Get(e.ID); res != nil {
 			x.kind = res.Kind
 		}
-		b.pos[r.ID] = len(b.exposed)
+		b.pos[e.ID] = len(b.exposed)
 		b.exposed = append(b.exposed, x)
+	}
+	for _, r := range rs {
+		now := ""
+		if i, ok := b.pos[r.ID]; ok {
+			now = b.exposed[i].Component
+		}
+		if old := before(r); old != "" && old != now {
+			b.stale = append(b.stale, ha.DiscoveryTopic(opt.Prefix, old, r.ID))
+		}
 	}
 	return b
 }
@@ -112,7 +161,7 @@ func New(eng *engine.Engine, p *project.Project, pub Publisher, submit func(func
 var errLoopStopped = errors.New("northbound: engine loop not running")
 
 // onLoop runs fn on the engine goroutine and waits for it. The engine (and the
-// exposed[].enabled flags, which SetExcluded changes there) is single-goroutine;
+// exposed[].enabled flags, which SetSelection changes there) is single-goroutine;
 // Start/Resync/Count are called from the MQTT supervisor's goroutine.
 func (b *Bridge) onLoop(fn func()) error {
 	done := make(chan struct{})
@@ -142,7 +191,7 @@ func (b *Bridge) Count() int {
 }
 
 // Start publishes discovery + initial state for every enabled resource, removes
-// discovery for excluded ones, registers a per-resource state publisher, and
+// discovery for the others, registers a per-resource state publisher, and
 // subscribes for commands. Set the MQTT client's OnMessage to HandleCommand.
 func (b *Bridge) Start() error {
 	err := b.onLoop(func() {
@@ -208,18 +257,34 @@ func (b *Bridge) Resync() error {
 		_ = b.pub.Publish(topic, nil, true)
 	}
 	// The controller first: the other devices refer to it.
-	_ = b.pub.Publish(ha.ControllerTopic(b.prefix), ha.ControllerPayload(b.device, brand.Name, b.version), true)
+	_ = b.pub.Publish(ha.ControllerTopic(b.opt.Prefix), ha.ControllerPayload(b.opt.Device, brand.Name, b.opt.Version), true)
+	now := make(map[int]string, len(snaps))
 	for _, s := range snaps {
+		now[s.e.ID] = s.e.DeviceID()
 		if !s.e.enabled {
 			b.removeDiscovery(s.e) // clear any retained config from a previous run
 			continue
+		}
+		// Older versions of Home Assistant leave an entity that they know on its old device.
+		// Taken away and announced again, it moves and gets its id and history back.
+		if b.opt.Known[s.e.ID] != now[s.e.ID] {
+			b.removeDiscovery(s.e)
 		}
 		b.publishDiscovery(s.e)
 		if s.has {
 			b.publishState(s.e.ID, s.value) // current state (retained)
 		}
 	}
-	return b.pub.Publish(ha.StatusTopic, []byte(ha.Online), true)
+	if err := b.pub.Publish(ha.StatusTopic, []byte(ha.Online), true); err != nil {
+		return err
+	}
+	if !maps.Equal(b.opt.Known, now) {
+		b.opt.Known = now
+		if b.opt.Save != nil {
+			b.opt.Save(now)
+		}
+	}
+	return nil
 }
 
 func (b *Bridge) enabledFor(id int) bool {
@@ -230,12 +295,12 @@ func (b *Bridge) enabledFor(id int) bool {
 }
 
 func (b *Bridge) publishDiscovery(e exposed) {
-	_ = b.pub.Publish(ha.DiscoveryTopic(b.prefix, e.Component, e.ID), e.Payload(brand.Name, b.version), true)
+	_ = b.pub.Publish(ha.DiscoveryTopic(b.opt.Prefix, e.Component, e.ID), e.Payload(b.opt.Device, brand.Name, b.opt.Version), true)
 }
 
 // removeDiscovery clears a retained discovery config so HA drops the entity.
 func (b *Bridge) removeDiscovery(e exposed) {
-	_ = b.pub.Publish(ha.DiscoveryTopic(b.prefix, e.Component, e.ID), nil, true)
+	_ = b.pub.Publish(ha.DiscoveryTopic(b.opt.Prefix, e.Component, e.ID), nil, true)
 }
 
 func (b *Bridge) publishState(id int, v engine.Value) {
@@ -253,15 +318,15 @@ func (b *Bridge) publishState(id int, v engine.Value) {
 	_ = b.pub.Publish(ha.StateTopic(id), []byte(s), true)
 }
 
-// SetExcluded re-applies the operator's exposure choice live: entities turned on
+// SetSelection re-applies the operator's choice live: entities turned on
 // get discovery + current state (re)published, entities turned off get their
 // retained discovery cleared so HA removes them. Runs on the engine goroutine so
 // it serializes with the OnChange publishers.
-func (b *Bridge) SetExcluded(exclude map[int]bool) {
+func (b *Bridge) SetSelection(sel Selection) {
 	b.submit(func() {
 		for i := range b.exposed {
 			e := &b.exposed[i]
-			want := !exclude[e.ID]
+			want := sel.Has(e.Entity)
 			if want == e.enabled {
 				continue
 			}
@@ -280,7 +345,7 @@ func (b *Bridge) SetExcluded(exclude map[int]bool) {
 
 // HandleCommand applies an inbound HA command (topic "ihc/<id>/set", payload
 // ON/OFF, or JSON for a dimmable light) to the engine, on the engine goroutine.
-// Commands for excluded entities and for those that only report are ignored.
+// Commands for entities that are not selected and for those that only report are ignored.
 func (b *Bridge) HandleCommand(topic string, payload []byte) {
 	id, ok := ha.ParseCommandID(topic)
 	if !ok {

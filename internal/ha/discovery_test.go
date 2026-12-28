@@ -16,7 +16,7 @@ func decode(t *testing.T, b []byte) (cfg, dev map[string]any) {
 }
 
 func TestEntityPayload(t *testing.T) {
-	common := Entity{ID: 0x123456, HexID: "_0x123456", Name: "Hall / Ceiling", Room: "Hall", Model: "Lamp outlet"}
+	common := Entity{ID: 0x123456, Name: "Ceiling", Room: "Hall  \u00c6"}
 	with := func(f func(*Entity)) Entity { e := common; f(&e); return e }
 	for name, c := range map[string]struct {
 		e    Entity
@@ -28,6 +28,8 @@ func TestEntityPayload(t *testing.T) {
 			map[string]any{"cmd_t": "ihc/1193046/set", "pl_on": "ON", "pl_off": "OFF"}},
 		"outlet": {with(func(e *Entity) { e.Component, e.Class = Switch, "outlet" }),
 			map[string]any{"cmd_t": "ihc/1193046/set", "pl_on": "ON", "pl_off": "OFF", "dev_cla": "outlet"}},
+		"fan": {with(func(e *Entity) { e.Component, e.Icon = Switch, "mdi:fan" }),
+			map[string]any{"cmd_t": "ihc/1193046/set", "pl_on": "ON", "pl_off": "OFF", "ic": "mdi:fan"}},
 		"motion": {with(func(e *Entity) { e.Component, e.Class = BinarySensor, "motion" }),
 			map[string]any{"pl_on": "ON", "pl_off": "OFF", "dev_cla": "motion"}},
 		"door": {with(func(e *Entity) { e.Component, e.Class, e.Inverted = BinarySensor, "door", true }),
@@ -35,12 +37,12 @@ func TestEntityPayload(t *testing.T) {
 		"temperature": {with(func(e *Entity) { e.Component, e.Class = Sensor, "temperature" }),
 			map[string]any{"stat_cla": "measurement", "unit_of_meas": "°C", "dev_cla": "temperature"}},
 	} {
-		cfg, dev := decode(t, c.e.Payload("X", "1.2"))
-		if v, ok := cfg["name"]; !ok || v != nil {
-			t.Errorf("%s: name %v", name, v)
+		cfg, dev := decode(t, c.e.Payload("House", "X", "1.2"))
+		if cfg["name"] != "Ceiling" {
+			t.Errorf("%s: name %v", name, cfg["name"])
 		}
-		if want := map[string]any{"ids": []any{"ihc_v3_0x123456"}, "name": "Hall / Ceiling", "mf": "LK", "mdl": "Lamp outlet",
-			"suggested_area": "Hall", "via_device": "ihc_visual_3_controller"}; !reflect.DeepEqual(dev, want) {
+		if want := map[string]any{"ids": []any{"ihc_v3_room_hall \u00e6"}, "name": "Hall  \u00c6", "mf": "LK", "mdl": "IHC Visual",
+			"suggested_area": "Hall  \u00c6", "via_device": "ihc_visual_3_controller"}; !reflect.DeepEqual(dev, want) {
 			t.Errorf("%s: device %v", name, dev)
 		}
 		for k, v := range map[string]any{"uniq_id": "ihc_1193046", "stat_t": "ihc/1193046/state", "avty_t": "ihc/status",
@@ -56,9 +58,9 @@ func TestEntityPayload(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, cfg, c.want)
 		}
 	}
-	_, dev := decode(t, Entity{ID: 26, Component: Light}.Payload("X", ""))
-	if _, ok := dev["suggested_area"]; ok || dev["name"] != "IHC 26" || dev["ids"].([]any)[0] != "ihc_v3_0x1a" {
-		t.Errorf("without a room, a name and an id in the project: %v", dev)
+	cfg, dev := decode(t, Entity{ID: 26, Component: Light}.Payload("House", "X", ""))
+	if want := map[string]any{"ids": []any{ControllerID}, "name": "House", "mf": "LK"}; !reflect.DeepEqual(dev, want) || cfg["name"] != "IHC 26" {
+		t.Errorf("without a room and a name: %v %v", cfg["name"], dev)
 	}
 	if _, dev = decode(t, ControllerPayload("House", "X", "1")); dev["ids"].([]any)[0] != ControllerID || dev["name"] != "House" {
 		t.Errorf("controller: %v", dev)

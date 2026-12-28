@@ -122,7 +122,7 @@ func matterNames(rs []project.Resource) map[int]string {
 }
 
 func matterName(room, product, name string) string {
-	if product != "" && plainName[strings.ToLower(name)] {
+	if product != "" && devices.Generic(name) {
 		name = ""
 	}
 	brief, _, _ := strings.Cut(product, " / ")
@@ -136,7 +136,7 @@ func matterName(room, product, name string) string {
 		s := ""
 		for i, p := range parts {
 			before := s
-			s = joinNames(s, p)
+			s = devices.JoinNames(s, p)
 			if i == 1 && p != product && s == before { // the brief one only repeats the room
 				s = strings.Repeat("-", matterNameLimit+1)
 			}
@@ -151,32 +151,6 @@ func matterName(room, product, name string) string {
 		}
 	}
 	return ""
-}
-
-// plainName has the names that products give their outputs and inputs by themselves. The
-// name of the product says more.
-var plainName = map[string]bool{
-	"udgang": true, "indgang": true, "output": true, "input": true, "utg\u00e5ng": true, "ing\u00e5ng": true, "ausgang": true, "eingang": true,
-	"udgang for 230v": true, "output for 230v": true, "lys niveau": true, "lysniveau": true, "light level": true,
-	"alarm detektion": true, "alarm detection": true, "tilstedev\u00e6relses indikering": true, "presence indication": true,
-}
-
-// joinNames puts b after a. What a ends with and b starts with is there only once:
-// "1st floor Kitchen" and "Kitchen lamp".
-func joinNames(a, b string) string {
-	x, y := strings.Fields(a), strings.Fields(b)
-	for n := min(len(x), len(y)); n > 0; n-- {
-		if plainLetters(strings.Join(x[len(x)-n:], " ")) == plainLetters(strings.Join(y[:n], " ")) {
-			y = y[n:]
-			break
-		}
-	}
-	return strings.Join(append(x, y...), " ")
-}
-
-// plainLetters is for comparing: people write the same room in several ways.
-func plainLetters(s string) string {
-	return strings.NewReplacer(",", "", "\u00e6", "a", "\u00e4", "a", "\u00e5", "a", "\u00f8", "o", "\u00f6", "o", "\u00e9", "e", "\u00fc", "u").Replace(strings.ToLower(s))
 }
 
 // cutWords shortens s to limit bytes, at the end of a word if there is one.
@@ -213,6 +187,7 @@ func (a *App) matterItems() (all []matterItem) {
 		if !ok {
 			continue
 		}
+		r.Room = a.room(r.Room)
 		kind, offered, ok := matterKind(d)
 		if !ok {
 			continue
@@ -271,7 +246,10 @@ func (a *App) mainsPowered() map[uint64]bool {
 }
 
 // matterBatteries tells the apps about the batteries when one has changed.
-func (a *App) matterBatteries() {
+func (a *App) matterBatteries() { a.matterRefresh() }
+
+// matterRefresh tells the apps what the devices are now.
+func (a *App) matterRefresh() {
 	m := &a.matter
 	m.op.Lock()
 	defer m.op.Unlock()

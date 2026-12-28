@@ -57,16 +57,15 @@ func DiscoveryTopic(prefix, component string, id int) string {
 	return fmt.Sprintf("%s/%s/ihc_%d/config", prefix, component, id)
 }
 
-// Entity is one resource of the project as Home Assistant sees it. It is a device of
-// its own there, because a room belongs to a device.
+// Entity is one resource of the project as Home Assistant sees it. The entities of a
+// room are together in one device, which has the name of the room.
 type Entity struct {
 	ID        int
-	HexID     string // the id in the project, "_0x1a2b"
-	Name      string
+	Name      string // within the room
 	Room      string
-	Model     string // what IHC Visual calls the product
 	Component string
 	Class     string // device_class, "" = none
+	Icon      string // "" = the usual one
 	Dimmable  bool   // a Light with a level
 	Inverted  bool   // a BinarySensor that reports while the resource is off
 }
@@ -98,35 +97,33 @@ func origin(software, version string) map[string]string {
 	return map[string]string{"name": software, "sw": version}
 }
 
-// DeviceID is the identifier of the entity's device.
+// DeviceID is the identifier of the entity's device: its room, or the controller if it
+// is in none.
 func (e Entity) DeviceID() string {
-	hex := strings.TrimPrefix(e.HexID, "_")
-	if hex == "" {
-		hex = fmt.Sprintf("0x%x", e.ID)
+	room := strings.ToLower(strings.Join(strings.Fields(e.Room), " "))
+	if room == "" {
+		return ControllerID
 	}
-	return "ihc_v3_" + hex
+	return "ihc_v3_room_" + room
 }
 
-// Payload builds the discovery config of the entity. The room is a suggestion: Home
-// Assistant follows it when it sees the device for the first time.
-func (e Entity) Payload(software, version string) []byte {
-	dev := map[string]any{
-		"ids":        []string{e.DeviceID()},
-		"name":       e.Name,
-		"mf":         "LK",
-		"via_device": ControllerID,
+// Payload builds the discovery config of the entity. controller is the name of the
+// controller in Home Assistant. The area is a suggestion: Home Assistant follows it when
+// it sees the device for the first time.
+func (e Entity) Payload(controller, software, version string) []byte {
+	dev := map[string]any{"ids": []string{e.DeviceID()}, "mf": "LK"}
+	if room := strings.TrimSpace(e.Room); room != "" {
+		dev["name"], dev["suggested_area"] = room, room
+		dev["mdl"], dev["via_device"] = "IHC Visual", ControllerID
+	} else {
+		dev["name"] = controller
 	}
-	if e.Name == "" {
-		dev["name"] = fmt.Sprintf("IHC %d", e.ID)
-	}
-	if e.Room != "" {
-		dev["suggested_area"] = e.Room
-	}
-	if e.Model != "" {
-		dev["mdl"] = e.Model
+	name := e.Name
+	if name == "" {
+		name = fmt.Sprintf("IHC %d", e.ID)
 	}
 	cfg := map[string]any{
-		"name":    nil, // the entity is all there is to the device: it has the same name
+		"name":    name,
 		"uniq_id": fmt.Sprintf("ihc_%d", e.ID),
 		"stat_t":  StateTopic(e.ID),
 		"avty_t":  StatusTopic,
@@ -135,6 +132,9 @@ func (e Entity) Payload(software, version string) []byte {
 	}
 	if e.Class != "" {
 		cfg["dev_cla"] = e.Class
+	}
+	if e.Icon != "" {
+		cfg["ic"] = e.Icon
 	}
 	if e.Component == Light || e.Component == Switch {
 		cfg["cmd_t"] = CommandTopic(e.ID)

@@ -38,6 +38,9 @@ const (
 	Illuminance = "illuminance"
 )
 
+// Fan is the class of a Switch that runs a fan.
+const Fan = "fan"
+
 // Device is what a resource is.
 type Device struct {
 	Type     Type
@@ -50,6 +53,10 @@ type Device struct {
 
 // Controllable reports whether the device can be switched.
 func (d Device) Controllable() bool { return d.Type != 0 && d.Type <= Switch }
+
+// Usual reports whether another system gets the device unless the user decides
+// otherwise: lamps, outlets and fans. A house has many more buttons and contacts.
+func (d Device) Usual() bool { return d.Type == Light || d.Type == Outlet || d.Class == Fan }
 
 // Pictures of products in IHC Visual.
 const (
@@ -68,6 +75,7 @@ const (
 	waterSensor     = 0x210c
 	motionSensor    = 0x210e
 	motionAlarm     = 0x210f
+	ventilator      = 0x220c
 	radioOutlet     = 0x4201
 	radioLight      = 0x4202
 	radioMobile     = 0x4204 // plugs into a socket
@@ -84,7 +92,11 @@ func Of(r project.Resource) (d Device, ok bool) {
 	case r.Dimmable():
 		return Device{Type: Light, Dimmable: true}, true
 	case r.Switchable():
-		return Device{Type: output(r)}, true
+		d.Type = output(r)
+		if d.Type == Switch && fan(r) {
+			d.Class = Fan
+		}
+		return d, true
 	case r.Physical() && strings.Contains(r.Kind, "input") && !r.In.Sensor():
 		return input(r), true
 	}
@@ -109,6 +121,8 @@ func output(r project.Resource) Type {
 		return Outlet
 	case lightOutlet, radioLight, radioCombiLight, radioCombi4:
 		return Light
+	case ventilator:
+		return Switch
 	}
 	switch r.In.Icon {
 	case iconLight:
@@ -125,6 +139,23 @@ func output(r project.Resource) Type {
 		return Light
 	}
 	return Switch
+}
+
+// fan reports whether a switch runs a fan, by its product or, for a relay, by its name.
+func fan(r project.Resource) bool {
+	if r.In.ID == ventilator {
+		return true
+	}
+	if r.In.Icon == iconPanel || r.In.Icon == iconLight {
+		return false
+	}
+	name := r.Product + " " + r.Name
+	for _, w := range words(name) {
+		if w == "fan" || w == "fans" {
+			return true
+		}
+	}
+	return has(name, "ventilator", "ventilation", "emhætte", "udsugning", "blæser", "fläkt", "vifte")
 }
 
 func input(r project.Resource) Device {

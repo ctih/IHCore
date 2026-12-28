@@ -2,11 +2,9 @@ package app
 
 import (
 	"fmt"
-	"sort"
 	"time"
 
 	"ihc-fw/internal/engine"
-	"ihc-fw/internal/northbound"
 	"ihc-fw/internal/project"
 )
 
@@ -76,6 +74,7 @@ func (a *App) outputs() any {
 		if !isOutput(r) {
 			continue
 		}
+		r.Room = a.room(r.Room)
 		it := outItem{
 			ID: r.ID, Name: r.FriendlyName(), Kind: r.Kind, Addr: resourceAddr(r), On: state[r.ID] != engine.Off,
 		}
@@ -146,92 +145,4 @@ func (a *App) publishOutputEvents() {
 			a.web.Publish("output", ev)
 		})
 	}
-}
-
-// ---- Home Assistant exposure (GET /api/ha/entities, POST /api/ha/expose) --
-
-type haEntity struct {
-	ID        int    `json:"id"`
-	Name      string `json:"name"`
-	Room      string `json:"room"`
-	Kind      string `json:"kind"`
-	Component string `json:"component"` // switch | binary_sensor | light | sensor
-	Class     string `json:"class,omitempty"`
-	Exposed   bool   `json:"exposed"`
-}
-
-type haEntitiesView struct {
-	Total    int        `json:"total"`
-	Exposed  int        `json:"exposed"`
-	MQTT     bool       `json:"mqtt"` // whether a broker is configured
-	Entities []haEntity `json:"entities"`
-}
-
-// haEntities lists every resource the bridge can expose, with its current
-// include/exclude state, sorted by room then name.
-func (a *App) haEntities() any {
-	a.mu.Lock()
-	exclude := a.cfg.HAExcludeSet()
-	hasMQTT := a.cfg.HasMQTT()
-	a.mu.Unlock()
-
-	v := haEntitiesView{MQTT: hasMQTT}
-	for _, r := range a.proj.Resources {
-		e, ok := northbound.EntityFor(r)
-		if !ok {
-			continue
-		}
-		exposed := !exclude[r.ID]
-		v.Entities = append(v.Entities, haEntity{
-			ID: r.ID, Name: r.FriendlyName(), Room: r.Room, Kind: r.Kind,
-			Component: e.Component, Class: e.Class, Exposed: exposed,
-		})
-		v.Total++
-		if exposed {
-			v.Exposed++
-		}
-	}
-	sort.SliceStable(v.Entities, func(i, j int) bool {
-		if v.Entities[i].Room != v.Entities[j].Room {
-			return v.Entities[i].Room < v.Entities[j].Room
-		}
-		return v.Entities[i].Name < v.Entities[j].Name
-	})
-	return v
-}
-
-// haSetExpose includes or excludes one entity from Home Assistant: it updates and
-// persists the exclude set, then applies it live to the running bridge (which
-// republishes or removes the entity's discovery). No reconnect needed.
-func (a *App) haSetExpose(id int, expose bool) error {
-	r, ok := a.proj.ByID(id)
-	if ok {
-		_, ok = northbound.EntityFor(*r)
-	}
-	if !ok {
-		return fmt.Errorf("resource %d is not an exposable entity", id)
-	}
-
-	a.mu.Lock()
-	set := a.cfg.HAExcludeSet()
-	if expose {
-		delete(set, id)
-	} else {
-		set[id] = true
-	}
-	a.cfg.SetHAExcludeSet(set)
-	var saveErr error
-	if a.cfgPath != "" {
-		saveErr = a.cfg.Save(a.cfgPath)
-	}
-	nb := a.nb
-	a.mu.Unlock()
-
-	if saveErr != nil {
-		return fmt.Errorf("save config: %w", saveErr)
-	}
-	if nb != nil {
-		nb.SetExcluded(set)
-	}
-	return nil
 }

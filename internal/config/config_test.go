@@ -26,6 +26,8 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	c.MQTTPass = "s3cret"
 	c.MQTTTLS = true
 	c.MatterEnabled, c.MatterDevices = true, "12,-34"
+	c.HAAll, c.HADevices = true, "-5,7"
+	c.SetRooms(map[string]string{"Gastevarelse": "G\u00e6stev\u00e6relse = \"1\"\nx"})
 	c.HolidayEnabled = true
 	c.HolidayCountry = "DK"
 	c.WebUser = "operator"
@@ -147,5 +149,40 @@ func TestMatterChoices(t *testing.T) {
 	m[7] = false
 	if c.SetMatterChoices(m); c.MatterDevices != "-7,12,-34" {
 		t.Error(c.MatterDevices)
+	}
+}
+
+// Home Assistant keeps what it had when an older version was in use; a new controller
+// starts with the usual devices.
+func TestHAChoices(t *testing.T) {
+	for file, want := range map[string]Config{
+		"mqtt.host = ha\nha.exclude = 9, 12,x\n":              {HAAll: true, HADevices: "-9,-12"},
+		"mqtt.host = ha\n":                                    {HAAll: true},
+		"ha.exclude = 9\n":                                    {HAAll: true, HADevices: "-9"},
+		"mqtt.host =\nha.exclude =\n":                         {},
+		"mqtt.host = ha\nha.all = false\nha.devices = 3,-4\n": {HADevices: "3,-4"},
+	} {
+		c, err := Parse([]byte(file))
+		if err != nil || c.HAAll != want.HAAll || c.HADevices != want.HADevices {
+			t.Errorf("%q: %v %q, %v", file, c.HAAll, c.HADevices, err)
+			continue
+		}
+		if again, err := Parse(c.Bytes()); err != nil || *again != *c {
+			t.Errorf("%q: after saving %+v", file, again)
+		}
+	}
+}
+
+func TestRooms(t *testing.T) {
+	c := &Config{RoomNames: "damaged"}
+	if len(c.Rooms()) != 0 {
+		t.Error(c.Rooms())
+	}
+	c.SetRooms(map[string]string{"Gastevarelse": "G\u00e6stev\u00e6relse"})
+	if c.RoomNames != "{\"Gastevarelse\":\"G\u00e6stev\u00e6relse\"}" || c.Rooms()["Gastevarelse"] != "G\u00e6stev\u00e6relse" {
+		t.Error(c.RoomNames)
+	}
+	if c.SetRooms(nil); c.RoomNames != "" {
+		t.Error(c.RoomNames)
 	}
 }

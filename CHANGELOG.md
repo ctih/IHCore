@@ -3,6 +3,20 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.7.0
+
+- Home Assistant over MQTT: everything in a room is now together in one device with the
+  name of the room, instead of one device for every lamp and button. The entities keep
+  their ids, so dashboards and automations go on working. Automations that use a device
+  instead of an entity must be set up again.
+- A new connection to Home Assistant starts with lights, fans and outlets only. Turn on
+  what else you need on the Smart home page. If Home Assistant is already connected,
+  nothing is removed; the button "Only lights, fans and outlets" does that in one go.
+- Rooms can be renamed on the Smart home page, with æ, ø and å and all other letters. The
+  name is used on the web page, in Home Assistant and in Matter. The IHC project is not
+  changed.
+- Fans are recognised and have a fan icon in Home Assistant.
+
 ## 0.6.5
 
 - The project page on GitHub also shows how many times IHCore has been installed. For that

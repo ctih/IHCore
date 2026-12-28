@@ -198,6 +198,10 @@
   .ha-row .comp{margin-left:auto;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
   .ha-row .sw{flex:none}
   .ha-row.off{opacity:.5}
+  .ha-room{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:1}
+  .ha-room:first-child{border-top:none}
+  .ha-room small{color:var(--muted);font-size:11px}
+  .ha-room button{margin-left:auto;padding:3px 10px;font-size:12px}
   .tabs{display:flex;gap:6px;margin-bottom:12px}
   .tabs button{background:var(--panel2);color:var(--muted);border-color:var(--line);font-weight:500}
   .tabs button.on{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
@@ -672,9 +676,10 @@
       <details class="wl-help" id="ha_expose_box">
         <summary><span data-i18n="ha_expose_h">Exposed entities</span> <span class="cnt" id="ha_expose_count"></span></summary>
         <div class="wl-help-body">
-          <div class="hint" data-i18n="ha_expose_note">Turn off any device you do not want in Home Assistant. Changes apply immediately — an excluded entity is removed from Home Assistant.</div>
+          <div class="hint" data-i18n="ha_expose_note">Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. If a room has the wrong name, rename it here.</div>
           <div class="proj-tools">
             <input id="ha_filter" type="text" data-i18n-ph="ctl_filter_ph" placeholder="Filter by name or address…">
+            <button class="sec" id="ha_usual" data-i18n="ha_usual" hidden>Only lights, fans and outlets</button>
             <span class="msg" id="ha_msg"></span>
           </div>
           <div id="ha_list" class="ha-list"></div>
@@ -944,9 +949,9 @@ const I18N = {
     tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
     ctl_filter_ph:'Filter by name or address…',ctl_none:'No controllable outputs in this project.',ctl_summary:'%on of %n on',
-    ha_expose_h:'Exposed entities',ha_expose_summary:'%on of %n exposed',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
+    ha_expose_h:'Devices in Home Assistant',ha_expose_summary:'%on of %n sent',ha_usual:'Only lights, fans and outlets',ha_usual_q:'%n other devices are removed from Home Assistant. Automations that use them stop working. You can turn devices on again one by one. Continue?',ha_no_room:'No room',ha_room_sum:'%on of %n',ha_room_was:'“%n” in the project',ha_rename:'Rename',ha_rename_q:'New name for the room “%n”. It is used here, in Home Assistant and in Matter; the IHC project is not changed. Leave it empty to use the name from the project.',hc_fan:'fan',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
     flt_offline:'does not answer',flt_overcurrent:'overcurrent',flt_overvoltage:'overvoltage',flt_overheating:'overheating',flt_loadfailure:'load failure',
-    ha_expose_note:'Turn off any device you do not want in Home Assistant. Changes apply immediately — an excluded entity is removed from Home Assistant.',
+    ha_expose_note:'Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. If a room has the wrong name, rename it here.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Battery',twin_antenna:'Antenna',
     twin_note:'Live mirror of the front-panel LEDs.',
     status:'Status',uptime:'Uptime',project:'Project',resources:'Resources',programs:'Programs',
@@ -1177,9 +1182,9 @@ const I18N = {
     tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
     ctl_filter_ph:'Filtrér på navn eller adresse…',ctl_none:'Ingen styrbare udgange i dette projekt.',ctl_summary:'%on af %n tændt',
-    ha_expose_h:'Eksponerede enheder',ha_expose_summary:'%on af %n eksponeret',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
+    ha_expose_h:'Enheder i Home Assistant',ha_expose_summary:'%on af %n sendes',ha_usual:'Kun lys, ventilatorer og stikkontakter',ha_usual_q:'%n andre enheder fjernes fra Home Assistant. Automatiseringer, der bruger dem, holder op med at virke. Du kan slå enheder til igen en ad gangen. Fortsæt?',ha_no_room:'Intet rum',ha_room_sum:'%on af %n',ha_room_was:'“%n” i projektet',ha_rename:'Omdøb',ha_rename_q:'Nyt navn til rummet “%n”. Det bruges her, i Home Assistant og i Matter; IHC-projektet ændres ikke. Lad feltet være tomt for at bruge navnet fra projektet.',hc_fan:'ventilator',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
     flt_offline:'svarer ikke',flt_overcurrent:'overstrøm',flt_overvoltage:'overspænding',flt_overheating:'overophedning',flt_loadfailure:'fejl i belastning',
-    ha_expose_note:'Slå enhver enhed fra, som du ikke vil have i Home Assistant. Ændringer træder i kraft med det samme — en udeladt enhed fjernes fra Home Assistant.',
+    ha_expose_note:'Lys, ventilatorer og stikkontakter sendes til Home Assistant fra starten. Slå det til, som du ellers har brug for. Ændringer træder i kraft med det samme. Hvert rum er én enhed dér. Har et rum et forkert navn, kan du omdøbe det her.',
     twin_title:'Controller',twin_ok:'OK',twin_battery:'Batteri',twin_antenna:'Antenne',
     twin_note:'Live-gengivelse af front-LED’erne.',
     status:'Status',uptime:'Oppetid',project:'Projekt',resources:'Ressourcer',programs:'Programmer',
@@ -1947,16 +1952,50 @@ async function loadHAEntities(){
 }
 function renderHAList(){
   if(!haData) return;
-  const q=($('ha_filter').value||'').trim().toLowerCase();
-  const rows=(haData.entities||[]).filter(en=>!q || (en.name||'').toLowerCase().includes(q) || (en.room||'').toLowerCase().includes(q));
-  $('ha_list').innerHTML = rows.map(en=>`<div class="ha-row${en.exposed?'':' off'}" data-id="${en.id}">`
-    + `<span class="rn">${esc(en.name)||'—'}</span>`
+  const q=plain($('ha_filter').value.trim()), all=haData.entities||[];
+  const rows=all.filter(en=>!q || plain(en.name+' '+en.label).includes(q));
+  let room=null;
+  const head=en=>{
+    if(en.room_id===room) return '';
+    room=en.room_id;
+    const of=all.filter(x=>x.room_id===room), sum=t('ha_room_sum').replace('%on',of.filter(x=>x.exposed).length).replace('%n',of.length);
+    return `<div class="ha-room"><b>${esc(en.room)||t('ha_no_room')}</b><small data-room-sum="${escAttr(room)}">${sum}</small>`
+      + (en.room!==room?`<small>${esc(t('ha_room_was').replace('%n',room))}</small>`:'')
+      + (room?`<button class="sec" data-room="${escAttr(room)}" data-name="${escAttr(en.room)}">${t('ha_rename')}</button>`:'')+`</div>`; };
+  $('ha_list').innerHTML = rows.map(en=>head(en)+`<div class="ha-row${en.exposed?'':' off'}" data-id="${en.id}">`
+    + `<span class="rn">${esc(en.label||en.name)||'—'}</span>`
     + `<span class="comp">${t(en.class?'hc_'+en.class:{switch:'ha_switch',light:'ha_light'}[en.component]||'ha_sensor')}</span>`
     + `<label class="switch sw"><input type="checkbox" data-ha="${en.id}"${en.exposed?' checked':''}><span class="track"></span></label>`
     + `</div>`).join('') || `<div class="wl-feed-empty" style="padding:12px">${t('proj_none')}</div>`;
   haCount();
 }
-function haCount(){ if(haData) $('ha_expose_count').textContent = t('ha_expose_summary').replace('%on',haData.exposed||0).replace('%n',haData.total||0); }
+function haCount(){
+  if(!haData) return;
+  const all=haData.entities||[];
+  $('ha_expose_count').textContent = t('ha_expose_summary').replace('%on',haData.exposed||0).replace('%n',haData.total||0);
+  $('ha_usual').hidden = !all.some(x=>x.exposed&&!x.usual);
+  document.querySelectorAll('[data-room-sum]').forEach(s=>{ const of=all.filter(x=>x.room_id===s.dataset.roomSum);
+    s.textContent=t('ha_room_sum').replace('%on',of.filter(x=>x.exposed).length).replace('%n',of.length); });
+}
+// letters as in plain English, so that "varelse" finds "Værelse"
+function plain(s){ return s.toLowerCase().replace(/[øö]/g,'o').replace(/æ/g,'a').normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+async function haPost(url,body){
+  $('ha_msg').textContent=t('saving');
+  try{
+    const r=await fetch(url,{method:'POST',headers:JH,body:JSON.stringify(body)});
+    if(!r.ok) throw new Error(await r.text());
+    await loadHAEntities(); if(mtData) loadMatter(); $('ha_msg').textContent=t('saved');
+  }catch(err){ $('ha_msg').textContent=String(err.message||err); }
+}
+$('ha_usual').addEventListener('click',()=>{
+  const n=(haData.entities||[]).filter(x=>x.exposed&&!x.usual).length;
+  if(confirm(t('ha_usual_q').replace('%n',n))) haPost('api/ha/usual',{});
+});
+$('ha_list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-room]'); if(!b) return;
+  const name=prompt(t('ha_rename_q').replace('%n',b.dataset.room),b.dataset.name);
+  if(name!==null) haPost('api/rooms',{room:b.dataset.room,name});
+});
 $('ha_filter').addEventListener('input', renderHAList);
 $('ha_expose_box').addEventListener('toggle', ()=>{ if($('ha_expose_box').open && !haData) loadHAEntities(); });
 $('ha_list').addEventListener('change', async e=>{

@@ -162,7 +162,7 @@ func (a *App) connectMQTT() error {
 	}
 	epoch := a.mqEpoch
 	prefix, devName := a.cfg.HADiscoveryPrefix, a.cfg.HADeviceName
-	exclude := a.cfg.HAExcludeSet()
+	sel := a.haSelection()
 	nb, link := a.nb, a.mqLink
 	a.mu.Unlock()
 
@@ -173,7 +173,8 @@ func (a *App) connectMQTT() error {
 	fresh := nb == nil || link == nil
 	if fresh {
 		link = &mqttLink{}
-		nb = northbound.New(a.rt.Eng, a.proj, link, a.rt.Loop.Submit, prefix, devName, a.version, exclude)
+		nb = northbound.New(a.rt.Eng, a.homeResources(), link, a.rt.Loop.Submit, northbound.Options{
+			Prefix: prefix, Device: devName, Version: a.version, Select: sel, Known: a.loadAnnounced(), Save: a.saveAnnounced})
 	}
 	link.set(c)
 	c.OnMessage = nb.HandleCommand

@@ -62,8 +62,9 @@ controller in the Hue app too.
 | Dimmer switches | found and listed; no press seen yet |
 | Everything else | with a simulated bridge only |
 
-A sensor in the house reported motion for 10 to 23 seconds when somebody walked past. The
-message reached the controller within half a second.
+The motion sensors reported motion for 10 to 36 seconds when somebody walked past. They end
+it soon after the last movement, so the time that a light stays on belongs in the function
+block. The messages reached the controller at once, the slowest after about half a second.
 
 ## How it is built
 

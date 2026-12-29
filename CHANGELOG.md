@@ -3,6 +3,18 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.8.1
+
+- Philips Hue lamps: a lamp, a plug, a room, a zone or the whole house can follow an IHC
+  output. When it is switched in the Hue app or by a Hue switch, the output knows.
+- One IHC push button can control a Hue lamp or room without a function block: a short press
+  switches, holding dims up or down.
+- A Hue lamp or room can be the dimmer of a dimmer block such as 1.2.04 or 1.2.05, so motion,
+  night mode and timers of the block work for it.
+- Hue scenes, colours, white tones and effects can be started by a push button, an output or
+  an IHC scene.
+- Lamps can be switched, dimmed and coloured on the Philips Hue page.
+
 ## 0.8.0
 
 - Philips Hue: motion sensors, buttons, the rotary knob and contacts of a Hue Bridge can

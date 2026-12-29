@@ -59,8 +59,8 @@ What is new in each version is on the
   sent; lights, fans and outlets are on from the start. Home Assistant needs nothing but an
   MQTT broker.
 - **Philips Hue** (new): motion sensors, buttons and contacts of a Hue Bridge drive the
-  function blocks of your project, directly over your network. Lamps are not controlled yet;
-  [more about it](docs/hue.md).
+  function blocks of your project, and IHC outputs, push buttons and dimmer blocks control
+  the Hue lamps, directly over your network; [more about it](docs/hue.md).
 - **Matter** (new, first version): add the controller to Apple Home, Google Home, Alexa or
   Home Assistant with a QR code, without a broker. Of these only Apple Home has been
   tried so far; [more about it](docs/matter.md).

@@ -33,9 +33,7 @@ import (
 )
 
 //go:embed index.html
-var indexSrc string
-
-var indexHTML = []byte(brand.Fill(indexSrc))
+var indexHTML string // with marks for brand.Write
 
 //go:embed box.webp
 var boxImage []byte
@@ -470,7 +468,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache") // revalidate: a firmware update ships a new page
-	_, _ = w.Write(indexHTML)
+	_ = brand.Write(w, indexHTML)
 }
 
 // handleBoxImage serves the embedded front-panel photo used by the dashboard's

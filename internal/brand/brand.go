@@ -9,6 +9,7 @@ package brand
 
 import (
 	_ "embed"
+	"io"
 	"strings"
 )
 
@@ -22,6 +23,14 @@ const Name = "IHCore"
 var Logo string
 
 // Fill puts the name and the logo in the places marked {{BRAND}} and {{LOGO}}.
-func Fill(page string) string {
-	return strings.NewReplacer("{{BRAND}}", Name, "{{LOGO}}", strings.TrimSpace(Logo)).Replace(page)
+func Fill(page string) string { return marks().Replace(page) }
+
+// Write is Fill for a long page: it writes the page without holding a copy in memory.
+func Write(w io.Writer, page string) error {
+	_, err := marks().WriteString(w, page)
+	return err
+}
+
+func marks() *strings.Replacer {
+	return strings.NewReplacer("{{BRAND}}", Name, "{{LOGO}}", strings.TrimSpace(Logo))
 }

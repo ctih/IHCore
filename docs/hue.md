@@ -59,7 +59,7 @@ controller in the Hue app too.
 |---|---|
 | Bridge | Hue Bridge Pro (BSB003) |
 | Motion sensors, with temperature and light level | tried, by listening for some minutes |
-| Dimmer switches | found and listed; no press seen yet |
+| Dimmer switches | tried: short presses are shown on the page; holding a button not yet |
 | Everything else | with a simulated bridge only |
 
 The motion sensors reported motion for 10 to 36 seconds when somebody walked past. They end

@@ -12,6 +12,10 @@ func TestFill(t *testing.T) {
 	if !strings.HasPrefix(got, "<b>"+Name+"</b><svg ") || !strings.HasSuffix(got, "</svg>") {
 		t.Errorf("got %q", got)
 	}
+	var b strings.Builder
+	if err := Write(&b, "<b>{{BRAND}}</b>{{LOGO}}"); err != nil || b.String() != got {
+		t.Errorf("written: %q %v", b.String(), err)
+	}
 	if err := xml.Unmarshal([]byte(Logo), new(struct{})); err != nil {
 		t.Errorf("logo.svg: %v", err)
 	}

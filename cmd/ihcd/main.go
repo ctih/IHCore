@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -98,6 +99,7 @@ func main() {
 		runStandby(cfg, *storage, wd)
 		return
 	}
+	debug.SetGCPercent(50) // the box has 64 MB, and little garbage is made
 
 	// Project.
 	pp := *projPath

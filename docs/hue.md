@@ -2,8 +2,8 @@
 
 The controller can listen to a Philips Hue Bridge and let its sensors and buttons drive the
 inputs of function blocks. It talks to the bridge itself, over your own network: no Home
-Assistant, no broker and no account. It is new in version 0.8.0. So far it has only been
-tried with a simulated bridge; this page says when that has changed.
+Assistant, no broker and no account. It is new in version 0.8.0. What has
+been tried with real devices is [below](#tried-with-real-devices).
 
 ## For the user
 
@@ -42,6 +42,9 @@ off.
 - After a break and after a restart the real state is read, so motion that is still going on
   counts. A button that was pressed meanwhile does not.
 - A button of which nothing is heard for 10 seconds counts as released.
+- A sensor can be on the bridge and still say nothing, for example when its battery is flat,
+  or when it was taken over from an older bridge and has not been in touch since. The page
+  shows it as out of reach.
 
 **Home Assistant**: an input that follows Hue can be sent there too, but only as a sensor, so
 that there are never two sources. Hue devices themselves are not passed on to Home Assistant
@@ -49,6 +52,18 @@ or Matter. Both can get them from the bridge.
 
 **Remove**: "Remove the connection" deletes the key from the controller. Delete the
 controller in the Hue app too.
+
+## Tried with real devices
+
+| | |
+|---|---|
+| Bridge | Hue Bridge Pro (BSB003) |
+| Motion sensors, with temperature and light level | tried, by listening for some minutes |
+| Dimmer switches | found and listed; no press seen yet |
+| Everything else | with a simulated bridge only |
+
+A sensor in the house reported motion for 10 to 23 seconds when somebody walked past. The
+message reached the controller within half a second.
 
 ## How it is built
 

@@ -443,11 +443,12 @@ func (b *Bridge) settle(always bool) {
 		t, away := b.away[d.ID]
 		away = away && now.Sub(t) >= b.T.Grace
 		for _, p := range d.Points {
-			if s := b.press[p.ID]; s != nil && (p.Kind == Button || p.Kind == Turn) {
-				p.On, p.Since = s.on, s.last
-			}
 			p.Valid = p.Valid && !gone && !away
 			p.On = p.On && p.Valid
+			// a press counts even if the bridge still takes the device for lost
+			if s := b.press[p.ID]; s != nil && (p.Kind == Button || p.Kind == Turn) {
+				p.On, p.Since = s.on && !gone, s.last
+			}
 			old, had := b.known[p.ID]
 			switch {
 			case !had:

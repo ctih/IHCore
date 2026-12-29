@@ -281,9 +281,11 @@ func (h *home) devices() []Device {
 				d.Low = p.State == "low" || p.State == "critical"
 			}
 		case "zigbee_connectivity":
-			// "unidirectional_incoming" is normal for devices without a battery
-			s := strings.Trim(string(r.Status), `"`)
-			d.Reachable = s != "disconnected" && s != "connectivity_issue"
+			switch strings.Trim(string(r.Status), `"`) {
+			case "disconnected", "connectivity_issue",
+				"pending_discovery": // taken over from another bridge, and not heard since
+				d.Reachable = false
+			}
 		default:
 			d.Points = append(d.Points, r.points()...)
 		}

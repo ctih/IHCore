@@ -277,6 +277,33 @@ func TestSensorAway(t *testing.T) {
 	wait(t, "removal", func() bool { p, known := b.Point("m1"); return known && !p.On && !p.Valid })
 }
 
+// As on a bridge that has taken over the devices of an older one: those that it has not
+// heard yet are there, with their last state.
+func TestNotHeardYet(t *testing.T) {
+	sim := huetest.New()
+	sim.Move("m1", true)
+	sim.Set("hall-sensor-zigbee", map[string]any{"status": "pending_discovery"})
+	b, _ := start(t, sim, nil)
+	wait(t, "end", func() bool { p, known := b.Point("m1"); return known && !p.On && !p.Valid })
+	for _, d := range b.State().Devices {
+		if d.Reachable != (d.ID != "hall-sensor") {
+			t.Errorf("%s reachable: %v", d.ID, d.Reachable)
+		}
+	}
+}
+
+// A press can come before the bridge knows that the switch is back.
+func TestPressWhileAway(t *testing.T) {
+	sim := huetest.New()
+	b, _ := start(t, sim, nil)
+	sim.Change("dimmer-zigbee", map[string]any{"status": "connectivity_issue"})
+	wait(t, "loss", func() bool { p, _ := b.Point("b1"); return !p.Valid })
+	sim.Press("b1", "initial_press")
+	wait(t, "press", func() bool { return on(b, "b1") })
+	sim.Press("b1", "short_release")
+	wait(t, "release", func() bool { return !on(b, "b1") })
+}
+
 // A stream that is open but silent is noticed by reading.
 func TestSilentStream(t *testing.T) {
 	sim := huetest.New()

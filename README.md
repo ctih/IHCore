@@ -1,6 +1,6 @@
 # Active controllers
 
-About **2** controllers run IHCore, on average over the last 3 days.
+About **3** controllers run IHCore, on average over the last 3 days.
 
 | Version | Controllers |
 |---|---|

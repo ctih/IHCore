@@ -96,6 +96,7 @@ type App struct {
 	mqLink   *mqttLink     // the HA bridge's publisher (swapped on reconnect)
 	mqEpoch  int           // counts the changes of the MQTT settings
 	matter   matterLink
+	hue      hueLink
 
 	roam     roamer               // WiFi roaming state (roam.go)
 	usbReset map[string]time.Time // last USB reset per WiFi adapter (link supervisor only)
@@ -236,6 +237,9 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		HAUsualFn:        a.haUsual,
 		MatterFn:         a.matterView,
 		MatterDoFn:       a.matterDo,
+		HueFn:            a.hueView,
+		HueDoFn:          a.hueDo,
+		HueFindFn:        a.hueFind,
 		DriversFn:        a.driversView,
 		DriverTestFn:     a.driverTest,
 		DriverInstallFn:  a.driverInstall,
@@ -358,6 +362,7 @@ func (a *App) Start() {
 	a.mqttStop = make(chan struct{})
 	go a.superviseMQTT(a.mqttStop)
 	go a.startMatter()
+	go a.startHue()
 
 	// Crash-loop guard: once we've run healthy for a while, clear the boot-attempt
 	// counter the boot switcher (deploy/switch.sh) maintains, so a later crash
@@ -964,6 +969,9 @@ func (a *App) Stop() {
 	}
 
 	a.stopMatter()
+	a.hue.op.Lock()
+	a.stopHue()
+	a.hue.op.Unlock()
 	if mq != nil {
 		_ = mq.Publish(ha.StatusTopic, []byte(ha.Offline), true)
 		_ = mq.Close()

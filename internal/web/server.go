@@ -234,6 +234,11 @@ type Options struct {
 	MatterFn     func() any
 	MatterDoFn   func(body []byte) error
 
+	// Philips Hue: how it is, a request, and the search for bridges.
+	HueFn     func() any
+	HueDoFn   func(body []byte) error
+	HueFindFn func(ctx context.Context) any
+
 	// Driver manager (loadable kernel modules). All optional.
 	DriversFn             func() any                                // installed + loaded drivers (GET)
 	DriverTestFn          func(name string, ko []byte) (any, error) // /tmp volatile test-load
@@ -336,6 +341,8 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/ha/expose", s.handleHAExpose)
 	mux.HandleFunc("/api/ha/usual", s.handleHAUsual)
 	mux.HandleFunc("/api/matter", s.handleMatter)
+	mux.HandleFunc("/api/hue", s.handleHue)
+	mux.HandleFunc("GET /api/hue/find", s.handleHueFind)
 	mux.HandleFunc("/api/drivers", s.handleDrivers)
 	mux.HandleFunc("/api/drivers/upload", s.handleDriverUpload)
 	mux.HandleFunc("/api/drivers/install", s.handleDriverInstall)
@@ -558,6 +565,22 @@ func (s *Server) handleMatter(w http.ResponseWriter, r *http.Request) {
 	handleJob(w, r, s.opt.MatterFn, s.opt.MatterDoFn)
 }
 
+// handleHue reports (GET) or controls (POST) the connection to a Philips Hue Bridge.
+func (s *Server) handleHue(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	handleJob(w, r, s.opt.HueFn, s.opt.HueDoFn)
+}
+
+// handleHueFind looks for bridges in the network, which takes some seconds.
+func (s *Server) handleHueFind(w http.ResponseWriter, r *http.Request) {
+	if s.opt.HueFindFn == nil {
+		http.Error(w, "not available", http.StatusNotImplemented)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, s.opt.HueFindFn(r.Context()))
+}
+
 func handleJob(w http.ResponseWriter, r *http.Request, view func() any, do func([]byte) error) {
 	switch {
 	case view == nil || do == nil:
@@ -565,7 +588,7 @@ func handleJob(w http.ResponseWriter, r *http.Request, view func() any, do func(
 	case r.Method == http.MethodGet:
 		writeJSON(w, view())
 	case r.Method == http.MethodPost:
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<10))
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<14))
 		if err == nil {
 			err = do(body)
 		}

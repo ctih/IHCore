@@ -94,7 +94,8 @@ type Binding struct {
 	// Until the hardware's states are known, real events wait in held.
 	holding bool
 	held    []driver.InputEvent
-	ready   func() // the wired bus has reported all its states
+	later   []func() // see Runtime.Do
+	ready   func()   // the wired bus has reported all its states
 }
 
 // Bind registers output listeners (engine → driver) and builds the input map
@@ -365,6 +366,23 @@ func (rt *Runtime) PowerUp() {
 	for _, ev := range held {
 		rt.Bind.Dispatch(ev)
 	}
+	later := rt.Bind.later
+	rt.Bind.later = nil
+	for _, fn := range later {
+		fn()
+	}
+}
+
+// Do runs fn on the loop, but not before the project's logic has started: what comes from
+// other systems then counts as a real event.
+func (rt *Runtime) Do(fn func()) {
+	rt.Loop.Submit(func() {
+		if rt.Bind.holding {
+			rt.Bind.later = append(rt.Bind.later, fn)
+			return
+		}
+		fn()
+	})
 }
 
 // Start runs the loop and, if an input source is set, pumps its events onto the

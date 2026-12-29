@@ -51,11 +51,22 @@ type Resource struct {
 
 	In Product // the product it belongs to, empty for a function block
 
+	Block int    // id of the function block it belongs to, 0 for a product or a constant in a program
+	Part  string // where it is in the block: Inputs, Outputs, ...
+
 	// What a wired sensor measures (Addr is the sensor's input), and the id of the
 	// resource that is added to it, 0 if none.
 	Measure driver.Measure
 	Offset  int
 }
+
+// The parts of a function block.
+const (
+	Inputs   = "inputs"
+	Outputs  = "outputs"
+	Settings = "settings"
+	Internal = "internalsettings"
+)
 
 // Product is the kind of device a resource belongs to, as IHC Visual knows it.
 type Product struct {
@@ -356,6 +367,7 @@ type frame struct {
 	setLED                                 bool
 	prevIn                                 Product
 	first                                  int // number of resources before this product
+	setBlock, setPart                      bool
 }
 
 // Parse reads the utcs_project XML from r (ISO-8859-1) into a Project.
@@ -366,7 +378,8 @@ func Parse(r io.Reader) (*Project, error) {
 	p := &Project{Indications: map[int]int{}}
 	var stack []frame
 	var curRoom, curProduct string
-	var curRes, curGroup int
+	var curRes, curGroup, curBlock int
+	var curPart string
 	var curSerial uint64
 	var curIn Product
 	var sceneTarget int
@@ -433,6 +446,9 @@ func Parse(r io.Reader) (*Project, error) {
 					}
 					curIn = in
 				}
+				if tag == "functionblock" {
+					f.setBlock, curBlock = true, parseHexID(attr(t, "id"))
+				}
 				lastLevel = 0
 				if tag != ledChannelTag {
 					inLED, ledSync = tag == "product_rs485_led_dimmer", false
@@ -465,6 +481,7 @@ func Parse(r io.Reader) (*Project, error) {
 			case isResourceTag(tag):
 				r := newResource(t, curRoom, curProduct, curSerial)
 				r.In, r.Group = curIn, curGroup
+				r.Block, r.Part = curBlock, curPart
 				if led != nil {
 					r.Dimmer = led.Channel
 				}
@@ -482,6 +499,8 @@ func Parse(r io.Reader) (*Project, error) {
 				p.Resources = append(p.Resources, r)
 				f.setRes, f.prevRes = true, curRes
 				curRes = r.ID
+			case curBlock != 0 && (tag == Inputs || tag == Outputs || tag == Settings || tag == Internal):
+				f.setPart, curPart = true, tag
 			case tag == "scene_link":
 				sceneOf[parseHexID(attr(t, "id"))] = curRes
 			case tag == "scenes":
@@ -520,6 +539,12 @@ func Parse(r io.Reader) (*Project, error) {
 					markSensor(p.Resources[f.first:])
 				}
 				curProduct, curIn = f.prevProduct, f.prevIn
+			}
+			if f.setBlock {
+				curBlock = 0
+			}
+			if f.setPart {
+				curPart = ""
 			}
 			if f.setRes {
 				curRes = f.prevRes

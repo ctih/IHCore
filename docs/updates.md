@@ -1,6 +1,6 @@
 # Updates
 
-Once a day, and with *Check now* under System, the controller asks GitHub for the newest
+Once a day, and with *Check now* under System → Updates and storage, the controller asks GitHub for the newest
 published release. Only a file is fetched; nothing about the house or the controller is
 sent. Looking by itself can be switched off, and nothing is ever installed by itself.
 

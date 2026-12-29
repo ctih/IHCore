@@ -21,23 +21,65 @@
   body{margin:0;background:var(--bg);color:var(--fg);
     font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
     transition:background .25s ease,color .25s ease}
-  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-    padding:16px 24px;border-bottom:1px solid var(--line);background:var(--panel);transition:background .25s ease}
-  header h1{font-size:18px;margin:0;font-weight:650}
-  header .logo{display:flex;margin-right:-3px}
-  header .logo svg{width:30px;height:30px}
-  header .ver{color:var(--muted);font-size:13px}
+  /* the menu: stays at the top. Wide: areas in the bar, their pages in a second row.
+     Narrow: everything behind the burger button, and the bar shows the page. */
+  header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);transition:background .25s ease}
+  .topbar{display:flex;align-items:center;gap:12px;padding:0 20px;min-height:56px}
+  .home{display:flex;align-items:center;gap:9px;color:var(--fg);text-decoration:none}
+  .home h1{font-size:18px;margin:0;font-weight:650}
+  .home .logo{display:flex}
+  .home .logo svg{width:30px;height:30px}
   header .spacer{flex:1}
-  header .clock{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+  .ver,.clock{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  header svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  header a:focus-visible,header button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .areas{display:flex;align-self:stretch;margin-left:8px}
+  .areas a{display:flex;align-items:center;gap:7px;padding:3px 13px 0;color:var(--muted);text-decoration:none;font-weight:550;
+    border-bottom:3px solid transparent;white-space:nowrap}
+  .areas a:hover{color:var(--fg)}
+  .areas a.on{color:var(--fg);border-color:var(--accent)}
+  .subnav{display:flex;gap:4px;padding:7px 20px;border-top:1px solid var(--line);background:var(--panel2);overflow-x:auto}
+  .subnav a,.menu a{color:var(--muted);text-decoration:none;border-radius:7px;padding:4px 11px;font-size:14px;white-space:nowrap}
+  .subnav a:hover,.menu a:hover{color:var(--fg);background:var(--bar)}
+  .subnav a.on,.menu a.on{color:var(--fg);background:color-mix(in srgb,var(--accent) 24%,transparent);font-weight:600}
+  .tools{display:flex;align-items:center;gap:10px}
+  .tools select{width:auto}
+  .burger,.here{display:none}
+  .here{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .iconbtn.bell,.iconbtn.burger{align-items:center;justify-content:center;padding:0;width:40px;height:36px;position:relative;flex:none}
+  .bell{display:inline-flex}
+  .bell b{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;padding:0 5px;font-size:11px;line-height:18px;
+    text-align:center;background:var(--accent);color:#04121f}
+  .menu{border-top:1px solid var(--line);padding:10px 14px 18px;max-height:calc(100vh - 56px);max-height:calc(100dvh - 56px);overflow:auto}
+  .menu h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 11px 4px;font-weight:600}
+  .menu a{display:flex;align-items:center;gap:11px;font-size:16px;padding:9px 11px;color:var(--fg)}
+  .menu .tools{margin:16px 11px 0;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .pop{position:absolute;right:20px;top:52px;width:min(420px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:4px 16px}
+  .note{padding:12px 0;border-bottom:1px solid var(--line)}
+  .note:last-child{border-bottom:none}
+  .note p{margin:0 0 9px;font-size:14px}
+  .note.warn p{color:var(--warn)}
+  .note .actions{margin:0}
+  .note button{padding:5px 12px;font-size:14px}
+  .skip{position:absolute;left:-9999px}
+  .skip:focus{left:12px;top:10px;z-index:1}
+  .integ{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+  .integ>div{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:16px;display:flex;flex-direction:column;gap:8px}
+  .integ h3{margin:0;font-size:16px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .integ h3 .pill{margin-left:auto;font-weight:500}
+  .integ p{margin:0;font-size:14px;color:var(--muted);flex:1}
+  .integ .n{font-size:14px}
+  .integ button{align-self:flex-start}
+  .integ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  @media (max-width:1180px){.topbar .ver,.topbar .clock,.areas svg{display:none!important}}
+  @media (max-width:860px){
+    .areas,.subnav,.home h1{display:none}
+    .iconbtn.burger{display:inline-flex}.here{display:block}
+    .topbar{padding:0 12px;gap:10px}
+    .pop{right:12px}
+  }
   main{max-width:900px;margin:0 auto;padding:24px;display:grid;gap:20px}
-  .tabbar{display:flex;flex-wrap:wrap;gap:6px}
-  .tabbtn{display:inline-flex;align-items:center;gap:7px;background:var(--panel);color:var(--muted);
-    border:1px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:500;
-    transition:background .15s ease,color .15s ease,transform .12s ease,border-color .15s ease}
-  .tabbtn svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;
-    stroke-linecap:round;stroke-linejoin:round}
-  .tabbtn:hover{transform:translateY(-1px);color:var(--fg)}
-  .tabbtn.on{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;transition:background .25s ease,border-color .25s ease}
   .card h2{margin:0;padding:14px 18px;font-size:14px;font-weight:600;
     border-bottom:1px solid var(--line);background:var(--panel2);letter-spacing:.02em;transition:background .25s ease}
@@ -322,6 +364,7 @@
   .drv-log{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;
     background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px;max-height:220px;overflow:auto;margin:6px 0}
   .foot{color:var(--muted);font-size:12px;text-align:center;padding:8px 0 24px}
+  .foot a{color:var(--accent)}
   /* ---- front-panel digital twin (borderless hero) ---- */
   /* Changing the photo needs a new ?v= in its address, because browsers keep it for a
      week. While an app can be added, the setup code of Matter is in its free spot. */
@@ -362,7 +405,7 @@
     padding:6px 10px;font-size:12px;line-height:1.5;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none}
   /* header mini twin */
   .minitwin{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--line);
-    border-radius:999px;background:var(--panel2);cursor:pointer;transition:border-color .15s ease}
+    border-radius:999px;background:var(--panel2);flex:none;transition:border-color .15s ease}
   .minitwin:hover{border-color:var(--accent)}
   .minitwin svg{width:13px;height:13px;margin-left:2px;fill:none;stroke:var(--fg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .minitwin svg[hidden]{display:none}
@@ -379,27 +422,38 @@
   @media (prefers-reduced-motion: reduce){*{transition:none !important}
     .twin .led.blink,.twin .led.fast,.twin .led.heartbeat,.twin .led.flash,
     .minitwin .mled.blink,.minitwin .mled.fast,.minitwin .mled.heartbeat,.minitwin .mled.flash{animation:none}}
-  @media (max-width:560px){.frow{grid-template-columns:1fr}}
+  @media (max-width:560px){.frow{grid-template-columns:1fr} main{padding:16px 12px}}
 </style>
 </head>
 <body>
-<header>
-  <span class="logo">{{LOGO}}</span>
-  <h1>{{BRAND}}</h1>
-  <span class="ver" id="ver">—</span>
-  <span class="minitwin" id="minitwin">
-    <span class="mled green" id="mini-green"></span>
-    <span class="mled red" id="mini-red"></span>
-    <span class="mled blue" id="mini-blue"></span>
-    <svg id="mini-usb" viewBox="0 0 24 24" role="img" hidden><path d="M12 18V3M9.5 5.5 12 2.5l2.5 3M12 15l-5-3V9.5M12 13l5-3V7.5"/><circle cx="12" cy="20" r="2"/><circle cx="7" cy="8" r="1"/><path d="M16 5.5h2v2h-2z"/></svg>
-  </span>
-  <span class="spacer"></span>
-  <span class="clock" id="clock">—</span>
-  <select id="lang" class="iconbtn" title="Language" style="width:auto">
-    <option value="en">English</option>
-    <option value="da">Dansk</option>
-  </select>
-  <button id="theme" class="iconbtn" title="Theme">🌙</button>
+<header id="top">
+  <div class="topbar">
+    <button class="skip" id="skip" data-i18n="nav_skip">Go to the content</button>
+    <button class="iconbtn burger" id="burger" aria-expanded="false" aria-controls="menu"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="home" href="#/dashboard" aria-label="{{BRAND}}"><span class="logo">{{LOGO}}</span><h1>{{BRAND}}</h1></a>
+    <span class="here" id="here"></span>
+    <nav class="areas" id="areas"></nav>
+    <span class="spacer"></span>
+    <button class="iconbtn bell" id="bell" aria-expanded="false" aria-controls="bell_pop" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><b id="bell_n"></b></button>
+    <a class="minitwin" id="minitwin" href="#/dashboard">
+      <span class="mled green" id="mini-green"></span>
+      <span class="mled red" id="mini-red"></span>
+      <span class="mled blue" id="mini-blue"></span>
+      <svg id="mini-usb" viewBox="0 0 24 24" role="img" hidden><path d="M12 18V3M9.5 5.5 12 2.5l2.5 3M12 15l-5-3V9.5M12 13l5-3V7.5"/><circle cx="12" cy="20" r="2"/><circle cx="7" cy="8" r="1"/><path d="M16 5.5h2v2h-2z"/></svg>
+    </a>
+    <div class="tools" id="tools">
+      <span class="ver" id="ver"></span>
+      <span class="clock" id="clock">—</span>
+      <select id="lang" class="iconbtn" aria-label="Language">
+        <option value="en">English</option>
+        <option value="da">Dansk</option>
+      </select>
+      <button id="theme" class="iconbtn">🌙</button>
+    </div>
+  </div>
+  <nav class="subnav" id="subnav" hidden></nav>
+  <div class="menu" id="menu" hidden><nav id="menu_nav"></nav></div>
+  <div class="pop" id="bell_pop" hidden></div>
 </header>
 
 <div id="guide" hidden>
@@ -417,50 +471,17 @@
           <button type="submit" hidden></button>
         </form></div>
       <div data-step="net"><h3 data-i18n="gd_net_h">Network</h3>
-        <p data-i18n="gd_net_p">A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under Network.</p>
+        <p data-i18n="gd_net_p">A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under System → Network.</p>
         <div id="gd_net"></div></div>
       <div data-step="proj"><h3 data-i18n="gd_proj_h">Project</h3><p id="gd_proj_p" role="status"></p><div id="gd_src"></div></div>
-      <div data-step="stick"><h3 data-i18n="stk_title">USB stick</h3><p data-i18n="stk_guide">The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes a minute or two.</p><div id="gd_stk"></div></div>
+      <div data-step="stick"><h3 data-i18n="stk_title">USB stick</h3><p data-i18n="stk_guide">The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System → Updates and storage. Nothing is lost and it takes a minute or two.</p><div id="gd_stk"></div></div>
       <div data-step="end"><h3 data-i18n="gd_end_h">Ready</h3><p id="gd_end_p"></p><p id="gd_end_ha" data-i18n="ha_ask" hidden></p></div>
       <div class="gd-nav"><button class="sec" id="gd_back" data-i18n="gd_back">Back</button><span class="msg err" id="gd_msg"></span><span class="spacer"></span><button id="gd_next" data-i18n="gd_next">Next</button></div>
     </div></div>
   </div>
 </div>
 
-<main>
-  <nav class="tabbar" id="tabbar">
-    <button class="tabbtn" data-tabsel="dashboard">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-      <span data-i18n="tab_dashboard">Dashboard</span></button>
-    <button class="tabbtn" data-tabsel="network">
-      <svg viewBox="0 0 24 24"><path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg>
-      <span data-i18n="tab_network">Network</span></button>
-    <button class="tabbtn" data-tabsel="wireless">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
-      <span data-i18n="tab_wireless">IHC Wireless</span></button>
-    <button class="tabbtn" data-tabsel="control">
-      <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
-      <span data-i18n="tab_control">Control</span></button>
-    <button class="tabbtn" data-tabsel="automation">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
-      <span data-i18n="tab_automation">Automation</span></button>
-    <button class="tabbtn" data-tabsel="project">
-      <svg viewBox="0 0 24 24"><path d="M4 3h10l6 6v12H4z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h8"/></svg>
-      <span data-i18n="tab_project">Project</span></button>
-    <button class="tabbtn" data-tabsel="ha">
-      <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/></svg>
-      <span data-i18n="tab_ha">Smart home</span></button>
-    <button class="tabbtn" data-tabsel="logs">
-      <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      <span data-i18n="tab_logs">Logs</span></button>
-    <button class="tabbtn" data-tabsel="drivers">
-      <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M9 2v3M12 2v3M15 2v3M9 19v3M12 19v3M15 19v3M2 9h3M2 12h3M2 15h3M19 9h3M19 12h3M19 15h3"/></svg>
-      <span data-i18n="tab_drivers">Drivers</span></button>
-    <button class="tabbtn" data-tabsel="system">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
-      <span data-i18n="tab_system">System</span></button>
-  </nav>
-
+<main id="main" tabindex="-1" style="outline:none">
   <!-- STATUS -->
   <!-- FRONT-PANEL DIGITAL TWIN (borderless hero; hover a LED for its status) -->
   <section data-tab="dashboard" style="margin:2px 0">
@@ -475,19 +496,10 @@
     </div>
   </section>
 
-  <!-- RUNNING FROM THE SPARE COPY: the installed system did not start -->
-  <section class="card" data-tab="" id="sparenote" hidden>
-    <div class="body"><div class="msg warn" style="margin:0" data-i18n="sparenote"></div></div>
-  </section>
-
-  <!-- UPDATE AVAILABLE -->
-  <section class="card" data-tab="" id="updnote" hidden>
-    <div class="body"><div class="actions" style="margin:0"><b id="updnote_t"></b><button id="up_show" data-i18n="up_show">Show</button></div></div>
-  </section>
-
-  <!-- HOME ASSISTANT IS OFF: its settings came with the project -->
-  <section class="card" data-tab="" id="hanote" hidden>
-    <div class="body"><p style="margin:0 0 10px" data-i18n="ha_ask"></p><div class="actions" style="margin:0"><button id="ha_show" data-i18n="ha_show">Home Assistant settings</button></div></div>
+  <!-- NOTICES (also behind the bell) -->
+  <section class="card" data-tab="" id="notes">
+    <h2 data-i18n="nav_notes">Notices</h2>
+    <div class="body" id="notes_list" style="padding:4px 18px"></div>
   </section>
 
   <section class="card" data-tab="dashboard">
@@ -640,7 +652,7 @@
   </section>
 
   <!-- HOLIDAY -->
-  <section class="card" data-tab="automation">
+  <section class="card" data-tab="time">
     <h2 data-i18n="holiday">Holiday calendar</h2>
     <div class="body">
       <div class="frow"><label class="switch" for="holiday_enabled"><input type="checkbox" id="holiday_enabled"><span class="track"></span></label>
@@ -661,10 +673,17 @@
     </div>
   </section>
 
+  <!-- INTEGRATIONS AT A GLANCE -->
+  <section class="card" data-tab="integrations">
+    <h2 data-i18n="nav_integrations">Integrations</h2>
+    <div class="body"><div class="integ" id="integ"></div></div>
+  </section>
+
   <!-- HOME ASSISTANT / MQTT -->
   <section class="card" data-tab="ha">
     <h2 data-i18n="homeassistant">Home Assistant (MQTT)</h2>
     <div class="body">
+      <div class="netline" id="ha_state" role="status" hidden></div>
       <div class="msg warn" id="ha_ask" data-i18n="ha_ask" style="margin-bottom:10px" hidden></div>
       <div class="frow"><label class="switch" for="mqtt_enabled"><input type="checkbox" id="mqtt_enabled"><span class="track"></span></label><span data-i18n="mqtt_on">Connect to Home Assistant</span></div>
       <div class="frow"><label for="mqtt_host" data-i18n="mqtt_host">Broker host</label><input type="text" id="mqtt_host" data-i18n-ph="mqtt_host_ph" placeholder="blank = disabled"></div>
@@ -691,7 +710,7 @@
   </section>
 
   <!-- MATTER -->
-  <section class="card" data-tab="ha" id="mtcard">
+  <section class="card" data-tab="matter" id="mtcard">
     <h2>Matter</h2>
     <div class="body">
       <div class="hint" data-i18n="mt_note">Adds the controller to Apple Home, Google Home, Alexa or Home Assistant directly, without a broker. Phone and controller must be on the same network.</div>
@@ -725,11 +744,12 @@
   </section>
 
   <!-- VERSION AND UPDATES -->
-  <section class="card" data-tab="" id="updcard" hidden>
+  <section class="card" data-tab="updates" id="updcard">
     <h2 data-i18n="up_title">Version and updates</h2>
     <div class="body">
       <div class="netline"><b id="up_now"></b> <span id="up_state" role="status"></span></div>
       <div class="msg" id="up_last"></div>
+      <details class="wl-help" id="up_newin" hidden><summary data-i18n="up_newin">New in this version</summary><div class="wl-help-body"><ul id="up_newlist"></ul></div></details>
       <div id="up_new" hidden>
         <h3 id="up_h" style="margin:10px 0 4px"></h3>
         <ul id="up_notes" style="margin:0 0 10px;padding-left:20px"></ul>
@@ -754,7 +774,7 @@
   </section>
 
   <!-- TIME -->
-  <section class="card" data-tab="system">
+  <section class="card" data-tab="time">
     <h2 data-i18n="time">Time (NTP)</h2>
     <div class="body">
       <div class="frow"><label class="switch" for="ntp_enabled"><input type="checkbox" id="ntp_enabled"><span class="track"></span></label>
@@ -766,7 +786,7 @@
   </section>
 
   <!-- WIRED OUTPUTS -->
-  <section class="card" data-tab="system">
+  <section class="card" data-tab="wired">
     <h2 data-i18n="wo_title">Wired outputs</h2>
     <div class="body">
       <div class="hint" data-i18n="wo_note">Off: every change sends the state of all 128 outputs, as the original software does. On: a change sends only the output that switches. Several changes at once still go together.</div>
@@ -777,7 +797,7 @@
   </section>
 
   <!-- STATUS LEDS -->
-  <section class="card" data-tab="system">
+  <section class="card" data-tab="leds">
     <h2 data-i18n="leds">Status LEDs</h2>
     <div class="body">
       <div class="hint" data-i18n="leds_note">Choose what each front-panel LED shows. The LEDs are on/off only — they cannot fade.</div>
@@ -791,7 +811,7 @@
   </section>
 
   <!-- NAME -->
-  <section class="card" data-tab="system">
+  <section class="card" data-tab="network">
     <h2 data-i18n="nn_title">Name in the network</h2>
     <div class="body">
       <div class="hint" data-i18n="nn_note">With automatic addresses (DHCP) the controller gives your router this name. Most routers then let you open this page by its name.</div>
@@ -802,7 +822,7 @@
   </section>
 
   <!-- WEB -->
-  <section class="card" data-tab="system">
+  <section class="card" data-tab="access">
     <h2 data-i18n="web">Web interface</h2>
     <div class="body">
       <div class="hint" data-i18n="web_note">A login is required over WiFi/LAN. Connections over the USB cable never need a login.</div>
@@ -825,7 +845,7 @@
   </section>
 
   <!-- SSH KEY -->
-  <section class="card" data-tab="system" id="sshcard">
+  <section class="card" data-tab="access" id="sshcard">
     <h2 data-i18n="ssh_title">SSH access</h2>
     <div class="body">
       <div class="hint" data-i18n="ssh_note">For experts: a command line on the controller. Only the owner of this key can log in (user root); without a key nobody can.</div>
@@ -836,7 +856,7 @@
   </section>
 
   <!-- STOCK JAVA -->
-  <section class="card" data-tab="system" id="fwcard">
+  <section class="card" data-tab="updates" id="fwcard">
     <h2 data-i18n="fw_title">Stock Java</h2>
     <div class="body">
       <div class="hint" data-i18n="fw_note">If something does not work here, the original LK software can take over. It uses the same project; a copy of the project is kept first. The house is not controlled for about a minute. Home Assistant and this web interface are off until you switch back on the recovery page (port 8099).</div>
@@ -931,7 +951,7 @@ const I18N = {
     gd_lang_h:'Welcome',gd_lang_p:'Choose a language.',gd_pass_h:'Choose a password',
     gd_pass_p:'At least 8 characters. It protects this web page on your network. Over the USB cable no login is needed, so you can always get back in that way.',
     gd_again:'Repeat password',gd_differ:'The two passwords are not the same.',gd_short:'Use at least 8 characters.',
-    gd_net_h:'Network',gd_net_p:'A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under Network.',
+    gd_net_h:'Network',gd_net_p:'A network cable works by itself. For WiFi, plug in a USB WiFi adapter, then scan and connect here. You can also leave the network for now and do it later under System → Network.',
     gd_proj_h:'Project',gd_proj_ok:'The project %nis running, with %c inputs, outputs and other resources. You can go on, or load another one.',
     gd_proj_run:'Reading the project that is already in the controller. This takes a few minutes. %p',
     gd_proj_done:'Project found. The program restarts with it…',
@@ -947,8 +967,15 @@ const I18N = {
     src_confirm:'Load “%f” instead of the current project? The house is not controlled for a moment while the program restarts.',
     ssh_title:'SSH access',ssh_note:'For experts: a command line on the controller. Only the owner of this key can log in (user root); without a key nobody can.',
     ssh_key:'Public key',ssh_del:'Remove key',ssh_none:'No key: SSH login is off.',ssh_now:'Allowed:',ssh_confirm:'Remove the key? Nobody can log in with SSH then.',
-    tab_dashboard:'Dashboard',tab_network:'Network',tab_wireless:'IHC Wireless',tab_automation:'Automation',
-    tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Project',tab_control:'Control',
+    nav_menu:'Menu',nav_pages:'Pages',nav_skip:'Go to the content',nav_notes:'Notices',nav_theme:'Light or dark',
+    nav_overview:'Overview',nav_control:'Control',nav_project:'Project',nav_integrations:'Integrations',nav_system:'System',
+    pg_project:'IHC project',pg_wireless:'IHC Wireless',pg_wired:'Wired outputs',pg_integrations:'At a glance',pg_ha:'Home Assistant',pg_matter:'Matter',
+    pg_network:'Network',pg_updates:'Updates and storage',pg_time:'Time and calendar',pg_access:'Access',pg_leds:'Status LEDs',pg_drivers:'Drivers',pg_logs:'Logs',
+    in_on:'Connected',in_off:'Off',in_wait:'Not connected',in_run:'On',in_open:'Open',in_setup:'Set up',
+    in_ha:'Lamps, buttons and sensors in Home Assistant, over an MQTT broker.',in_matter:'Apple Home, Google Home, Alexa and others, directly and without a broker.',
+    in_sent:'Devices sent: %n',in_apps:'Apps: %a · Devices offered: %n',in_apps0:'Not added to any app yet',
+    ha_up:'Connected to the broker.',ha_down:'Not connected: the broker does not answer, or it refuses the login. It is tried again by itself.',
+    up_newin:'New in this version',up_isnew:'{{BRAND}} was updated to version %v.',up_news:'See what is new',note_ok:'OK',in_err:'Error',note_restart:'The project was changed. The change is used after a restart.',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
     ctl_filter_ph:'Filter by name or address…',ctl_none:'No controllable outputs in this project.',ctl_summary:'%on of %n on',
     ha_expose_h:'Devices in Home Assistant',ha_expose_summary:'%on of %n sent',ha_usual:'Only lights, fans and outlets',ha_usual_q:'%n other devices are removed from Home Assistant. Automations that use them stop working. You can turn devices on again one by one. Continue?',ha_no_room:'No room',ha_room_sum:'%on of %n',hc_fan:'fan',ha_switch:'switch',ha_sensor:'sensor',ha_light:'light',hc_outlet:'outlet',hc_motion:'motion',hc_door:'door',hc_window:'window',hc_opening:'contact',hc_smoke:'smoke',hc_moisture:'water',hc_problem:'fault',hc_temperature:'temperature',hc_humidity:'humidity',hc_illuminance:'brightness',
@@ -965,7 +992,7 @@ const I18N = {
     up_active_note:'Once a day, also when this is switched off, the controller fetches a small file from GitHub, and once another one after a new installation. That is how the active controllers and the installations on the project page are counted. No identification and nothing about your house is sent; GitHub sees your internet address, as with every visit.',
     up_beta:'Also offer beta versions',up_beta_note:'Beta versions come out earlier and are less tested. You are offered the newest version, beta or finished.',
     up_betarun:'This is a beta version. You are offered the next finished version when it is out.',
-    sparenote:'The controller did not start from its internal memory 3 times in a row and runs from the spare copy now. Your project and settings are the same. The next restart tries the internal memory again. If this message comes back, install the newest version under System.',
+    sparenote:'The controller did not start from its internal memory 3 times in a row and runs from the spare copy now. Your project and settings are the same. The next restart tries the internal memory again. If this message comes back, install the newest version under System → Updates and storage.',
     up_avail:'Version %v is available',up_install:'Download and install',up_show:'Show',
     up_note:'Project and settings stay. The lights cannot be controlled for one to two minutes while the controller restarts.',
     up_nospare:'There is no spare copy on an SD card or USB stick. If the new version does not start, only a newly written USB stick helps. Put in an SD card first, or go on without.',
@@ -977,7 +1004,7 @@ const I18N = {
     up_r:{nostart:'it did not start',interrupted:'the change was interrupted',unhealthy:'its control program did not run well'},up_steps:{},
     stk_title:'USB stick',stk_part:'The controller uses %s of this %d stick.',stk_all:'The controller uses the whole stick (%d).',stk_grow:'Use the whole stick',
     stk_busy:'Extending: %p %. Leave the stick plugged in and the controller switched on.',stk_done:'Done. The controller can now use the whole stick.',
-    stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System. Nothing is lost and it takes a minute or two.',
+    stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System → Updates and storage. Nothing is lost and it takes a minute or two.',
     project_title:'IHC project',proj_customer:'Customer',proj_installer:'Installer',
     proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
     proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
@@ -1006,7 +1033,7 @@ const I18N = {
  mt_help_2:'Google Home needs an entry in the developer console of Google first: a Matter device with vendor FFF1 and product 8000. The same is true for Home Assistant with an Android phone.',
  mt_help_3:'The network must have IPv6 between phone and controller. Most home networks do; guest networks often keep devices apart.',mt_help_4:'With MQTT and Matter in the same Home Assistant, everything appears twice.',
  mqtt_on:'Connect to Home Assistant',ha_show:'Home Assistant settings',usb_tip:'Connected over the USB cable',
-    ha_ask:'The Home Assistant settings came with your project from the internal memory. The connection is off, so that two controllers never report and switch the same lights. Turn it on under Smart home if no other controller uses these settings.',
+    ha_ask:'The Home Assistant settings came with your project from the internal memory. The connection is off, so that two controllers never report and switch the same lights. Turn it on under Integrations → Home Assistant if no other controller uses these settings.',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker host',mqtt_port:'Port',user:'User',
     use_tls:'Use TLS',discovery_prefix:'Discovery prefix',device_name:'Device name',
     nn_title:'Name in the network',nn_note:'With automatic addresses (DHCP) the controller gives your router this name. Most routers then let you open this page by its name.',
@@ -1085,7 +1112,7 @@ const I18N = {
     today:'today',none_cached:'No calendar cached yet — click “Update now”.',
     days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
     not_assoc:'Not connected',assoc:'Connected',
-    tab_drivers:'Drivers',
+    
     adapters:'Network adapters',adapters_list:'Adapters',
     adapters_note:'Every network interface on the controller. Wired adapters (such as a USB Ethernet dongle) can be enabled and set to automatic (DHCP) or a fixed address.',
     adtype_wired:'Wired',adtype_wifi:'WiFi',adtype_gadget:'USB link',adtype_loopback:'Loopback',
@@ -1164,7 +1191,7 @@ const I18N = {
     gd_lang_h:'Velkommen',gd_lang_p:'Vælg et sprog.',gd_pass_h:'Vælg en adgangskode',
     gd_pass_p:'Mindst 8 tegn. Den beskytter denne webside på dit netværk. Via USB-kablet kræves intet login, så du kan altid komme ind igen den vej.',
     gd_again:'Gentag adgangskode',gd_differ:'De to adgangskoder er ikke ens.',gd_short:'Brug mindst 8 tegn.',
-    gd_net_h:'Netværk',gd_net_p:'Et netværkskabel virker af sig selv. Til WiFi: sæt en USB-WiFi-adapter i, søg og opret forbindelse her. Du kan også lade netværket være nu og gøre det senere under Netværk.',
+    gd_net_h:'Netværk',gd_net_p:'Et netværkskabel virker af sig selv. Til WiFi: sæt en USB-WiFi-adapter i, søg og opret forbindelse her. Du kan også lade netværket være nu og gøre det senere under System → Netværk.',
     gd_proj_h:'Projekt',gd_proj_ok:'Projektet %nkører med %c indgange, udgange og andre ressourcer. Du kan gå videre eller indlæse et andet.',
     gd_proj_run:'Læser det projekt, der allerede ligger i controlleren. Det tager nogle minutter. %p',
     gd_proj_done:'Projektet er fundet. Programmet genstarter med det…',
@@ -1180,8 +1207,15 @@ const I18N = {
     src_confirm:'Indlæs “%f” i stedet for det nuværende projekt? Huset styres ikke et øjeblik, mens programmet genstarter.',
     ssh_title:'SSH-adgang',ssh_note:'For eksperter: en kommandolinje på controlleren. Kun ejeren af denne nøgle kan logge ind (bruger root); uden nøgle kan ingen.',
     ssh_key:'Offentlig nøgle',ssh_del:'Fjern nøgle',ssh_none:'Ingen nøgle: SSH-login er slået fra.',ssh_now:'Tilladt:',ssh_confirm:'Fjern nøglen? Så kan ingen logge ind med SSH.',
-    tab_dashboard:'Oversigt',tab_network:'Netværk',tab_wireless:'IHC Wireless',tab_automation:'Automatik',
-    tab_ha:'Smart home',tab_logs:'Logs',tab_system:'System',tab_project:'Projekt',tab_control:'Styring',
+    nav_menu:'Menu',nav_pages:'Sider',nav_skip:'Gå til indholdet',nav_notes:'Beskeder',nav_theme:'Lys eller mørk',
+    nav_overview:'Oversigt',nav_control:'Styring',nav_project:'Projekt',nav_integrations:'Integrationer',nav_system:'System',
+    pg_project:'IHC-projekt',pg_wireless:'IHC Wireless',pg_wired:'Kablede udgange',pg_integrations:'Samlet overblik',pg_ha:'Home Assistant',pg_matter:'Matter',
+    pg_network:'Netværk',pg_updates:'Opdatering og lager',pg_time:'Tid og kalender',pg_access:'Adgang',pg_leds:'Status-LED’er',pg_drivers:'Drivere',pg_logs:'Logs',
+    in_on:'Forbundet',in_off:'Fra',in_wait:'Ikke forbundet',in_run:'Til',in_open:'Åbn',in_setup:'Sæt op',
+    in_ha:'Lamper, tryk og sensorer i Home Assistant via en MQTT-broker.',in_matter:'Apple Home, Google Home, Alexa og andre, direkte og uden broker.',
+    in_sent:'Enheder, der sendes: %n',in_apps:'Apps: %a · Enheder, der tilbydes: %n',in_apps0:'Ikke føjet til en app endnu',
+    ha_up:'Forbundet til brokeren.',ha_down:'Ikke forbundet: brokeren svarer ikke, eller den afviser login. Der prøves igen af sig selv.',
+    up_newin:'Nyt i denne version',up_isnew:'{{BRAND}} er opdateret til version %v.',up_news:'Se hvad der er nyt',note_ok:'OK',in_err:'Fejl',note_restart:'Projektet er ændret. Ændringen bruges efter en genstart.',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
     ctl_filter_ph:'Filtrér på navn eller adresse…',ctl_none:'Ingen styrbare udgange i dette projekt.',ctl_summary:'%on af %n tændt',
     ha_expose_h:'Enheder i Home Assistant',ha_expose_summary:'%on af %n sendes',ha_usual:'Kun lys, ventilatorer og stikkontakter',ha_usual_q:'%n andre enheder fjernes fra Home Assistant. Automatiseringer, der bruger dem, holder op med at virke. Du kan slå enheder til igen en ad gangen. Fortsæt?',ha_no_room:'Intet rum',ha_room_sum:'%on af %n',hc_fan:'ventilator',ha_switch:'afbryder',ha_sensor:'sensor',ha_light:'lys',hc_outlet:'stikkontakt',hc_motion:'bevægelse',hc_door:'dør',hc_window:'vindue',hc_opening:'kontakt',hc_smoke:'røg',hc_moisture:'vand',hc_problem:'fejl',hc_temperature:'temperatur',hc_humidity:'fugtighed',hc_illuminance:'lysstyrke',
@@ -1198,7 +1232,7 @@ const I18N = {
     up_active_note:'En gang om dagen, også når dette er slået fra, henter controlleren en lille fil fra GitHub, og én gang en anden fil efter en ny installation. Sådan tælles de aktive controllere og installationerne, som vises på projektets side. Der sendes ingen identifikation og intet om dit hus; GitHub ser din internetadresse, som ved ethvert besøg.',
     up_beta:'Tilbyd også betaversioner',up_beta_note:'Betaversioner kommer tidligere og er mindre afprøvet. Du får tilbudt den nyeste version, beta eller færdig.',
     up_betarun:'Dette er en betaversion. Du får tilbudt den næste færdige version, når den er klar.',
-    sparenote:'Controlleren kunne ikke starte fra sin interne hukommelse 3 gange i træk og kører nu fra reservekopien. Dit projekt og dine indstillinger er de samme. Næste genstart prøver den interne hukommelse igen. Hvis beskeden kommer tilbage, så installer den nyeste version under System.',
+    sparenote:'Controlleren kunne ikke starte fra sin interne hukommelse 3 gange i træk og kører nu fra reservekopien. Dit projekt og dine indstillinger er de samme. Næste genstart prøver den interne hukommelse igen. Hvis beskeden kommer tilbage, så installer den nyeste version under System → Opdatering og lager.',
     up_avail:'Version %v er klar',up_install:'Hent og installer',up_show:'Vis',
     up_note:'Projekt og indstillinger bevares. Lyset kan ikke styres i et til to minutter, mens controlleren genstarter.',
     up_nospare:'Der er ingen reservekopi på et SD-kort eller USB-stik. Hvis den nye version ikke starter, hjælper kun et nyskrevet USB-stik. Sæt et SD-kort i først, eller fortsæt uden.',
@@ -1211,7 +1245,7 @@ const I18N = {
     up_steps:{'Check the system':'Kontrollerer systemet','Download':'Henter','Write the new version next to the old one':'Skriver den nye version ved siden af den gamle','Check the spare copy of the old version':'Kontrollerer reservekopien af den gamle version','Change to the new version':'Skifter til den nye version','Restart':'Genstarter'},
     stk_title:'USB-stik',stk_part:'Controlleren bruger %s af dette stik på %d.',stk_all:'Controlleren bruger hele stikket (%d).',stk_grow:'Brug hele stikket',
     stk_busy:'Udvider: %p %. Lad stikket sidde, og lad controlleren være tændt.',stk_done:'Færdig. Controlleren kan nu bruge hele stikket.',
-    stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System. Intet går tabt, og det tager et minut eller to.',
+    stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System → Opdatering og lager. Intet går tabt, og det tager et minut eller to.',
     project_title:'IHC-projekt',proj_customer:'Kunde',proj_installer:'Installatør',
     proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
     proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
@@ -1240,7 +1274,7 @@ const I18N = {
  mt_help_2:'Google Home kræver først en post i Googles udviklerkonsol: en Matter-enhed med producent FFF1 og produkt 8000. Det samme gælder for Home Assistant med en Android-telefon.',
  mt_help_3:'Netværket skal have IPv6 mellem telefon og controller. Det har de fleste hjemmenetværk; gæstenetværk holder ofte enheder adskilt.',mt_help_4:'Med MQTT og Matter i samme Home Assistant vises alt to gange.',
  mqtt_on:'Forbind til Home Assistant',ha_show:'Indstillinger for Home Assistant',usb_tip:'Forbundet via USB-kablet',
-    ha_ask:'Indstillingerne til Home Assistant fulgte med dit projekt fra den interne hukommelse. Forbindelsen er slået fra, så to controllere aldrig melder og styrer de samme lamper. Slå den til under Smart home, hvis ingen anden controller bruger disse indstillinger.',
+    ha_ask:'Indstillingerne til Home Assistant fulgte med dit projekt fra den interne hukommelse. Forbindelsen er slået fra, så to controllere aldrig melder og styrer de samme lamper. Slå den til under Integrationer → Home Assistant, hvis ingen anden controller bruger disse indstillinger.',
     homeassistant:'Home Assistant (MQTT)',mqtt_host:'Broker-vært',mqtt_port:'Port',user:'Bruger',
     use_tls:'Brug TLS',discovery_prefix:'Discovery-præfiks',device_name:'Enhedsnavn',
     nn_title:'Navn på netværket',nn_note:'Med automatiske adresser (DHCP) giver controlleren din router dette navn. De fleste routere lader dig så åbne denne side med navnet.',
@@ -1319,7 +1353,7 @@ const I18N = {
     today:'i dag',none_cached:'Ingen kalender hentet endnu — klik “Opdatér nu”.',
     days:['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'],
     not_assoc:'Ikke forbundet',assoc:'Forbundet',
-    tab_drivers:'Drivere',
+    
     adapters:'Netværksadaptere',adapters_list:'Adaptere',
     adapters_note:'Alle netværksgrænseflader på controlleren. Kabeladaptere (f.eks. en USB-Ethernet-dongle) kan aktiveres og sættes til automatisk (DHCP) eller en fast adresse.',
     adtype_wired:'Kabel',adtype_wifi:'WiFi',adtype_gadget:'USB-link',adtype_loopback:'Loopback',
@@ -1413,6 +1447,7 @@ function applyLang(){
   document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder = t(el.getAttribute('data-i18n-ph')); });
   $('lang').value = LANG;
+  drawMenu(); drawNotes();
   populateLED();
   if (!booted) return; // the guide is showing
   // JS-rendered wireless cards hold t()-localized labels; force them to rebuild
@@ -1428,27 +1463,116 @@ function applyLang(){
   if (typeof drvData !== 'undefined' && drvData) renderDrivers();
   if (typeof upData !== 'undefined' && upData) showUpdate(upData);
   if (typeof mtData !== 'undefined' && mtData) renderMatter();
+  if (TAB==='integrations') drawInteg();
 }
 
-/* ---------- tabs ---------- */
-let TAB = localStorage.getItem('ihc_tab') || 'dashboard';
+/* ---------- menu ---------- */
+// Areas and their pages. The address of a page is #/name; a section is on the page that
+// its data-tab names. The first page of an area opens with the area.
+const AREAS=[['overview','dashboard'],['control','control'],['project','project','wireless','wired'],['integrations','integrations','ha','matter'],
+  ['system','network','updates','time','access','leds','drivers','logs']];
+const ICON={
+  overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  control:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  project:'<path d="M4 3h10l6 6v12H4z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h8"/>',
+  wireless:'<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>',
+  wired:'<path d="M4 7h7a4 4 0 0 1 4 4v2a4 4 0 0 0 4 4h1M17 14l3 3-3 3"/><circle cx="4" cy="7" r="1"/>',
+  integrations:'<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/>',
+  ha:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>',
+  matter:'<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M12 7v6M12 13l-5.5 3.7M12 13l5.5 3.7"/>',
+  system:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',
+  network:'<path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
+  updates:'<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 20h16"/>',
+  time:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  access:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  leds:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',
+  drivers:'<rect x="7" y="7" width="10" height="10" rx="1"/><path d="M9 2v3M12 2v3M15 2v3M9 19v3M12 19v3M15 19v3M2 9h3M2 12h3M2 15h3M19 9h3M19 12h3M19 15h3"/>',
+  logs:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'};
+const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+const RENAMED={automation:'time',system:'updates'}; // names before version 0.8
+const areaOf=page=>AREAS.find(a=>a.indexOf(page,1)>0);
+const pageName=page=>{ const a=areaOf(page); return t(a[1]===page&&page!=='project'&&page!=='network'?'nav_'+a[0]:'pg_'+page); };
+let TAB=localStorage.getItem('ihc_tab')||'dashboard';
+function drawMenu(){
+  const area=areaOf(TAB), link=(page,text,on,ic)=>`<a href="#/${page}"${on?' class="on"':''}${page===TAB?' aria-current="page"':''}>${ic?icon(ic):''}${text}</a>`;
+  $('areas').innerHTML=AREAS.map(a=>link(a[1],t('nav_'+a[0]),a===area,a[0])).join('');
+  $('subnav').innerHTML=area.slice(1).map(p=>link(p,t('pg_'+p),p===TAB)).join(''); $('subnav').hidden=area.length<3;
+  $('menu_nav').innerHTML=AREAS.map(a=>a.length<3?link(a[1],t('nav_'+a[0]),a[1]===TAB,a[0]):
+    `<h2>${t('nav_'+a[0])}</h2>`+a.slice(1).map(p=>link(p,t('pg_'+p),p===TAB,p)).join('')).join('');
+  $('here').textContent=pageName(TAB); document.title=pageName(TAB)+' · {{BRAND}}';
+  $('areas').setAttribute('aria-label',t('nav_menu')); $('menu_nav').setAttribute('aria-label',t('nav_menu')); $('subnav').setAttribute('aria-label',t('nav_pages'));
+  $('burger').setAttribute('aria-label',t('nav_menu')); $('theme').setAttribute('aria-label',t('nav_theme')); $('theme').title=t('nav_theme');
+}
+const goTo=page=>{ if(location.hash==='#/'+page) showTab(page); else location.hash='#/'+page; };
 function showTab(name){
-  if(![...document.querySelectorAll('.tabbtn')].some(b=>b.dataset.tabsel===name)) name='dashboard';
-  TAB=name; localStorage.setItem('ihc_tab',name);
-  document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('on',b.dataset.tabsel===name));
+  name=RENAMED[name]||name; if(!areaOf(name)) name='dashboard';
+  if(location.hash!=='#/'+name) history.replaceState(null,'','#/'+name);
+  const other=name!==TAB; TAB=name; localStorage.setItem('ihc_tab',name);
+  drawMenu(); openMenu(false); openBell(false);
   document.querySelectorAll('section[data-tab]').forEach(c=>{ c.hidden = c.dataset.tab!==name; });
+  if(other) scrollTo(0,0);
   if(name==='wireless') loadWireless();
   if(name==='logs') refreshLogs();
-  if(name==='automation') loadHolidays();
+  if(name==='time') loadHolidays();
   if(name==='dashboard'){ loadMetrics(); loadLeds(); loadMatter(); }
   if(name==='network') loadAdapters();
   if(name==='project') loadProject();
   if(name==='control') loadOutputs();
-  if(name==='ha'){ loadHAEntities(); loadMatter(); }
+  if(name==='integrations'){ loadHAEntities(); loadMatter(); }
+  if(name==='ha') loadHAEntities();
+  if(name==='matter') loadMatter();
   if(name==='drivers') loadDrivers();
-  if(name==='system'){ loadFlash(); loadUpdate(); }
+  if(name==='updates'){ seenNew(); loadFlash(); loadUpdate(); }
 }
-document.querySelectorAll('.tabbtn').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tabsel)));
+addEventListener('hashchange',()=>{ if(booted) showTab(location.hash.slice(2)); });
+// Two things open below the bar: the whole menu (narrow screens) and the notices.
+const opener=(btn,box)=>on=>{ $(box).hidden=!on; $(btn).setAttribute('aria-expanded',on); };
+const openMenu=opener('burger','menu'), openBell=opener('bell','bell_pop');
+$('burger').onclick=()=>{ openBell(false); openMenu($('menu').hidden); };
+$('bell').onclick=()=>{ openMenu(false); openBell($('bell_pop').hidden); };
+$('skip').onclick=()=>$('main').focus();
+// The link of the page that is open changes nothing in the address, so close here too.
+$('menu_nav').addEventListener('click',e=>{ if(e.target.closest('a')){ openMenu(false); $('main').focus({preventScroll:true}); } });
+document.addEventListener('click',e=>{ if(!e.target.closest('#top')){ openMenu(false); openBell(false); } });
+document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return;
+  [['menu','burger',openMenu],['bell_pop','bell',openBell]].forEach(([box,btn,open])=>{ if(!$(box).hidden){ open(false); $(btn).focus(); } }); });
+// On a narrow screen the clock, language and colours are in the menu.
+const narrow=matchMedia('(max-width:860px)');
+const placeTools=()=>{ (narrow.matches?$('menu'):document.querySelector('.topbar')).appendChild($('tools')); openMenu(false); };
+narrow.addEventListener('change',placeTools); placeTools();
+
+/* ---------- notices ---------- */
+// One list, shown on the overview and behind the bell.
+const NOTES={}; // name -> {text, warn, page, btn} or nothing
+let notesHTML='';
+const NOTE_ORDER=['spare','restart','ha','update','isnew'];
+function setNote(name,note){ if(note) NOTES[name]=note; else delete NOTES[name]; drawNotes(); }
+function drawNotes(){
+  const list=NOTE_ORDER.filter(n=>NOTES[n]);
+  const html=list.map(n=>{ const x=NOTES[n]; return `<div class="note${x.warn?' warn':''}"><p>${esc(x.text())}</p><div class="actions"><button data-go="${x.page}">${esc(t(x.btn))}</button>`
+    +(n==='isnew'?`<button class="sec" data-seen>${esc(t('note_ok'))}</button>`:'')+`</div></div>`; }).join('');
+  if(html!==notesHTML){ notesHTML=html; $('notes_list').innerHTML=html; $('bell_pop').innerHTML=html; }
+  $('bell').hidden=!list.length; $('bell_n').textContent=list.length; $('bell').setAttribute('aria-label',t('nav_notes')+': '+list.length);
+  if(!list.length) openBell(false);
+  $('notes').dataset.tab=list.length?'dashboard':''; $('notes').hidden=!list.length||TAB!=='dashboard';
+}
+// "What is new" goes away once it was read.
+function seenNew(){ if(NOTES.isnew){ localStorage.setItem('ihc_seen',upData.version); setNote('isnew'); } }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-go],[data-seen]'); if(!b) return;
+  if('seen' in b.dataset) seenNew(); else goTo(b.dataset.go); });
+
+/* ---------- integrations at a glance ---------- */
+function drawInteg(){
+  const h=haData, m=mtData, n=(k,c)=>t(k).replace('%n',c);
+  const card=(page,name,text,state,pill,count,set)=>`<div><h3>${icon(page)}${name}<span class="pill ${pill}">${t(state)}</span></h3><p>${t(text)}</p>`
+    +`<div class="n">${count}</div><button class="${set?'':'sec'}" data-go="${page}" aria-label="${t(set?'in_setup':'in_open')}: ${name}">${t(set?'in_setup':'in_open')}</button></div>`;
+  let html='';
+  if(h) html+=card('ha','Home Assistant','in_ha',!h.mqtt?'in_off':h.connected?'in_on':'in_wait',!h.mqtt?'unknown':h.connected?'ok':'low',h.mqtt?n('in_sent',h.exposed||0):'',!h.mqtt);
+  if(m){ const apps=(m.apps||[]).length, dev=(m.devices||[]).filter(x=>x.offered).length;
+    html+=card('matter','Matter','in_matter',m.error?'in_err':m.enabled?'in_run':'in_off',m.error?'low':m.enabled?'ok':'unknown',
+      !m.enabled?'':!apps?t('in_apps0'):n('in_apps',dev).replace('%a',apps),!m.enabled); }
+  $('integ').innerHTML=html;
+}
 
 /* ---------- theme ---------- */
 function applyTheme(mode){
@@ -1465,7 +1589,7 @@ $('theme').addEventListener('click',()=>applyTheme(document.documentElement.data
 
 $('lang').addEventListener('change', async ()=>{
   LANG = $('lang').value; localStorage.setItem('ihc_lang', LANG); applyLang();
-  loadHolidays(); loadStatus(); if(TAB==='wireless') loadWireless(); if(TAB==='system') loadFlash();
+  loadHolidays(); loadStatus(); if(TAB==='wireless') loadWireless(); if(TAB==='updates') loadFlash();
   try{ await fetch('api/settings',{method:'POST',headers:JH,body:JSON.stringify({web_language:LANG})}); }catch(e){}
 });
 
@@ -1488,6 +1612,7 @@ async function loadStatus(){
     $('project').textContent = st.project || '—';
     $('resources').textContent = st.resources || 0;
     $('programs').textContent = st.programs || 0;
+    projDirty(!!st.project_changed);
     $('serial').textContent = st.serial||''; $('serial_box').hidden = !st.serial;
     // Anchor the live clock to the controller's wall clock; it ticks locally
     // between the 10 s status polls that re-sync it.
@@ -1533,7 +1658,7 @@ function diskLabel(n){
 /* ---------- front-panel twin (live LED mirror) ---------- */
 const TWIN_LEDS=['green','red','blue'];
 const TWIN_LABEL={green:'twin_ok',red:'twin_battery',blue:'twin_antenna'};
-const TWIN_JUMP={green:'system',red:'wireless',blue:'wireless'};
+const TWIN_JUMP={green:'leds',red:'wireless',blue:'wireless'};
 function twinEffectClass(eff){
   return {on:'on lit',blink:'blink lit',fast:'fast lit',heartbeat:'heartbeat lit'}[eff]||'';
 }
@@ -1583,9 +1708,7 @@ function flashTwin(){
     clearTimeout(el._ft); el._ft=setTimeout(()=>el.classList.remove('flash','lit'),520);
   });
 }
-TWIN_LEDS.forEach(id=>{ const el=$('led-'+id); if(el) el.addEventListener('click',()=>showTab(TWIN_JUMP[id])); });
-(function(){ const m=$('minitwin'); if(m) m.addEventListener('click',()=>showTab('dashboard')); })();
-$('ha_show').addEventListener('click',()=>showTab('ha'));
+TWIN_LEDS.forEach(id=>{ const el=$('led-'+id); if(el) el.addEventListener('click',()=>goTo(TWIN_JUMP[id])); });
 
 
 /* ---------- project ---------- */
@@ -1600,7 +1723,7 @@ async function loadProject(){
   $('proj_programs').textContent  = v.programs  || 0;
   projIndex={};
   (v.rooms||[]).forEach(room=>{ projIndex[room.id]=room; (room.products||[]).forEach(p=>(p.resources||[]).forEach(r=>{ projIndex[r.id]=r; })); });
-  if(v.changed) projDirty();
+  projDirty(!!v.changed);
   renderProjTree();
 }
 function renderProjTree(){
@@ -1638,7 +1761,7 @@ function renderProjTree(){
   $('proj_tree').innerHTML = html || `<div class="wl-feed-empty">${t('proj_none')}</div>`;
   $('proj_count').textContent = q ? t('proj_match').replace('%n',shown) : '';
 }
-function projDirty(){ $('proj_banner').hidden=false; }
+function projDirty(on=true){ $('proj_banner').hidden=!on; setNote('restart',on&&{text:()=>t('note_restart'),page:'project',btn:'up_show'}); }
 $('proj_filter').addEventListener('input', renderProjTree);
 $('proj_expand').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=true));
 $('proj_collapse').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=false));
@@ -1755,7 +1878,7 @@ async function restarted(res,m){
   for(let i=0;i<60;i++){
     await sleep(2000);
     try{ if((await getJSON('api/status')).started_at!==before){
-      m.className='msg ok'; m.textContent=t('proj_running'); $('proj_banner').hidden=true;
+      m.className='msg ok'; m.textContent=t('proj_running'); projDirty(false);
       if(booted){ loadStatus(); if(TAB==='project') loadProject(); } return; } }catch(e){}
   }
   throw new Error(t('proj_byhand'));
@@ -1792,17 +1915,20 @@ function showUpdate(s){
   if(upData && upData.version!==s.version){ location.reload(); return; } // this page belongs to the other version
   upData=s; clearTimeout(upTimer);
   const n=s.latest, j=s.job, run=!!j&&j.state==='running', l=s.last, away=upWait||(!!j&&j.state==='done');
-  $('updcard').dataset.tab='system'; $('updcard').hidden=TAB!=='system';
   const offer=s.new&&!run&&!away&&l.state!=='trial';
-  $('updnote').dataset.tab=offer?'dashboard':''; $('updnote').hidden=!offer||TAB!=='dashboard';
-  $('sparenote').dataset.tab=s.on_spare?'dashboard':''; $('sparenote').hidden=!s.on_spare||TAB!=='dashboard';
+  setNote('update',offer&&{text:()=>t('up_avail').replace('%v',()=>verName(n.version)),page:'updates',btn:'up_show'});
+  setNote('spare',s.on_spare&&{text:()=>t('sparenote'),warn:true,page:'updates',btn:'up_show'});
+  const cur=!!n&&n.version===s.version, notes=x=>(x||[]).map(y=>`<li>${esc(y)}</li>`).join(''); // the newest one runs
+  $('up_newin').hidden=!cur; if(cur) $('up_newlist').innerHTML=notes(n.notes);
+  if(l.state==='ok'&&l.to===s.version&&TAB==='updates') localStorage.setItem('ihc_seen',s.version);
+  setNote('isnew',l.state==='ok'&&l.to===s.version&&localStorage.getItem('ihc_seen')!==s.version&&{text:()=>t('up_isnew').replace('%v',()=>verName(s.version)),page:'updates',btn:cur?'up_news':'up_show'});
   $('up_now').textContent=t('up_ver').replace('%v',()=>verName(s.version));
   $('up_state').textContent=s.checking?t('up_checking'):!s.checked?t('up_never'):
     (s.error?{none:t('up_none'),signature:t('up_sig')}[s.error]||t('failed')+s.error:s.new?'':t(!s.beta&&s.version.includes('-beta.')?'up_betarun':'up_newest'))+' '+t('up_checked').replace('%t',new Date(s.checked).toLocaleString(locale()));
   $('up_new').hidden=!s.new||away||l.state==='trial';
   if(s.new){
-    const h=t('up_avail').replace('%v',()=>verName(n.version)); $('up_h').textContent=h+(n.date?' ('+n.date+')':''); $('updnote_t').textContent=h;
-    $('up_notes').innerHTML=(n.notes||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+    const h=t('up_avail').replace('%v',()=>verName(n.version)); $('up_h').textContent=h+(n.date?' ('+n.date+')':'');
+    $('up_notes').innerHTML=notes(n.notes);
     $('up_nospare').hidden=!s.no_spare;
     $('up_blocked').hidden=!s.blocked; $('up_blocked').textContent=t('up_blocked').replace('%e',()=>s.blocked||'');
     $('up_install').hidden=run; $('up_install').disabled=!!s.blocked;
@@ -1841,7 +1967,6 @@ $('up_install').onclick=()=>{ const s=upData; if(s.no_spare&&!confirm(t('up_askn
 $('up_back').onclick=()=>{ if(confirm(upFill('up_askback',upData.last))) upDo({action:'back'}); };
 $('up_auto').onchange=()=>upDo({action:'auto',on:$('up_auto').checked});
 $('up_beta').onchange=async()=>{ $('up_state').textContent=t('up_checking'); if(!await upDo({action:'beta',on:$('up_beta').checked})) loadUpdate(); };
-$('up_show').onclick=()=>showTab('system');
 
 /* USB stick: the image is small, the rest of the stick can be added */
 let stkTimer=0;
@@ -1859,7 +1984,7 @@ async function loadStick(){
 }
 function showStick(s){
   const news=!!localStorage.getItem('ihc_stk');
-  const c=$('stkcard'), on=s.supported&&(s.can_grow||s.growing||news); c.dataset.tab=on?'system':''; c.hidden=!on||TAB!=='system';
+  const c=$('stkcard'), on=s.supported&&(s.can_grow||s.growing||news); c.dataset.tab=on?'updates':''; c.hidden=!on||TAB!=='updates';
   $('stk_use').textContent=t(s.can_grow?'stk_part':'stk_all').replace('%s',fmtBytes(s.size)).replace('%d',fmtBytes(s.disk));
   $('stk_act').hidden=!s.can_grow||s.growing; $('stk_run').hidden=!s.growing;
   const m=$('msg_stk'), p=Math.floor(100*s.size/s.disk)||0;
@@ -1968,7 +2093,8 @@ $('ctl_tree').addEventListener('change', async e=>{
 let haData=null;
 async function loadHAEntities(){
   let d; try{ d=await getJSON('api/ha/entities'); }catch(e){ return; }
-  haData=d; renderHAList();
+  haData=d; renderHAList(); if(TAB==='integrations') drawInteg();
+  const s=$('ha_state'); s.hidden=!d.mqtt; s.textContent=t(d.connected?'ha_up':'ha_down');
 }
 function renderHAList(){
   if(!haData) return;
@@ -2030,7 +2156,7 @@ let mtData=null, mtEnd=0, mtTimer=0;
 async function loadMatter(){
   clearTimeout(mtTimer);
   let d; try{ d=await getJSON("api/matter"); }catch(e){ return; }
-  mtData=d; mtEnd=d.open?Date.now()+d.seconds*1000:0; renderMatter();
+  mtData=d; mtEnd=d.open?Date.now()+d.seconds*1000:0; renderMatter(); if(TAB==='integrations') drawInteg();
   if(d.busy) mtTimer=setTimeout(loadMatter,1500);
 }
 function renderMatter(){
@@ -2075,7 +2201,7 @@ async function matterDo(what){
 $("mt_on").addEventListener("change",()=>matterDo({do:$("mt_on").checked?"on":"off"}));
 $("mt_add").addEventListener("click",()=>matterDo({do:"open"}));
 $("mt_close").addEventListener("click",()=>matterDo({do:"close"}));
-$("mt_spot").addEventListener("click",()=>showTab("ha"));
+$("mt_spot").addEventListener("click",()=>goTo("matter"));
 $("mt_filter").addEventListener("input",renderMatterList);
 $("mt_apps").addEventListener("click",e=>{ const b=e.target.closest("[data-mtapp]");
   if(b && confirm(t("mt_remove_q").replace("%n",b.dataset.name))) matterDo({do:"remove",index:Number(b.dataset.mtapp)}); });
@@ -2255,7 +2381,7 @@ async function loadSettings(){
     $('ntp_enabled').checked = s.ntp_enabled; $('ntp_servers').value = s.ntp_servers||'';
     $('holiday_enabled').checked = s.holiday_enabled; if (s.holiday_country) $('country').value = s.holiday_country;
     $('mqtt_enabled').checked = s.mqtt_enabled; $('ha_ask').hidden = !s.mqtt_ask;
-    $('hanote').dataset.tab = s.mqtt_ask?'dashboard':''; $('hanote').hidden = !s.mqtt_ask||TAB!=='dashboard';
+    setNote('ha',s.mqtt_ask&&{text:()=>t('ha_ask'),page:'ha',btn:'ha_show'});
     $('mqtt_host').value = s.mqtt_host||''; $('mqtt_port').value = s.mqtt_port||1883;
     $('mqtt_user').value = s.mqtt_user||''; $('mqtt_tls').checked = s.mqtt_tls;
     $('mqtt_pass').placeholder = s.mqtt_pass_set ? '••••••••' : t('keepblank');
@@ -2297,6 +2423,7 @@ async function save(which){
     const pid=id_pw(which); if(pid && $(pid)) $(pid).value='';
     loadSettings();
     if(which==='holiday'){ loadHolidays(); loadStatus(); }
+    if(which==='mqtt') setTimeout(loadHAEntities,1500);
   }catch(e){ msg.className='msg err'; msg.textContent=t('failed')+e.message; }
   finally{ btn.disabled=false; }
 }
@@ -2341,7 +2468,7 @@ async function loadFlash(){
   if(!s){ if(flRunning) flTimer=setTimeout(loadFlash,2000); return; }
   if(!s.booted_from) return; // the old kernel: nothing to install
   flState=s;
-  $('flcard').dataset.tab='system'; $('flcard').hidden=TAB!=='system';
+  $('flcard').dataset.tab='updates'; $('flcard').hidden=TAB!=='updates';
   const usb=s.booted_from==='usb', nand=s.booted_from==='nand', me='{{BRAND}} '+s.version;
   const box=(id,on,what)=>{ const b=$(id); b.classList.toggle('on',on); b.querySelector('.pill').hidden=!on; b.querySelector('.fl-what').textContent=what; };
   box('fl_busb',usb,usb?me:t(s.stick?'fl_u_'+s.stick:'fl_u_none'));
@@ -3058,7 +3185,7 @@ function startEvents(){
       if(TAB==='control') applyOutputEvent(d);
     });
     es.addEventListener('drivers', ()=>{ if(TAB==='drivers'){ loadDrivers(); if($('drv_lib_box').open) loadLibrary(); } });
-    es.addEventListener('matter', ()=>{ if(TAB==='ha'||TAB==='dashboard') loadMatter(); });
+    es.addEventListener('matter', ()=>{ if(['matter','dashboard','integrations'].includes(TAB)) loadMatter(); });
     es.addEventListener('network', ()=>{ if(TAB==='network') liveAdapters(); });
   }catch(e){}
 }
@@ -3142,8 +3269,8 @@ async function gdStick(){
   if(s&&s.can_grow) GD.splice(GD.indexOf('end'),0,'stick');
 }
 function startGuide(s){
-  gd=s; $('guide').hidden=false; document.querySelector('main').hidden=true;
-  const logo=document.querySelector('header svg'); if(logo) $('gd_logo').appendChild(logo.cloneNode(true));
+  gd=s; $('guide').hidden=false; $('main').hidden=$('top').hidden=true;
+  const logo=document.querySelector('.home svg'); if(logo) $('gd_logo').appendChild(logo.cloneNode(true));
   $('gd_user').value=s.user||'admin';
   const pick=async l=>{ LANG=l; localStorage.setItem('ihc_lang',l); applyLang(); gdShow(1); };
   $('gd_en').onclick=()=>pick('en'); $('gd_da').onclick=()=>pick('da');
@@ -3161,7 +3288,7 @@ function startGuide(s){
 function bootPage(){
 booted=true;
 applyLang();
-showTab(TAB);
+showTab(location.hash.startsWith('#/')?location.hash.slice(2):TAB);
 loadSSH(); loadStick(); loadUpdate();
 loadStatus(); loadSettings(); loadMetrics(); loadHolidays(); loadLeds(); loadFirmware();
 startEvents();
@@ -3171,7 +3298,8 @@ setInterval(()=>{ if(TAB==='network') liveAdapters(); },5000);
 setInterval(()=>{ if(TAB==='network') loadAdapters(); },30000);
 setInterval(refreshLogs,5000);
 setInterval(loadUpdate,3600000);
-setInterval(()=>{ if(TAB==='system') loadUpdate(); },15000);
+setInterval(()=>{ if(TAB==='updates') loadUpdate(); },15000);
+setInterval(()=>{ if(TAB==='integrations'||TAB==='ha') loadHAEntities(); },10000);
 setInterval(()=>{ if(TAB==='wireless') loadWireless(); },2000);
 setInterval(()=>{ if(TAB==='control') loadOutputs(); },5000);
 setInterval(()=>{ if(TAB==='drivers') loadDrivers(); },6000);

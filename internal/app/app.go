@@ -194,12 +194,16 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		TrustedCIDRs: cfg.TrustedCIDRList(), Version: version,
 		Holiday: a.holiday,
 		StatusFn: func() web.Status {
+			a.mu.Lock()
+			changed := len(a.renamed) > 0
+			a.mu.Unlock()
 			return web.Status{
-				Serial:    serial,
-				WallClock: a.rt.Eng.WallClock(),
-				Project:   p.Customer,
-				Resources: len(p.Resources),
-				Programs:  len(p.Programs),
+				ProjectChanged: changed,
+				Serial:         serial,
+				WallClock:      a.rt.Eng.WallClock(),
+				Project:        p.Customer,
+				Resources:      len(p.Resources),
+				Programs:       len(p.Programs),
 			}
 		},
 		SettingsFn:       a.settingsView,

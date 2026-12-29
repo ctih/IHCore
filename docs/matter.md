@@ -7,7 +7,7 @@ page says how it works and how far it is.
 
 ## For the user
 
-- Matter is **off** until it is turned on under Smart home. While it is off, nothing of it is
+- Matter is **off** until it is turned on under Integrations. While it is off, nothing of it is
   in memory. (After turning it off, IPv6 stays loaded until the next restart, about 350 KB.)
 - "Add to an app" opens the controller for 15 minutes and shows a QR code and an 11 digit
   code, also in the picture of the controller. The code is made by the controller itself; no

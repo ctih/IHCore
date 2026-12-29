@@ -27,10 +27,12 @@ type haEntity struct {
 }
 
 type haEntitiesView struct {
-	Total    int        `json:"total"`
-	Exposed  int        `json:"exposed"`
-	MQTT     bool       `json:"mqtt"` // whether a broker is configured
-	Entities []haEntity `json:"entities"`
+	Total   int  `json:"total"`
+	Exposed int  `json:"exposed"`
+	MQTT    bool `json:"mqtt"` // whether a broker is configured
+	// Connected reports whether the broker has accepted the controller.
+	Connected bool       `json:"connected"`
+	Entities  []haEntity `json:"entities"`
 }
 
 // haSelection is what the settings say. Call it with a.mu held.
@@ -42,10 +44,10 @@ func (a *App) haSelection() northbound.Selection {
 // room, with the usual devices first.
 func (a *App) haEntities() any {
 	a.mu.Lock()
-	sel, mqtt := a.haSelection(), a.cfg.HasMQTT()
+	sel, mqtt, up := a.haSelection(), a.cfg.HasMQTT(), a.mq != nil
 	a.mu.Unlock()
 
-	v := haEntitiesView{MQTT: mqtt, Entities: []haEntity{}}
+	v := haEntitiesView{MQTT: mqtt, Connected: up, Entities: []haEntity{}}
 	in := map[int]project.Resource{}
 	for _, r := range a.proj.Resources {
 		in[r.ID] = r

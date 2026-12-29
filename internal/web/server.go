@@ -52,6 +52,8 @@ type Status struct {
 	Project   string `json:"project"`
 	Resources int    `json:"resources"`
 	Programs  int    `json:"programs"`
+	// ProjectChanged reports that the project file was changed since the start.
+	ProjectChanged bool `json:"project_changed"`
 
 	HolidayCountry string    `json:"holiday_country"`
 	HolidayDays    int       `json:"holiday_days"`

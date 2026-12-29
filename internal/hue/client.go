@@ -24,6 +24,8 @@ import (
 	"ihc-fw/internal/brand"
 )
 
+type client = *http.Client
+
 // What can go wrong in a way the user can do something about.
 var (
 	ErrButton = errors.New("the button on the bridge has not been pressed")
@@ -111,6 +113,8 @@ func do(c *http.Client, req *http.Request) (*http.Response, error) {
 		return res, nil
 	case http.StatusUnauthorized, http.StatusForbidden:
 		err = ErrKey
+	case http.StatusBadRequest, http.StatusNotFound:
+		err = fmt.Errorf("%w: %s", errRefused, res.Status)
 	default:
 		err = fmt.Errorf("the bridge answers %s", res.Status)
 	}

@@ -20,15 +20,17 @@ type resource struct {
 	Type     string `json:"type"`
 	Owner    *ref   `json:"owner"`
 	Children []ref  `json:"children"` // the devices of a room
-	Group    *ref   `json:"group"`    // the room of a motion area
+	Group    *ref   `json:"group"`    // the room of a motion area or a scene
 	Name     string `json:"name"`     // of a motion area
 	Metadata *struct {
-		Name    string `json:"name"`
-		Control int    `json:"control_id"` // number of a button
+		Name      string `json:"name"`
+		Archetype string `json:"archetype"`
+		Control   int    `json:"control_id"` // number of a button
 	} `json:"metadata"`
 	Product *struct {
-		Model string `json:"model_id"`
-		Name  string `json:"product_name"`
+		Model     string `json:"model_id"`
+		Name      string `json:"product_name"`
+		Archetype string `json:"product_archetype"`
 	} `json:"product_data"`
 
 	Enabled *bool           `json:"enabled"`
@@ -85,6 +87,36 @@ type resource struct {
 		Level *int   `json:"battery_level"`
 		State string `json:"battery_state"`
 	} `json:"power_state"`
+
+	// Lamps.
+	On *struct {
+		On bool `json:"on"`
+	} `json:"on"`
+	Dimming *struct {
+		Brightness float64 `json:"brightness"`
+	} `json:"dimming"`
+	White *struct {
+		Mirek *int  `json:"mirek"`
+		Valid *bool `json:"mirek_valid"`
+		Range *struct {
+			Min int `json:"mirek_minimum"`
+			Max int `json:"mirek_maximum"`
+		} `json:"mirek_schema"`
+	} `json:"color_temperature"`
+	Color *struct {
+		XY *struct {
+			X float64 `json:"x"`
+			Y float64 `json:"y"`
+		} `json:"xy"`
+	} `json:"color"`
+	Effects *struct {
+		Action *struct {
+			Values []string `json:"effect_values"`
+		} `json:"action"`
+		Status *struct {
+			Effect string `json:"effect"`
+		} `json:"status"`
+	} `json:"effects_v2"`
 }
 
 // used are the types of resources that are kept.
@@ -93,6 +125,7 @@ var used = map[string]bool{
 	"motion": true, "camera_motion": true, "convenience_area_motion": true, "security_area_motion": true,
 	"button": true, "bell_button": true, "relative_rotary": true, "contact": true, "tamper": true,
 	"temperature": true, "light_level": true, "device_power": true, "zigbee_connectivity": true,
+	"light": true, "grouped_light": true, "zone": true, "bridge_home": true, "scene": true, "smart_scene": true,
 }
 
 // merge takes over what a change says.
@@ -117,6 +150,9 @@ func (r *resource) merge(n *resource) {
 		}
 		if old != nil && n.Metadata.Control == 0 {
 			r.Metadata.Control = old.Control
+		}
+		if old != nil && n.Metadata.Archetype == "" {
+			r.Metadata.Archetype = old.Archetype
 		}
 	}
 	if n.Product != nil {
@@ -155,6 +191,29 @@ func (r *resource) merge(n *resource) {
 	}
 	if n.Power != nil {
 		r.Power = n.Power
+	}
+	if n.On != nil {
+		r.On = n.On
+	}
+	if n.Dimming != nil {
+		r.Dimming = n.Dimming
+	}
+	if n.White != nil {
+		if r.White != nil && n.White.Range == nil {
+			n.White.Range = r.White.Range
+		}
+		r.White = n.White
+	}
+	if n.Color != nil {
+		if r.Color == nil || n.Color.XY != nil {
+			r.Color = n.Color
+		}
+	}
+	if n.Effects != nil {
+		if r.Effects != nil && n.Effects.Action == nil {
+			n.Effects.Action = r.Effects.Action
+		}
+		r.Effects = n.Effects
 	}
 }
 
@@ -281,11 +340,7 @@ func (h *home) devices() []Device {
 				d.Low = p.State == "low" || p.State == "critical"
 			}
 		case "zigbee_connectivity":
-			switch strings.Trim(string(r.Status), `"`) {
-			case "disconnected", "connectivity_issue",
-				"pending_discovery": // taken over from another bridge, and not heard since
-				d.Reachable = false
-			}
+			d.Reachable = d.Reachable && r.reachable()
 		default:
 			d.Points = append(d.Points, r.points()...)
 		}

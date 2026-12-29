@@ -241,6 +241,7 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		HueFn:            a.hueView,
 		HueDoFn:          a.huePost,
 		HueFindFn:        a.hueFind,
+		HuePointsFn:      a.huePoints,
 		DriversFn:        a.driversView,
 		DriverTestFn:     a.driverTest,
 		DriverInstallFn:  a.driverInstall,

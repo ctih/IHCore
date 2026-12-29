@@ -17,11 +17,15 @@ type Times struct {
 	Press  time.Duration // the shortest press; the logic must be able to see it
 	Hold   time.Duration // a button without news for this long has been released
 	Turned time.Duration // a knob counts as turning this long after a message
+	Dim    time.Duration // from the lowest level of a lamp to the highest
+	Settle time.Duration // after a command the lamp counts as told for this long
+	Keep   time.Duration // a command that could not be sent for this long is given up
+	Gap    time.Duration // between two commands for the same lamp
 	Retry  []time.Duration
 }
 
 var usual = Times{Grace: 2 * time.Minute, Read: time.Minute, Press: 100 * time.Millisecond, Hold: 10 * time.Second,
-	Turned: 500 * time.Millisecond, Retry: []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second}}
+	Turned: 500 * time.Millisecond, Dim: 5 * time.Second, Settle: 3 * time.Second, Keep: 30 * time.Second, Gap: 100 * time.Millisecond, Retry: []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second}}
 
 // Bridge keeps in touch with a bridge.
 type Bridge struct {
@@ -47,6 +51,22 @@ type Bridge struct {
 	away    map[string]time.Time
 	missed  int // readings in a row with something the stream should have told
 	started time.Time
+
+	stale  bool // devs and lamps are older than home
+	lamps  []Lamp
+	looks  map[string]look // how they looked when Changed was called
+	want   map[string]*want
+	queue  []*job
+	client client
+	work   chan struct{} // there is something in queue
+	poked  chan struct{} // something changed without the bridge
+}
+
+// look is what is worth telling about a lamp.
+type look struct {
+	on, reach    bool
+	level, mirek int
+	color, fx    string
 }
 
 // press is what somebody does with a button or a knob.
@@ -71,7 +91,8 @@ const maxNews = 10
 func New(a Access) *Bridge {
 	now := time.Now()
 	return &Bridge{T: usual, access: a, known: map[string]Point{}, press: map[string]*press{}, news: map[string][]Change{},
-		away: map[string]time.Time{}, since: now, started: now}
+		away: map[string]time.Time{}, since: now, started: now,
+		want: map[string]*want{}, work: make(chan struct{}, 1), poked: make(chan struct{}, 1)}
 }
 
 // State is how the bridge and its devices are now.
@@ -81,6 +102,7 @@ type State struct {
 	Since   time.Time
 	Devices []Device
 	News    map[string][]Change
+	Lamps   []Lamp
 }
 
 // State returns a copy.
@@ -99,6 +121,9 @@ func (b *Bridge) State() State {
 	}
 	for id, n := range b.news {
 		s.News[id] = slices.Clone(n)
+	}
+	for _, l := range b.lamps {
+		s.Lamps = append(s.Lamps, b.now(l))
 	}
 	return s
 }
@@ -147,6 +172,15 @@ func (b *Bridge) Run(ctx context.Context) {
 	}
 	var sctx context.Context
 	client := access.client(nil)
+	b.mu.Lock()
+	b.client = client
+	b.mu.Unlock()
+	var sending sync.WaitGroup
+	defer sending.Wait()
+	ctx, end := context.WithCancel(ctx)
+	defer end()
+	sending.Add(1)
+	go func() { defer sending.Done(); b.send(ctx) }()
 	read := func() {
 		reading, late = true, nil
 		n, sctx, a, c := round, sctx, access, client
@@ -207,6 +241,8 @@ func (b *Bridge) Run(ctx context.Context) {
 					read()
 				}
 			}
+		case <-b.poked:
+			b.settle(false)
 		case m := <-in:
 			switch {
 			case m.search:
@@ -217,7 +253,7 @@ func (b *Bridge) Run(ctx context.Context) {
 						access.Host = f.Host
 						client = access.client(nil)
 						b.mu.Lock()
-						b.access = access
+						b.access, b.client = access, client
 						b.mu.Unlock()
 						if b.Moved != nil {
 							b.Moved(access)
@@ -260,6 +296,7 @@ func (b *Bridge) isUp() bool {
 func (b *Bridge) setUp(up bool, err error) {
 	if b.up != up {
 		b.up, b.since = up, time.Now()
+		poke(b.work)
 	}
 	b.err = err
 }
@@ -291,7 +328,7 @@ func (b *Bridge) takeAll(all []*resource, late []change) (alive bool) {
 		b.missed = 0
 	}
 	alive = b.missed < 2
-	b.home = h
+	b.home, b.stale = h, true
 	b.setUp(true, nil)
 	b.mu.Unlock()
 	b.settle(true)
@@ -303,6 +340,7 @@ func (b *Bridge) takeChanges(cs []change) {
 		b.mu.Lock()
 		if b.home != nil {
 			b.home.take(c)
+			b.stale = true
 		}
 		b.mu.Unlock()
 		if c.Type != "update" {
@@ -417,6 +455,13 @@ func (b *Bridge) tick(now time.Time) (next time.Time) {
 	for _, t := range b.away {
 		grace(t)
 	}
+	for id, w := range b.want {
+		if now.Before(w.until) {
+			soon(w.until)
+		} else {
+			delete(b.want, id)
+		}
+	}
 	b.mu.Unlock()
 	b.settle(false)
 	return next
@@ -428,9 +473,19 @@ func (b *Bridge) settle(always bool) {
 	b.mu.Lock()
 	now := time.Now()
 	changed := always
-	if b.home != nil {
-		b.devs = b.home.devices()
+	if b.home != nil && b.stale {
+		b.devs, b.lamps, b.stale = b.home.devices(), b.home.lamps(), false
 	}
+	looks := make(map[string]look, len(b.lamps))
+	for _, l := range b.lamps {
+		l = b.now(l)
+		k := look{l.On, l.Reachable, l.Level, l.Mirek, l.Color, l.Effect}
+		looks[l.ID] = k
+		old, had := b.looks[l.ID]
+		changed = changed || !had || old != k
+	}
+	changed = changed || len(looks) != len(b.looks)
+	b.looks = looks
 	gone := !b.up && now.Sub(b.since) >= b.T.Grace
 	changed, b.gone = changed || gone != b.gone, gone
 	known := make(map[string]Point, len(b.known))

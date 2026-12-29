@@ -28,6 +28,7 @@ const hueFile = "hue.json"
 type hueStore struct {
 	Bridge hue.Access `json:"bridge"`
 	Inputs []hueInput `json:"inputs"`
+	Lamps  []hueLamp  `json:"lamps,omitempty"`
 }
 
 // hueInput is an input of a function block that follows points of the bridge. It is on
@@ -47,6 +48,8 @@ type hueLink struct {
 	sent   map[int]engine.Value // what the inputs were set to
 	told   *time.Timer          // tells the web page soon
 	times  *hue.Times           // tests: shorter ones
+	taking bool                 // takeLamps is on its way
+	wire   hueWire
 }
 
 // startHue connects to the bridge, if one was paired.
@@ -98,6 +101,7 @@ func (a *App) runHue() {
 	h.bridge, h.sent = b, map[int]engine.Value{}
 	h.stop = func() { cancel(); <-done }
 	go func() { b.Run(ctx); close(done) }()
+	go a.wireLamps() // not with h.mu held
 }
 
 // stopHue ends the connection and gives its memory back. The inputs keep their state; see
@@ -122,7 +126,7 @@ func (a *App) saveHue(change func(*hueStore)) error {
 	h := &a.hue
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	s := hueStore{Bridge: h.store.Bridge, Inputs: slices.Clone(h.store.Inputs)}
+	s := hueStore{Bridge: h.store.Bridge, Inputs: slices.Clone(h.store.Inputs), Lamps: slices.Clone(h.store.Lamps)}
 	change(&s)
 	b, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
@@ -152,6 +156,15 @@ func (a *App) hueChanged() {
 		}
 		h.sent[in.To] = v
 		a.setHue(in.To, v)
+	}
+	if len(h.store.Lamps) > 0 && !h.taking {
+		h.taking = true
+		a.rt.Do(func() {
+			h.mu.Lock()
+			h.taking = false
+			h.mu.Unlock()
+			a.takeLamps(b)
+		})
 	}
 	if h.told == nil { // the page does not need every step
 		h.told = time.AfterFunc(200*time.Millisecond, func() {
@@ -240,6 +253,13 @@ func (a *App) hueDriven() map[int]bool {
 	if h.store.Bridge.Key != "" {
 		for _, in := range h.store.Inputs {
 			m[in.To] = true
+		}
+		for _, l := range h.store.Lamps {
+			for _, r := range a.proj.Resources {
+				if l.Mode == lampBlock && r.Block == l.From && r.Part == project.Inputs && r.Kind == "resource_light_level" {
+					m[r.ID] = true
+				}
+			}
 		}
 	}
 	return m
@@ -361,26 +381,52 @@ type hueView struct {
 	Devices []hue.Device            `json:"devices"`
 	News    map[string][]hue.Change `json:"news"`
 	Inputs  []hueInput              `json:"inputs"`
-	Targets []hueTarget             `json:"targets"`
+	Lamps   []hue.Lamp              `json:"lamps"`
+	Uses    []hueLamp               `json:"uses"`  // what the lamps are connected to
+	Names   map[int]hueTarget       `json:"names"` // of what is connected
 }
 
 func (a *App) hueView() any {
 	h := &a.hue
 	h.mu.Lock()
 	v := hueView{Paired: h.store.Bridge.Key != "", Name: h.store.Bridge.Name, Host: h.store.Bridge.Host,
-		Devices: []hue.Device{}, News: map[string][]hue.Change{}, Inputs: slices.Clone(h.store.Inputs), Targets: []hueTarget{}}
+		Devices: []hue.Device{}, News: map[string][]hue.Change{}, Inputs: slices.Clone(h.store.Inputs), Lamps: []hue.Lamp{},
+		Uses: slices.Clone(h.store.Lamps), Names: map[int]hueTarget{}}
 	b := h.bridge
 	h.mu.Unlock()
 	if v.Inputs == nil {
 		v.Inputs = []hueInput{}
 	}
+	if v.Uses == nil {
+		v.Uses = []hueLamp{}
+	}
 	if b == nil {
 		return v
 	}
 	s := b.State()
-	v.Up, v.Since, v.News, v.Targets = s.Up, s.Since, s.News, a.hueTargets()
+	v.Up, v.Since, v.News = s.Up, s.Since, s.News
 	if s.Devices != nil {
 		v.Devices = s.Devices
+	}
+	if s.Lamps != nil {
+		v.Lamps = s.Lamps
+	}
+	named := map[int]bool{}
+	for _, in := range v.Inputs {
+		named[in.To] = true
+	}
+	for _, l := range v.Uses {
+		named[l.From] = true
+	}
+	for _, r := range a.proj.Resources {
+		t := hueTarget{ID: r.ID, Room: strings.TrimSpace(r.Room), Block: strings.TrimSpace(r.Product), Name: strings.TrimSpace(r.Name)}
+		if named[r.ID] {
+			v.Names[r.ID] = t
+		}
+		if named[r.Block] && r.Block != 0 {
+			t.ID, t.Name, t.Block = r.Block, t.Block, ""
+			v.Names[r.Block] = t
+		}
 	}
 	if s.Err != nil {
 		v.Error, v.Text = "away", s.Err.Error()
@@ -400,9 +446,15 @@ func (a *App) hueDo(b []byte) error {
 		Host string   `json:"host"`
 		To   int      `json:"to"`
 		From []string `json:"from"`
+		Lamp string   `json:"lamp"`
+		On   *bool    `json:"on"`
+		Set  hueLamp  `json:"set"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
+	}
+	if r.Do == "switch" { // at once, whatever else is going on
+		return a.hueSwitch(r.Lamp, r.On, r.Set)
 	}
 	h := &a.hue
 	h.op.Lock()
@@ -423,7 +475,7 @@ func (a *App) hueDo(b []byte) error {
 		var gone []hueInput // they follow sensors of another bridge
 		if err := a.saveHue(func(s *hueStore) {
 			if s.Bridge.ID != ac.ID {
-				gone, s.Inputs = s.Inputs, nil
+				gone, s.Inputs, s.Lamps = s.Inputs, nil, nil
 			}
 			s.Bridge = ac
 		}); err != nil {
@@ -445,8 +497,17 @@ func (a *App) hueDo(b []byte) error {
 		h.mu.Lock()
 		h.store = hueStore{}
 		h.mu.Unlock()
+		a.wireLamps()
 	case "connect":
 		return a.hueConnect(r.To, r.From)
+	case "lamp":
+		if err := a.hueSetLamp(r.Set); err != nil {
+			return err
+		}
+	case "cut":
+		if err := a.hueCutLamp(r.To); err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("unknown request %q", r.Do)
 	}

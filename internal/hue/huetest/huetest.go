@@ -32,11 +32,14 @@ type Bridge struct {
 	Most    int // requests at the same time
 	ID      string
 	Clock   func() time.Time
+	puts    []Put
+	ramps   map[string]ramp
 }
 
 // New starts a bridge with one device of every kind.
 func New() *Bridge {
-	b := &Bridge{streams: map[chan string]bool{}, ID: "001788fffe000001", Clock: time.Now}
+	b := &Bridge{streams: map[chan string]bool{}, ID: "001788fffe000001", Clock: time.Now, ramps: map[string]ramp{}}
+	b.addLamps()
 	b.AddDevice("hall-sensor", "Hall sensor", "Hue motion sensor", "SML001", 80,
 		res("motion", "m1", "motion", b.motion(false)), res("temperature", "t1", "temperature", obj{"temperature": 20.5, "temperature_valid": true}),
 		res("light_level", "l1", "light", obj{"light_level": 10001, "light_level_valid": true}))
@@ -63,6 +66,7 @@ func New() *Bridge {
 	})
 	mux.HandleFunc("POST /api", b.pair)
 	mux.HandleFunc("GET /clip/v2/resource", b.keyed(b.read))
+	mux.HandleFunc("PUT /clip/v2/resource/{kind}/{id}", b.keyed(b.command))
 	mux.HandleFunc("GET /eventstream/clip/v2", b.keyed(b.stream))
 	b.Server = httptest.NewTLSServer(mux)
 	return b

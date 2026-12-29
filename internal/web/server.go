@@ -237,6 +237,8 @@ type Options struct {
 	HueFn     func() any
 	HueDoFn   func(body []byte) error
 	HueFindFn func(ctx context.Context) any
+	// HuePointsFn lists what of the project can be connected with it.
+	HuePointsFn func() any
 
 	// Driver manager (loadable kernel modules). All optional.
 	DriversFn             func() any                                // installed + loaded drivers (GET)
@@ -343,6 +345,7 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/matter", s.handleMatter)
 	mux.HandleFunc("/api/hue", s.handleHue)
 	mux.HandleFunc("GET /api/hue/find", s.handleHueFind)
+	mux.HandleFunc("GET /api/hue/points", func(w http.ResponseWriter, _ *http.Request) { jsonFromFn(w, s.opt.HuePointsFn) })
 	mux.HandleFunc("/api/drivers", s.handleDrivers)
 	mux.HandleFunc("/api/drivers/upload", s.handleDriverUpload)
 	mux.HandleFunc("/api/drivers/install", s.handleDriverInstall)

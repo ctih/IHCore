@@ -191,12 +191,12 @@ type Engine struct {
 	// e.g. the holiday flag).
 	dayHooks []func(*Engine)
 
-	scenes  map[int][]*sceneItem  // what a scene sets, by the scene resource's id
-	onScene map[int][]func(Value) // devices that remember the scene themselves, or dim
-	powerUp []Action              // programs that run once at the start
-	pending []func()              // follow-ups of the current wave (scene recalls)
-	depth   int                   // nesting of the current wave
-	dirty   bool                  // a value to be kept changed since TakeDirty
+	scenes  map[int][]*sceneItem   // what a scene sets, by the scene resource's id
+	onScene map[int][]*func(Value) // devices that remember the scene themselves, or dim
+	powerUp []Action               // programs that run once at the start
+	pending []func()               // follow-ups of the current wave (scene recalls)
+	depth   int                    // nesting of the current wave
+	dirty   bool                   // a value to be kept changed since TakeDirty
 }
 
 // maxDepth ends a wave that a project's logic keeps going round in circles.
@@ -217,7 +217,7 @@ func New() *Engine {
 		half:      50,
 		timers:    map[int]*Resource{},
 		scenes:    map[int][]*sceneItem{},
-		onScene:   map[int][]func(Value){},
+		onScene:   map[int][]*func(Value){},
 	}
 }
 
@@ -322,8 +322,34 @@ func (e *Engine) Request(id int, v Value) {
 }
 
 // OnScene calls fn when something is done with a scene (SceneRecall, SceneStore,
-// ...), for devices that remember it themselves or are dimmed with it.
-func (e *Engine) OnScene(id int, fn func(Value)) { e.onScene[id] = append(e.onScene[id], fn) }
+// ...), for devices that remember it themselves or are dimmed with it. The function it
+// returns ends that.
+func (e *Engine) OnScene(id int, fn func(Value)) (remove func()) {
+	e.onScene[id] = append(e.onScene[id], &fn)
+	return func() {
+		var rest []*func(Value) // a new list: the old one may be in use right now
+		for _, f := range e.onScene[id] {
+			if f != &fn {
+				rest = append(rest, f)
+			}
+		}
+		e.onScene[id] = rest
+	}
+}
+
+// TakeBack gives an output the state of a device that follows it without being a part of the
+// project, just as a hardware point hands its value back: the function that has the output
+// knows the state then, but runs no programs for it.
+func (e *Engine) TakeBack(id int, v Value) {
+	r := e.resources[id]
+	switch {
+	case r == nil || r.Kind == LightLevel && (v < 0 || v > 100):
+	case r.physical:
+		e.Request(id, v)
+	default:
+		r.set(e, v)
+	}
+}
 
 // SceneValue returns the value a scene gives an output, by the scene value's id.
 func (e *Engine) SceneValue(scene, id int) (Value, bool) {
@@ -467,7 +493,7 @@ func (r *Resource) handleEvents(e *Engine) {
 // runScene recalls or stores a scene, once the current wave is done.
 func (e *Engine) runScene(id int, v Value) {
 	for _, fn := range e.onScene[id] {
-		fn(v)
+		(*fn)(v)
 	}
 	items := e.scenes[id]
 	if len(items) == 0 {

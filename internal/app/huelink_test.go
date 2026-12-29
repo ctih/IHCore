@@ -49,7 +49,7 @@ func hueApp(t *testing.T, p *project.Project, dir string) *App {
 	mock := driver.NewMock()
 	a := Build(config.Default(), p, dir, filepath.Join(dir, "ihc.conf"), "test", mock, mock, nil, nil)
 	a.hue.times = &hue.Times{Grace: 300 * time.Millisecond, Read: time.Hour, Press: 20 * time.Millisecond, Hold: time.Second,
-		Turned: 50 * time.Millisecond, Retry: []time.Duration{20 * time.Millisecond}}
+		Turned: 50 * time.Millisecond, Dim: time.Second, Settle: 40 * time.Millisecond, Keep: 400 * time.Millisecond, Gap: 5 * time.Millisecond, Retry: []time.Duration{20 * time.Millisecond}}
 	return a
 }
 
@@ -105,9 +105,8 @@ func TestHue(t *testing.T) {
 		t.Errorf("without the button: %v", err)
 	}
 	r.pair()
-	v := r.a.hueView().(hueView)
 	got := ""
-	for _, x := range v.Targets {
+	for _, x := range r.a.huePoints().(huePoints).Inputs {
 		got += fmt.Sprintf("%x %s/%s/%s %s %v; ", x.ID, x.Room, x.Block, x.Name, x.Kind, x.Linked)
 	}
 	if want := "31 Bath/Light/Hue  false; 32 Bath/Light/PIR  true; 33 Bath/Light/Press  false; 34 Bath/Light/Temperature temperature false; "; got != want {

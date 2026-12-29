@@ -30,6 +30,9 @@ const (
 	Offline     = "offline"
 )
 
+// HomeStatusTopic is where Home Assistant itself says "online" and "offline".
+const HomeStatusTopic = "homeassistant/status"
+
 // StateTopic is where the bridge publishes a resource's current state.
 func StateTopic(id int) string { return fmt.Sprintf("ihc/%d/state", id) }
 

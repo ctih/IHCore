@@ -58,6 +58,9 @@ What is new in each version is on the
   contacts and sensors as what they are, with one device for each room. You choose what is
   sent; lights, fans and outlets are on from the start. Home Assistant needs nothing but an
   MQTT broker.
+- **Philips Hue** (new): motion sensors, buttons and contacts of a Hue Bridge drive the
+  function blocks of your project, directly over your network. Lamps are not controlled yet;
+  [more about it](docs/hue.md).
 - **Matter** (new, first version): add the controller to Apple Home, Google Home, Alexa or
   Home Assistant with a QR code, without a broker. Of these only Apple Home has been
   tried so far; [more about it](docs/matter.md).
@@ -87,6 +90,7 @@ only the standard library.
 | `configs/` | example settings |
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
 | [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
+| [`docs/hue.md`](docs/hue.md) | Philips Hue: what works, and what happens when something fails |
 | [`docs/matter.md`](docs/matter.md) | Matter: how it works, and how far it is |
 | [`docs/active.md`](docs/active.md) | how the active controllers are counted, and what is sent for it |
 | [`docs/updates.md`](docs/updates.md) | updates: how they work and how a version is released |

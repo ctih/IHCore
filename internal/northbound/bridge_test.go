@@ -50,7 +50,7 @@ func TestBridgeDiscoveryStateAndCommand(t *testing.T) {
 	}
 
 	// Subscribed to the command wildcard.
-	if len(pub.subs) != 1 || pub.subs[0] != ha.CommandWildcard {
+	if !slices.Contains(pub.subs, ha.CommandWildcard) {
 		t.Fatalf("subs = %v, want [%s]", pub.subs, ha.CommandWildcard)
 	}
 	// Discovery published for both, with friendly name.
@@ -195,14 +195,14 @@ func TestSelection(t *testing.T) {
 		{ID: 3, Kind: "dataline_output", Addr: 3, In: project.Product{ID: 0x220c}},
 		{ID: 4, Kind: "dataline_output", Addr: 4, Name: "Siren"},
 		{ID: 5, Kind: "dataline_input", Addr: 5},
-		{ID: 6, Kind: "resource_output"},
-	})
+		{ID: 6, Kind: "resource_output", Block: 9, Part: project.Outputs},
+	}, nil)
 	for name, c := range map[string]struct {
 		s    Selection
 		want []int
 	}{
 		"usual":   {Selection{}, []int{1, 2, 3}},
-		"choices": {Selection{Choice: map[int]bool{1: false, 5: true}}, []int{2, 3, 5}},
+		"choices": {Selection{Choice: map[int]bool{1: false, 5: true, 6: true}}, []int{2, 3, 5, 6}},
 		"all":     {Selection{All: true, Choice: map[int]bool{4: false}}, []int{1, 2, 3, 5}},
 	} {
 		var got []int
@@ -265,4 +265,79 @@ func TestMovesToRoom(t *testing.T) {
 	if got := configs("2"); !slices.Equal(got, []bool{true}) || len(saved) != 1 {
 		t.Errorf("again: %v, saved %d times", got, len(saved))
 	}
+}
+
+// Inputs and flags of function blocks can be switched, outputs only report. Home Assistant
+// gets none that was not chosen.
+func TestBlocks(t *testing.T) {
+	v := func(id int, kind, part, name string) project.Resource {
+		return project.Resource{ID: id, Kind: kind, Part: part, Block: 9, Product: "Light", Room: "Hall", Name: name}
+	}
+	rs := []project.Resource{v(1, "resource_input", project.Inputs, "Motion"), v(2, "resource_flag", project.Internal, "Holiday"),
+		v(3, "resource_output", project.Outputs, "Udgang"), v(4, "resource_timer", project.Settings, "Time"), v(5, "resource_input", project.Inputs, "Indgang"),
+		{ID: 6, Kind: "dataline_output", Room: "Hall", Name: "Light Motion", Addr: 1}}
+	eng := engine.BuildFromProject(&project.Project{Resources: rs})
+	pub := newFakePub()
+	var saved map[int]string
+	opt := Options{Prefix: "h", Select: Selection{All: true, Choice: map[int]bool{1: true, 2: true, 3: true}}, Known: map[int]string{5: "x"},
+		Save: func(m map[int]string) { saved = m }}
+	b := New(eng, rs, pub, func(fn func()) { fn() }, opt)
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	config := func(what string) string { return pub.pubs["h/"+what+"/config"] }
+	for what, name := range map[string]string{"switch/ihc_1": "Light Motion 2", "switch/ihc_2": "Light Holiday", "binary_sensor/ihc_3": "Light Udgang", "light/ihc_6": "Light Motion"} {
+		if !strings.Contains(config(what), `"name":"`+name+`"`) {
+			t.Errorf("%s: %q", what, config(what))
+		}
+	}
+	if c, ok := pub.pubs["h/switch/ihc_5/config"]; !ok || c != "" || saved[5] != "" || saved[1] == "" {
+		t.Errorf("not taken away: %v %v", ok, saved)
+	}
+	if !slices.Contains(pub.subs, ha.HomeStatusTopic) {
+		t.Error("does not listen to Home Assistant's state")
+	}
+	value := func(what string, want ...engine.Value) {
+		t.Helper()
+		for i, w := range want {
+			if got := eng.Get(i + 1).Value(); got != w {
+				t.Errorf("%s: %d is %d, want %d", what, i+1, got, w)
+			}
+		}
+	}
+	on := func(ids ...int) {
+		for _, id := range ids {
+			b.HandleCommand(ha.CommandTopic(id), []byte("ON"))
+		}
+	}
+	on(1, 2, 3, 5)
+	value("switched on", 1, 1, 0, 0, 0)
+	b.HandleCommand(ha.HomeStatusTopic, []byte("online"))
+	value("Home Assistant started", 1, 1)
+	b.HandleCommand(ha.HomeStatusTopic, []byte("offline"))
+	value("Home Assistant stopped", 0, 1)
+	eng.Request(1, engine.On) // not by Home Assistant
+	b.HandleCommand(ha.HomeStatusTopic, []byte("offline"))
+	value("on by itself", 1, 1)
+
+	b.SetDriven(map[int]bool{1: true})
+	if config("switch/ihc_1") != "" || config("binary_sensor/ihc_1") == "" {
+		t.Error("still a switch")
+	}
+	b.HandleCommand(ha.CommandTopic(1), []byte("OFF"))
+	value("driven", 1)
+	b.SetDriven(nil)
+	if config("switch/ihc_1") == "" || config("binary_sensor/ihc_1") != "" {
+		t.Error("still a sensor")
+	}
+
+	on(1)
+	b.SetSelection(Selection{All: true, Choice: map[int]bool{5: true}})
+	value("not chosen any more", 0, 1)
+	if config("switch/ihc_1") != "" || config("switch/ihc_5") == "" || saved[5] == "" {
+		t.Errorf("selection: %v", saved)
+	}
+	on(5)
+	b.Stop()
+	value("stopped", 0, 1, 0, 0, 0)
 }

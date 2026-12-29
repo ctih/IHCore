@@ -3,6 +3,21 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.8.0
+
+- Philips Hue: motion sensors, buttons, the rotary knob and contacts of a Hue Bridge can
+  drive the function blocks of your IHC project. The controller listens to the bridge
+  itself, so it works without Home Assistant. Set it up under Integrations. Lamps follow in
+  a later version.
+- Motion lasts until the bridge says that it is over, also after a restart of the
+  controller. If the bridge cannot be reached for 2 minutes, motion counts as over.
+- Home Assistant can get inputs, outputs and flags of function blocks: "Add from function
+  blocks" on the Home Assistant page. None is sent unless you choose it. Inputs that Home
+  Assistant has switched on go off when it shuts down.
+- A new menu that stays at the top of the page, with a menu button on phones. Philips Hue,
+  Home Assistant and Matter each have their own page under Integrations. Notices, such as a
+  new version, are behind the bell.
+
 ## 0.7.0
 
 - Home Assistant over MQTT: everything in a room is now together in one device with the

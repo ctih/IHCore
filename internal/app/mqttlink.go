@@ -174,7 +174,7 @@ func (a *App) connectMQTT() error {
 	if fresh {
 		link = &mqttLink{}
 		nb = northbound.New(a.rt.Eng, a.homeResources(), link, a.rt.Loop.Submit, northbound.Options{
-			Prefix: prefix, Device: devName, Version: a.version, Select: sel, Known: a.loadAnnounced(), Save: a.saveAnnounced})
+			Prefix: prefix, Device: devName, Version: a.version, Select: sel, Known: a.loadAnnounced(), Save: a.saveAnnounced, Driven: a.hueDriven()})
 	}
 	link.set(c)
 	c.OnMessage = nb.HandleCommand

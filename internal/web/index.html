@@ -419,6 +419,34 @@
   .minitwin .mled.flash{animation:miniflash .5s ease-out 1}
   @keyframes minihb{0%,100%{opacity:.3}7%{opacity:1}15%{opacity:.45}23%{opacity:1}38%{opacity:.3}}
   @keyframes miniflash{0%{opacity:1}100%{opacity:.22}}
+  /* Philips Hue */
+  .hue-dev{border-top:1px solid var(--line);padding:9px 12px}
+  .hue-dev:first-child,.ha-room+.hue-dev{border-top:none}
+  .hue-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .hue-h small,.hue-p small{color:var(--muted);font-size:12px}
+  .hue-p{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;padding:6px 0 0 12px;font-size:13px}
+  .hue-p button,.hue-in button{padding:3px 10px;font-size:12px}
+  .hue-p button{margin-left:auto}
+  .hue-to{flex-basis:100%;color:var(--muted);font-size:12px}
+  .hue-news{flex-basis:100%;font-size:12px;color:var(--muted)}
+  .hue-news summary{cursor:pointer;width:max-content}
+  .hue-news ul{margin:4px 0 0;padding-left:18px;columns:14em}
+  .hue-in{display:flex;align-items:center;gap:8px 10px;padding:9px 0;border-top:1px solid var(--line)}
+  .hue-in:first-child{border-top:none}
+  .hue-in>div{flex:1;min-width:0}
+  .hue-in small{display:block;color:var(--muted);font-size:12px}
+  .hue-list{max-height:none}
+  dialog{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg)}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  dialog h2{margin:0 0 12px;font-size:16px}
+  dialog h3{margin:14px 0 4px;font-size:13.5px}
+  dialog .hint{margin:0 0 6px}
+  dialog input[type=text]{width:100%}
+  dialog .ha-list{max-height:min(230px,32dvh);margin-top:6px}
+  dialog label.ha-row{cursor:pointer;color:var(--fg)}
+  dialog label.ha-row small{display:block;color:var(--muted);font-size:12px}
+  dialog label.ha-row .pill{margin-left:auto;flex:none}
+  dialog .actions{margin-top:14px}
   @media (prefers-reduced-motion: reduce){*{transition:none !important}
     .twin .led.blink,.twin .led.fast,.twin .led.heartbeat,.twin .led.flash,
     .minitwin .mled.blink,.minitwin .mled.fast,.minitwin .mled.heartbeat,.minitwin .mled.flash{animation:none}}
@@ -679,6 +707,50 @@
     <div class="body"><div class="integ" id="integ"></div></div>
   </section>
 
+  <!-- PHILIPS HUE -->
+  <section class="card" data-tab="hue">
+    <h2>Philips Hue</h2>
+    <div class="body">
+      <div class="netline" id="hue_state" role="status" hidden></div>
+      <div class="msg warn" id="hue_low" style="margin-bottom:10px" hidden></div>
+      <div id="hue_setup" hidden>
+        <p class="hint" data-i18n="hue_note" style="margin-top:0">Motion sensors, buttons and contacts of a Hue Bridge can drive the function blocks of your IHC project. The controller listens to the bridge itself, over your own network.</p>
+        <div class="actions"><button id="hue_find" data-i18n="hue_find">Find the bridge</button></div>
+        <div id="hue_found" role="status"></div>
+        <form class="frow" id="hue_form" style="margin-top:12px"><label for="hue_host" data-i18n="hue_host">Or type its address</label>
+          <span class="actions" style="margin:0"><input type="text" id="hue_host" placeholder="192.168.1.20" autocomplete="off" style="flex:1;min-width:140px"><button class="sec" data-i18n="hue_go">Connect</button></span></form>
+      </div>
+      <div class="note" id="hue_wait" hidden><p role="status" data-i18n="hue_press">Press the round button on the Hue Bridge now.</p><p class="hint" id="hue_left" style="margin:0"></p><div class="actions"><button class="sec" id="hue_stop" data-i18n="cancel">Cancel</button></div></div>
+      <div class="actions"><button id="hue_again" data-i18n="hue_again" hidden>Connect again</button><button class="danger" id="hue_del" data-i18n="hue_del" hidden>Remove the connection</button><span class="msg" id="hue_msg" role="status"></span></div>
+    </div>
+  </section>
+  <section class="card" data-tab="" id="hue_in_card" hidden>
+    <h2 data-i18n="hue_in_h">What Hue controls in IHC</h2>
+    <div class="body">
+      <p class="hint" data-i18n="hue_in_note" style="margin-top:0">An input of a function block is ON while any of its sensors or buttons is. Give a Hue switch that you use here no job in the Hue app, or both act on it.</p>
+      <div id="hue_inputs"></div>
+      <div class="actions"><button id="hue_new" data-i18n="hue_new">Connect an input</button></div>
+    </div>
+  </section>
+  <section class="card" data-tab="" id="hue_dev_card" hidden>
+    <h2 data-i18n="hue_dev_h">Sensors and buttons on the bridge</h2>
+    <div class="body">
+      <div class="proj-tools" style="margin-top:0"><input id="hue_filter" type="text" data-i18n-ph="hue_filter_ph" placeholder="Filter by name or room…"></div>
+      <div id="hue_devs" class="ha-list hue-list"></div>
+    </div>
+  </section>
+  <dialog id="hue_dlg" aria-labelledby="hue_dlg_h">
+    <h2 id="hue_dlg_h" data-i18n="hue_new">Connect an input</h2>
+    <h3 id="hue_l1" data-i18n="hue_pick_to">Input of a function block</h3>
+    <input type="text" id="hue_q" data-i18n-ph="hue_pick_ph" placeholder="Search by room, block or input…">
+    <div id="hue_to" class="ha-list" role="radiogroup" aria-labelledby="hue_l1"></div>
+    <p class="msg warn" id="hue_linked" data-i18n="hue_linked" style="margin:8px 0 0" hidden>The project drives this input too. The one that changed last wins, so it can go off while a Hue sensor is still on. Better choose an input without a link.</p>
+    <h3 id="hue_l2" data-i18n="hue_pick_from">Follows</h3>
+    <p class="hint" data-i18n="hue_pick_tip">Press a button or walk past a sensor to see here which one it is.</p>
+    <div id="hue_from" class="ha-list" role="group" aria-labelledby="hue_l2"></div>
+    <div class="actions"><button id="hue_save" data-i18n="save">Save</button><button class="sec" id="hue_close" data-i18n="cancel">Cancel</button><span class="msg err" id="hue_dmsg" role="alert"></span></div>
+  </dialog>
+
   <!-- HOME ASSISTANT / MQTT -->
   <section class="card" data-tab="ha">
     <h2 data-i18n="homeassistant">Home Assistant (MQTT)</h2>
@@ -700,6 +772,7 @@
           <div class="hint" data-i18n="ha_expose_note">Lights, fans and outlets are sent to Home Assistant from the start. Turn on what else you need. Changes apply immediately. Each room is one device there. Rooms can be renamed on the Project page.</div>
           <div class="proj-tools">
             <input id="ha_filter" type="text" data-i18n-ph="ctl_filter_ph" placeholder="Filter by name or address…">
+            <button class="sec" id="hb_open" data-i18n="hb_open">Add from function blocks…</button>
             <button class="sec" id="ha_usual" data-i18n="ha_usual" hidden>Only lights, fans and outlets</button>
             <span class="msg" id="ha_msg"></span>
           </div>
@@ -708,6 +781,14 @@
       </details>
     </div>
   </section>
+
+  <dialog id="hb_dlg" aria-labelledby="hb_h">
+    <h2 id="hb_h" data-i18n="hb_h">Function blocks in Home Assistant</h2>
+    <p class="hint" data-i18n="hb_note">Inputs and flags become switches, outputs become sensors. Changes apply immediately. Inputs that Home Assistant has switched on go off when it shuts down.</p>
+    <input type="text" id="hb_q" data-i18n-ph="hue_pick_ph" placeholder="Search by room, block or input…">
+    <div id="hb_list" class="ha-list" style="max-height:55dvh"></div>
+    <div class="actions"><button id="hb_close" data-i18n="hb_close">Close</button><span class="msg" id="hb_msg" role="status"></span></div>
+  </dialog>
 
   <!-- MATTER -->
   <section class="card" data-tab="matter" id="mtcard">
@@ -974,6 +1055,24 @@ const I18N = {
     in_on:'Connected',in_off:'Off',in_wait:'Not connected',in_run:'On',in_open:'Open',in_setup:'Set up',
     in_ha:'Lamps, buttons and sensors in Home Assistant, over an MQTT broker.',in_matter:'Apple Home, Google Home, Alexa and others, directly and without a broker.',
     in_sent:'Devices sent: %n',in_apps:'Apps: %a · Devices offered: %n',in_apps0:'Not added to any app yet',
+    hb_open:'Add from function blocks…',hb_h:'Function blocks in Home Assistant',hb_note:'Inputs and flags become switches, outputs become sensors. Changes apply immediately. Inputs that Home Assistant has switched on go off when it shuts down.',
+    hb_input:'input',hb_output:'output',hb_flag:'flag',hb_hue:'follows Hue, sensor only',hb_close:'Close',hb_none:'Nothing fits.',
+    pg_hue:'Philips Hue',in_hue:'Motion sensors, buttons and contacts from a Hue Bridge in the IHC logic.',in_huen:'Devices: %d · Inputs connected: %n',
+    hue_note:'Motion sensors, buttons and contacts of a Hue Bridge can drive the function blocks of your IHC project. The controller listens to the bridge itself, over your own network.',
+    hue_find:'Find the bridge',hue_finding:'Searching…',hue_notfound:'No bridge was found. Type its address: the Hue app shows it in the settings of the bridge.',hue_host:'Or type its address',hue_go:'Connect',
+    hue_press:'Press the round button on the Hue Bridge now.',hue_left:'Waiting for the button, %s seconds left.',hue_late:'The button was not pressed in time. Try again.',
+    hue_again:'Connect again',hue_del:'Remove the connection',hue_del_q:'Remove the connection to the Hue Bridge? The inputs that follow it go off and must be connected again afterwards.',hue_deleted:'The connection was removed. You can also delete it in the Hue app.',
+    hue_up:'Connected to %n (%h).',hue_first:'Connecting to %n (%h)…',hue_away:'%n (%h) does not answer. It is tried again by itself.',hue_awaysince:'Out of reach since %t. After 2 minutes motion counts as over.',
+    hue_e_key:'%n does not accept this controller any more. Connect again.',hue_e_other:'Another device answers at %h, or the bridge has a new certificate. If you replaced or reset the bridge, connect again.',
+    hue_e_old:'This bridge is too old: it does not have the interface that is needed.',hue_e_none:'No Hue Bridge answers at this address.',
+    hue_lowbat:'Low battery: ',hue_bat:'Battery',hue_batlow:'Low battery',hue_noreach:'Out of reach',hue_area:'Motion area',
+    hue_in_h:'What Hue controls in IHC',hue_in_note:'An input of a function block is ON while any of its sensors or buttons is. Give a Hue switch that you use here no job in the Hue app, or both act on it.',
+    hue_new:'Connect an input',hue_none:'Nothing is connected yet.',hue_by:'Follows:',hue_gone:'a sensor that is no longer on the bridge',hue_gone_in:'An input that is no longer in the project',hue_edit:'Change…',hue_rm:'Remove',hue_rm_q:'Shall this input stop following Hue? It goes off.',
+    hue_dev_h:'Sensors and buttons on the bridge',hue_filter_ph:'Filter by name or room…',hue_nodev:'No sensors or buttons.',hue_use:'Use in IHC…',hue_news:'Last changes',hue_nonews:'None since the controller started.',hue_since:'since',hue_at:'measured',hue_novalue:'No value',
+    hue_pick_to:'Input of a function block',hue_pick_ph:'Search by room, block or input…',hue_pick_from:'Follows',hue_pick_tip:'Press a button or walk past a sensor to see here which one it is.',
+    hue_haslink:'linked',hue_linked:'The project drives this input too. The one that changed last wins, so it can go off while a Hue sensor is still on. Better choose an input without a link.',hue_noinput:'No input fits.',hue_nofit:'No sensor fits this input.',hue_nofrom:'Choose at least one sensor or button.',hue_ison:'ON',hue_isoff:'OFF',
+    hue_k_motion:'Motion',hue_k_button:'Button',hue_k_turn1:'Turned up',hue_k_turn2:'Turned down',hue_k_contact:'Contact',hue_k_tamper:'Tampering',hue_k_temperature:'Temperature',hue_k_light:'Light level',
+    hue_on_motion:'Motion',hue_off_motion:'No motion',hue_on_button:'Pressed',hue_off_button:'Released',hue_on_turn:'Turning',hue_off_turn:'Still',hue_on_contact:'Open',hue_off_contact:'Closed',hue_on_tamper:'Tampered with',hue_off_tamper:'OK',
     ha_up:'Connected to the broker.',ha_down:'Not connected: the broker does not answer, or it refuses the login. It is tried again by itself.',
     up_newin:'New in this version',up_isnew:'{{BRAND}} was updated to version %v.',up_news:'See what is new',note_ok:'OK',in_err:'Error',note_restart:'The project was changed. The change is used after a restart.',
     control_title:'Lights & outlets',control_hint:'Live state of every output. Click a switch to turn a light or outlet on or off.',
@@ -1214,6 +1313,24 @@ const I18N = {
     in_on:'Forbundet',in_off:'Fra',in_wait:'Ikke forbundet',in_run:'Til',in_open:'Åbn',in_setup:'Sæt op',
     in_ha:'Lamper, tryk og sensorer i Home Assistant via en MQTT-broker.',in_matter:'Apple Home, Google Home, Alexa og andre, direkte og uden broker.',
     in_sent:'Enheder, der sendes: %n',in_apps:'Apps: %a · Enheder, der tilbydes: %n',in_apps0:'Ikke føjet til en app endnu',
+    hb_open:'Tilføj fra funktionsblokke…',hb_h:'Funktionsblokke i Home Assistant',hb_note:'Indgange og flag bliver til afbrydere, udgange bliver til sensorer. Ændringer træder i kraft med det samme. Indgange, som Home Assistant har slået til, går fra, når det lukkes ned.',
+    hb_input:'indgang',hb_output:'udgang',hb_flag:'flag',hb_hue:'følger Hue, kun sensor',hb_close:'Luk',hb_none:'Intet passer.',
+    pg_hue:'Philips Hue',in_hue:'Bevægelsessensorer, tryk og kontakter fra en Hue Bridge i IHC-logikken.',in_huen:'Enheder: %d · Forbundne indgange: %n',
+    hue_note:'Bevægelsessensorer, tryk og kontakter fra en Hue Bridge kan styre funktionsblokkene i dit IHC-projekt. Controlleren lytter selv til broen på dit eget netværk.',
+    hue_find:'Find broen',hue_finding:'Søger…',hue_notfound:'Der blev ikke fundet nogen bro. Skriv dens adresse: Hue-appen viser den under broens indstillinger.',hue_host:'Eller skriv dens adresse',hue_go:'Forbind',
+    hue_press:'Tryk nu på den runde knap på Hue Bridge.',hue_left:'Venter på knappen, %s sekunder tilbage.',hue_late:'Der blev ikke trykket på knappen i tide. Prøv igen.',
+    hue_again:'Forbind igen',hue_del:'Fjern forbindelsen',hue_del_q:'Skal forbindelsen til Hue Bridge fjernes? De indgange, der følger den, går fra og skal forbindes igen bagefter.',hue_deleted:'Forbindelsen er fjernet. Du kan også slette den i Hue-appen.',
+    hue_up:'Forbundet til %n (%h).',hue_first:'Forbinder til %n (%h)…',hue_away:'%n (%h) svarer ikke. Der prøves igen af sig selv.',hue_awaysince:'Uden forbindelse siden %t. Efter 2 minutter regnes bevægelse som slut.',
+    hue_e_key:'%n accepterer ikke længere denne controller. Forbind igen.',hue_e_other:'En anden enhed svarer på %h, eller broen har fået et nyt certifikat. Forbind igen, hvis du har udskiftet eller nulstillet broen.',
+    hue_e_old:'Denne bro er for gammel: den har ikke den nødvendige grænseflade.',hue_e_none:'Der svarer ingen Hue Bridge på denne adresse.',
+    hue_lowbat:'Lavt batteri: ',hue_bat:'Batteri',hue_batlow:'Lavt batteri',hue_noreach:'Uden forbindelse',hue_area:'Bevægelsesområde',
+    hue_in_h:'Det styrer Hue i IHC',hue_in_note:'En indgang på en funktionsblok er TIL, så længe en af dens sensorer eller tryk er det. Lad en Hue-kontakt, som du bruger her, være uden opgave i Hue-appen, ellers reagerer begge på den.',
+    hue_new:'Forbind en indgang',hue_none:'Intet er forbundet endnu.',hue_by:'Følger:',hue_gone:'en sensor, der ikke længere er på broen',hue_gone_in:'En indgang, der ikke længere er i projektet',hue_edit:'Ret…',hue_rm:'Fjern',hue_rm_q:'Skal denne indgang holde op med at følge Hue? Den går fra.',
+    hue_dev_h:'Sensorer og tryk på broen',hue_filter_ph:'Filtrér på navn eller rum…',hue_nodev:'Ingen sensorer eller tryk.',hue_use:'Brug i IHC…',hue_news:'Seneste ændringer',hue_nonews:'Ingen, siden controlleren startede.',hue_since:'siden',hue_at:'målt',hue_novalue:'Ingen værdi',
+    hue_pick_to:'Indgang på en funktionsblok',hue_pick_ph:'Søg på rum, blok eller indgang…',hue_pick_from:'Følger',hue_pick_tip:'Tryk på en knap, eller gå forbi en sensor, så ser du her, hvilken det er.',
+    hue_haslink:'forbundet',hue_linked:'Projektet styrer også denne indgang. Den, der ændrede sig sidst, vinder, så indgangen kan gå fra, mens en Hue-sensor stadig er til. Vælg hellere en indgang uden forbindelse.',hue_noinput:'Ingen indgang passer.',hue_nofit:'Ingen sensor passer til denne indgang.',hue_nofrom:'Vælg mindst én sensor eller ét tryk.',hue_ison:'TIL',hue_isoff:'FRA',
+    hue_k_motion:'Bevægelse',hue_k_button:'Tryk',hue_k_turn1:'Drejet op',hue_k_turn2:'Drejet ned',hue_k_contact:'Kontakt',hue_k_tamper:'Sabotage',hue_k_temperature:'Temperatur',hue_k_light:'Lysniveau',
+    hue_on_motion:'Bevægelse',hue_off_motion:'Ingen bevægelse',hue_on_button:'Trykket',hue_off_button:'Sluppet',hue_on_turn:'Drejes',hue_off_turn:'Stille',hue_on_contact:'Åben',hue_off_contact:'Lukket',hue_on_tamper:'Pillet ved',hue_off_tamper:'OK',
     ha_up:'Forbundet til brokeren.',ha_down:'Ikke forbundet: brokeren svarer ikke, eller den afviser login. Der prøves igen af sig selv.',
     up_newin:'Nyt i denne version',up_isnew:'{{BRAND}} er opdateret til version %v.',up_news:'Se hvad der er nyt',note_ok:'OK',in_err:'Fejl',note_restart:'Projektet er ændret. Ændringen bruges efter en genstart.',
     control_title:'Lys & stikkontakter',control_hint:'Live status for hver udgang. Klik på en kontakt for at tænde eller slukke et lys eller en stikkontakt.',
@@ -1463,13 +1580,14 @@ function applyLang(){
   if (typeof drvData !== 'undefined' && drvData) renderDrivers();
   if (typeof upData !== 'undefined' && upData) showUpdate(upData);
   if (typeof mtData !== 'undefined' && mtData) renderMatter();
+  if (typeof hueData !== 'undefined' && hueData) renderHue();
   if (TAB==='integrations') drawInteg();
 }
 
 /* ---------- menu ---------- */
 // Areas and their pages. The address of a page is #/name; a section is on the page that
 // its data-tab names. The first page of an area opens with the area.
-const AREAS=[['overview','dashboard'],['control','control'],['project','project','wireless','wired'],['integrations','integrations','ha','matter'],
+const AREAS=[['overview','dashboard'],['control','control'],['project','project','wireless','wired'],['integrations','integrations','hue','ha','matter'],
   ['system','network','updates','time','access','leds','drivers','logs']];
 const ICON={
   overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -1478,6 +1596,7 @@ const ICON={
   wireless:'<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>',
   wired:'<path d="M4 7h7a4 4 0 0 1 4 4v2a4 4 0 0 0 4 4h1M17 14l3 3-3 3"/><circle cx="4" cy="7" r="1"/>',
   integrations:'<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/>',
+  hue:'<path d="M4 13a8 8 0 0 1 16 0z"/><path d="M12 2v3M8 17v2M12 17v4M16 17v2"/>',
   ha:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>',
   matter:'<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M12 7v6M12 13l-5.5 3.7M12 13l5.5 3.7"/>',
   system:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',
@@ -1518,7 +1637,8 @@ function showTab(name){
   if(name==='network') loadAdapters();
   if(name==='project') loadProject();
   if(name==='control') loadOutputs();
-  if(name==='integrations'){ loadHAEntities(); loadMatter(); }
+  if(name==='integrations'){ loadHue(); loadHAEntities(); loadMatter(); }
+  if(name==='hue') loadHue();
   if(name==='ha') loadHAEntities();
   if(name==='matter') loadMatter();
   if(name==='drivers') loadDrivers();
@@ -1563,10 +1683,11 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-go],[data
 
 /* ---------- integrations at a glance ---------- */
 function drawInteg(){
-  const h=haData, m=mtData, n=(k,c)=>t(k).replace('%n',c);
+  const h=haData, m=mtData, u=hueData, n=(k,c)=>t(k).replace('%n',c);
   const card=(page,name,text,state,pill,count,set)=>`<div><h3>${icon(page)}${name}<span class="pill ${pill}">${t(state)}</span></h3><p>${t(text)}</p>`
     +`<div class="n">${count}</div><button class="${set?'':'sec'}" data-go="${page}" aria-label="${t(set?'in_setup':'in_open')}: ${name}">${t(set?'in_setup':'in_open')}</button></div>`;
   let html='';
+  if(u) html+=card('hue','Philips Hue','in_hue',!u.paired?'in_off':u.up?'in_on':'in_wait',!u.paired?'unknown':u.up?'ok':'low',u.paired?n('in_huen',u.inputs.length).replace('%d',u.devices.length):'',!u.paired);
   if(h) html+=card('ha','Home Assistant','in_ha',!h.mqtt?'in_off':h.connected?'in_on':'in_wait',!h.mqtt?'unknown':h.connected?'ok':'low',h.mqtt?n('in_sent',h.exposed||0):'',!h.mqtt);
   if(m){ const apps=(m.apps||[]).length, dev=(m.devices||[]).filter(x=>x.offered).length;
     html+=card('matter','Matter','in_matter',m.error?'in_err':m.enabled?'in_run':'in_off',m.error?'low':m.enabled?'ok':'unknown',
@@ -2136,6 +2257,28 @@ $('ha_usual').addEventListener('click',()=>{
   if(confirm(t('ha_usual_q').replace('%n',n))) haPost('api/ha/usual',{});
 });
 $('ha_filter').addEventListener('input', renderHAList);
+let hbData=[];
+function renderHB(){
+  let block=null; const q=$('hb_q').value;
+  $('hb_list').innerHTML=hbData.filter(x=>hueFits(hueWhere(x)+' '+x.name,q)).map(x=>{ const w=hueWhere(x), head=w===block?'':`<div class="ha-room"><b>${esc(w)}</b></div>`; block=w;
+    return head+`<label class="ha-row"><input type="checkbox" data-hb="${x.id}"${x.exposed?' checked':''}><span><span class="rn">${esc(x.name)||t('proj_unnamed')}</span><small>${t('hb_'+x.part)}${x.hue?' · '+t('hb_hue'):''}</small></span>`
+      +(x.linked&&!x.hue?`<span class="pill unknown">${t('hue_haslink')}</span>`:'')+`</label>`; }).join('')||`<div class="wl-feed-empty" style="padding:12px">${t('hb_none')}</div>`;
+}
+$('hb_open').addEventListener('click',async()=>{
+  try{ hbData=await getJSON('api/ha/blocks'); }catch(e){ $('ha_msg').textContent=t('failed')+e.message; return; }
+  $('hb_q').value=''; $('hb_msg').textContent=''; renderHB(); $('hb_dlg').showModal();
+});
+$('hb_q').addEventListener('input',renderHB);
+$('hb_close').addEventListener('click',()=>$('hb_dlg').close());
+$('hb_dlg').addEventListener('close',loadHAEntities);
+$('hb_list').addEventListener('change',async e=>{ const id=Number(e.target.dataset.hb), expose=e.target.checked;
+  $('hb_msg').className='msg'; $('hb_msg').textContent=t('saving');
+  try{
+    const r=await fetch('api/ha/expose',{method:'POST',headers:JH,body:JSON.stringify({id,expose})});
+    if(!r.ok) throw new Error(await r.text());
+    hbData.find(x=>x.id===id).exposed=expose; $('hb_msg').textContent=t('saved');
+  }catch(err){ e.target.checked=!expose; $('hb_msg').className='msg err'; $('hb_msg').textContent=t('failed')+err.message; }
+});
 $('ha_expose_box').addEventListener('toggle', ()=>{ if($('ha_expose_box').open && !haData) loadHAEntities(); });
 $('ha_list').addEventListener('change', async e=>{
   const cb=e.target.closest('input[data-ha]'); if(!cb) return;
@@ -2149,6 +2292,159 @@ $('ha_list').addEventListener('change', async e=>{
     haData.exposed=(haData.entities||[]).filter(x=>x.exposed).length;
     haCount(); $('ha_msg').textContent=t('saved');
   }catch(err){ cb.checked=!expose; if(row) row.classList.toggle('off',expose); $('ha_msg').textContent=String(err.message||err); }
+});
+
+/* ---------- Philips Hue ---------- */
+let hueData=null, hueBusy=false, hueMore=false, hueWait=null, hueEdit=null;
+async function loadHue(){
+  if(hueBusy){ hueMore=true; return; } // one at a time, the newest state last
+  hueBusy=true;
+  try{ hueData=await getJSON('api/hue'); renderHue(); if(TAB==='integrations') drawInteg(); }catch(e){}
+  hueBusy=false; if(hueMore){ hueMore=false; loadHue(); }
+}
+async function huePost(body){
+  const r=await fetch('api/hue',{method:'POST',headers:JH,body:JSON.stringify(body)});
+  if(!r.ok) throw new Error((await r.text()).trim());
+}
+const hueErr=m=>(I18N.en['hue_e_'+m]?t('hue_e_'+m):t('failed')+m);
+function hueSay(text,err){ $('hue_msg').className='msg'+(err?' err':''); $('hue_msg').textContent=text; }
+const hueDevs=()=>hueData&&hueData.devices||[];
+const huePoint=id=>{ for(const d of hueDevs()) for(const p of d.points) if(p.id===id) return {d,p}; };
+const hueKind=p=>p.kind==='temperature'||p.kind==='light'?p.kind:''; // what an input must take
+const hueName=(d,p)=>p.kind==='button'?(d.points.filter(x=>x.kind==='button').length>1?t('hue_k_button')+' '+p.number:t('hue_k_button')):t('hue_k_'+p.kind+(p.kind==='turn'?p.number:''));
+const hueWhen=ts=>{ const x=new Date(ts), o={hour:'2-digit',minute:'2-digit',second:'2-digit'};
+  return x.toDateString()===new Date().toDateString()?x.toLocaleTimeString(locale(),o):x.toLocaleString(locale(),{day:'numeric',month:'short',...o}); };
+function huePill(d,p){
+  if(!d.reachable||!p.valid) return `<span class="pill unknown">${t('hue_novalue')}</span>`;
+  if(p.kind==='temperature') return `<span class="pill unknown">${((p.value||0)/100).toLocaleString(locale(),{maximumFractionDigits:1})} °C</span>`;
+  if(p.kind==='light') return `<span class="pill unknown">${p.value||0} lux</span>`;
+  return `<span class="pill ${p.on?(p.kind==='tamper'?'low':'ok'):'unknown'}">${t('hue_'+(p.on?'on_':'off_')+p.kind)}</span>`;
+}
+const hueFits=(name,words)=>plain(words).split(/\s+/).every(w=>plain(name).includes(w));
+const hueTarget=id=>(hueData.targets||[]).find(x=>x.id===id);
+const hueWhere=x=>[x.room,x.block].filter(Boolean).join(' · ');
+// put replaces the contents only when they changed, so that nothing jumps or loses the focus.
+function put(el,html){ if(el._h!==html){ el._h=html; el.innerHTML=html; } }
+function renderHue(){
+  const h=hueData; if(!h) return;
+  const bad=h.error==='key'||h.error==='other';
+  for(const id of ['hue_in_card','hue_dev_card']){ $(id).dataset.tab=h.paired?'hue':''; $(id).hidden=!h.paired||TAB!=='hue'; }
+  $('hue_setup').hidden=h.paired||!!hueWait; $('hue_wait').hidden=!hueWait;
+  $('hue_del').hidden=!h.paired||!!hueWait; $('hue_again').hidden=!h.paired||!bad||!!hueWait;
+  $('hue_state').hidden=!h.paired;
+  $('hue_state').textContent=!h.paired?'':(h.up?t('hue_up'):bad?t('hue_e_'+h.error):h.error?t('hue_away'):t('hue_first')).replace('%n',()=>h.name||'Hue Bridge').replace('%h',()=>h.host)
+    +(h.error&&!bad&&h.since?' '+t('hue_awaysince').replace('%t',()=>hueWhen(h.since)):'');
+  const low=hueDevs().filter(d=>d.low).map(d=>d.name); $('hue_low').hidden=!low.length; $('hue_low').textContent=t('hue_lowbat')+low.join(', ');
+  if(!h.paired) return;
+  put($('hue_inputs'),h.inputs.map(x=>{ const to=hueTarget(x.to);
+    return `<div class="hue-in"><div><b>${to?esc(to.name)||t('proj_unnamed'):t('hue_gone_in')}</b>${to?`<small>${esc(hueWhere(to))}</small>`:''}`
+      +`<small>${t('hue_by')} ${x.from.map(id=>{ const f=huePoint(id); return f?esc(f.d.name)+' ('+hueName(f.d,f.p)+')':t('hue_gone'); }).join(', ')}</small></div>`
+      +`<span data-hin="${x.to}"></span>`
+      +(to?`<button class="sec" data-hedit="${x.to}">${t('hue_edit')}</button>`:'')+`<button class="danger" data-hdel="${x.to}">${t('hue_rm')}</button></div>`; }).join('')
+    ||`<p class="hint" style="margin-top:0">${t('hue_none')}</p>`);
+  const q=$('hue_filter').value; let room=null;
+  put($('hue_devs'),hueDevs().filter(d=>hueFits(d.name+' '+d.room+' '+d.product,q)).map(d=>{
+    const head=d.room===room?'':`<div class="ha-room"><b>${esc(d.room)||t('ha_no_room')}</b></div>`; room=d.room;
+    return head+`<div class="hue-dev"><div class="hue-h"><b>${esc(d.name)}</b><small>${d.product==='motion area'?t('hue_area'):esc(d.product)}</small>`
+      +(d.battery>=0?`<span class="pill ${d.low?'low':'unknown'}">${t('hue_bat')} ${d.battery} %</span>`:d.low?`<span class="pill low">${t('hue_batlow')}</span>`:'')
+      +(d.reachable?'':`<span class="pill low">${t('hue_noreach')}</span>`)+`</div>`
+      +d.points.map(p=>{ const to=h.inputs.filter(x=>x.from.includes(p.id)).map(x=>hueTarget(x.to)).filter(Boolean);
+        return `<div class="hue-p"><span>${hueName(d,p)}</span><span data-hst="${escAttr(p.id)}"></span><small data-hsince="${escAttr(p.id)}"></small>`
+          +`<button class="sec" data-huse="${escAttr(p.id)}" aria-label="${escAttr(t('hue_use')+': '+d.name+', '+hueName(d,p))}">${t('hue_use')}</button>`
+          +(to.length?`<div class="hue-to">→ ${to.map(x=>esc(hueWhere(x)+' · '+x.name)).join('<br>→ ')}</div>`:'')
+          +(hueKind(p)?'':`<details class="hue-news" data-hnews="${escAttr(p.id)}"><summary>${t('hue_news')}</summary><ul></ul></details>`)+`</div>`; }).join('')+`</div>`; }).join('')
+    ||`<div class="wl-feed-empty" style="padding:12px">${t('hue_nodev')}</div>`);
+  hueStates();
+  if(hueEdit) hueFrom();
+}
+// hueStates fills in what changes all the time.
+function hueStates(){
+  document.querySelectorAll('[data-hst]').forEach(el=>{ const f=huePoint(el.dataset.hst); put(el,f?huePill(f.d,f.p):`<span class="pill unknown">${t('hue_novalue')}</span>`); });
+  document.querySelectorAll('[data-hsince]').forEach(el=>{ const f=huePoint(el.dataset.hsince), s=f&&f.p.since; put(el,s?t(hueKind(f.p)?'hue_at':'hue_since')+' '+hueWhen(s):''); });
+  document.querySelectorAll('[data-hin]').forEach(el=>{ const x=hueData.inputs.find(i=>i.to===Number(el.dataset.hin)), all=(x?x.from:[]).map(huePoint).filter(Boolean), n=all.find(f=>hueKind(f.p)&&f.p.valid);
+    put(el,n?huePill(n.d,n.p):all.some(f=>hueKind(f.p))||!all.length?'':all.some(f=>f.p.on)?`<span class="pill ok">${t('hue_ison')}</span>`:`<span class="pill unknown">${t('hue_isoff')}</span>`); });
+  document.querySelectorAll('[data-hnews]').forEach(el=>{ const f=huePoint(el.dataset.hnews), n=(hueData.news||{})[el.dataset.hnews]||[]; if(!f) return;
+    put(el.querySelector('ul'),[...n].sort((a,b)=>a.time<b.time?1:-1).map(c=>`<li>${hueWhen(c.time)} ${t('hue_'+(c.on?'on_':'off_')+f.p.kind)}</li>`).join('')||`<li>${t('hue_nonews')}</li>`); });
+}
+
+// Pairing: the bridge says yes only for a short time after its button was pressed.
+async function huePair(host){
+  if(hueWait) return;
+  const w=hueWait={end:Date.now()+90000}; hueSay(''); let msg='', err=true;
+  renderHue(); $('hue_stop').focus();
+  while(hueWait===w){
+    const left=Math.round((w.end-Date.now())/1000); if(left<=0){ msg=t('hue_late'); break; }
+    $('hue_left').textContent=t('hue_left').replace('%s',left);
+    try{ await huePost({do:'pair',host}); err=false; break; }
+    catch(e){ if(e.message!=='button'){ msg=hueErr(e.message); break; } }
+    await sleep(1000);
+  }
+  if(hueWait!==w) return; // cancelled
+  hueWait=null; if(!err) $('hue_found').textContent=''; hueSay(msg,err); await loadHue();
+}
+$('hue_stop').addEventListener('click',()=>{ hueWait=null; renderHue(); });
+$('hue_form').addEventListener('submit',e=>{ e.preventDefault(); const h=$('hue_host').value.trim(); if(h) huePair(h); });
+$('hue_again').addEventListener('click',()=>huePair(hueData.host));
+$('hue_find').addEventListener('click',async()=>{
+  const b=$('hue_find'); b.disabled=true; hueSay(''); $('hue_found').textContent=t('hue_finding');
+  try{
+    const all=await getJSON('api/hue/find')||[];
+    $('hue_found').innerHTML=all.map(x=>`<div class="hue-in"><div><b>${esc(x.name)||'Hue Bridge'}</b><small>${esc(x.host)}${x.old?' · '+t('hue_e_old'):''}</small></div>${x.old?'':`<button data-hpair="${escAttr(x.host)}">${t('hue_go')}</button>`}</div>`).join('')||`<p>${t('hue_notfound')}</p>`;
+  }catch(e){ $('hue_found').textContent=t('failed')+e.message; }
+  b.disabled=false;
+});
+$('hue_found').addEventListener('click',e=>{ const b=e.target.closest('[data-hpair]'); if(b) huePair(b.dataset.hpair); });
+$('hue_del').addEventListener('click',async()=>{
+  if(!confirm(t('hue_del_q'))) return;
+  try{ await huePost({do:'forget'}); $('hue_found').textContent=''; hueSay(t('hue_deleted')); }catch(e){ hueSay(hueErr(e.message),true); }
+  loadHue();
+});
+$('hue_filter').addEventListener('input',renderHue);
+
+// The dialog: an input and what it follows.
+function hueOpen(to,from){
+  hueEdit={to,from:new Set(from||[]),kind:null};
+  const f=from&&huePoint(from[0]); if(f) hueEdit.kind=hueKind(f.p); // only inputs that take it
+  $('hue_q').value=''; $('hue_dmsg').textContent=''; hueTo(); hueFrom(); $('hue_dlg').showModal();
+  for(const id of ['hue_to','hue_from']){ const on=$(id).querySelector('input:checked'); if(on) on.closest('label').scrollIntoView({block:'nearest'}); }
+}
+function hueTo(){
+  const q=$('hue_q').value;
+  $('hue_to').innerHTML=hueData.targets.filter(x=>(hueEdit.kind===null||x.kind===hueEdit.kind)&&(x.id===hueEdit.to||hueFits(hueWhere(x)+' '+x.name,q)))
+    .map(x=>`<label class="ha-row"><input type="radio" name="hue_to" value="${x.id}"${x.id===hueEdit.to?' checked':''}><span><span class="rn">${esc(x.name)||t('proj_unnamed')}</span><small>${esc(hueWhere(x))}</small></span>`
+      +(x.linked?`<span class="pill unknown">${t('hue_haslink')}</span>`:'')+`</label>`).join('')||`<div class="wl-feed-empty" style="padding:12px">${t('hue_noinput')}</div>`;
+  hueLinked();
+}
+function hueLinked(){ const x=hueTarget(hueEdit.to); $('hue_linked').hidden=!x||!x.linked; $('hue_save').disabled=!x; }
+function hueFrom(){
+  const x=hueTarget(hueEdit.to), kind=x?x.kind:hueEdit.kind; let rows=[];
+  for(const d of hueDevs()) for(const p of d.points) if(kind===null||hueKind(p)===kind)
+    rows.push(`<label class="ha-row"><input type="checkbox" value="${escAttr(p.id)}"${hueEdit.from.has(p.id)?' checked':''}><span><span class="rn">${esc(d.name)}</span><small>${[d.room,hueName(d,p)].filter(Boolean).map(esc).join(' · ')}</small></span><span data-hst="${escAttr(p.id)}" style="margin-left:auto"></span></label>`);
+  for(const id of hueEdit.from) if(!huePoint(id)) rows.push(`<label class="ha-row"><input type="checkbox" value="${escAttr(id)}" checked><span>${t('hue_gone')}</span></label>`);
+  const html=rows.join('')||`<div class="wl-feed-empty" style="padding:12px">${t('hue_nofit')}</div>`, el=$('hue_from');
+  if(el._s!==html.replace(/ checked/g,'')){ el._s=html.replace(/ checked/g,''); el.innerHTML=html; }
+  else el.querySelectorAll('input').forEach(i=>{ i.checked=hueEdit.from.has(i.value); });
+  hueStates();
+}
+$('hue_new').addEventListener('click',()=>hueOpen(null,[]));
+$('hue_devs').addEventListener('click',e=>{ const b=e.target.closest('[data-huse]'); if(b) hueOpen(null,[b.dataset.huse]); });
+$('hue_inputs').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.hedit){ const to=Number(b.dataset.hedit); hueOpen(to,hueData.inputs.find(x=>x.to===to).from); return; }
+  if(!confirm(t('hue_rm_q'))) return;
+  try{ await huePost({do:'connect',to:Number(b.dataset.hdel),from:[]}); hueSay(''); }catch(err){ hueSay(hueErr(err.message),true); }
+  loadHue(); });
+$('hue_q').addEventListener('input',hueTo);
+$('hue_to').addEventListener('change',e=>{ const x=hueTarget(Number(e.target.value)), old=hueData.inputs.find(i=>i.to===x.id);
+  hueEdit.to=x.id; if(old) old.from.forEach(id=>hueEdit.from.add(id)); // add to what it follows already
+  hueEdit.from.forEach(id=>{ const f=huePoint(id); if(f&&hueKind(f.p)!==x.kind) hueEdit.from.delete(id); });
+  hueLinked(); hueFrom(); });
+$('hue_from').addEventListener('change',e=>{ hueEdit.from[e.target.checked?'add':'delete'](e.target.value); });
+$('hue_close').addEventListener('click',()=>$('hue_dlg').close());
+$('hue_dlg').addEventListener('close',()=>{ hueEdit=null; });
+$('hue_save').addEventListener('click',async()=>{
+  if(!hueEdit.from.size&&!hueData.inputs.some(x=>x.to===hueEdit.to)){ $('hue_dmsg').textContent=t('hue_nofrom'); return; }
+  try{ await huePost({do:'connect',to:hueEdit.to,from:[...hueEdit.from]}); $('hue_dlg').close(); hueSay(''); loadHue(); }
+  catch(e){ $('hue_dmsg').textContent=hueErr(e.message); }
 });
 
 /* ---------- Matter ---------- */
@@ -3186,6 +3482,7 @@ function startEvents(){
     });
     es.addEventListener('drivers', ()=>{ if(TAB==='drivers'){ loadDrivers(); if($('drv_lib_box').open) loadLibrary(); } });
     es.addEventListener('matter', ()=>{ if(['matter','dashboard','integrations'].includes(TAB)) loadMatter(); });
+    es.addEventListener('hue', ()=>{ if(TAB==='hue'||TAB==='integrations') loadHue(); });
     es.addEventListener('network', ()=>{ if(TAB==='network') liveAdapters(); });
   }catch(e){}
 }
@@ -3299,7 +3596,7 @@ setInterval(()=>{ if(TAB==='network') loadAdapters(); },30000);
 setInterval(refreshLogs,5000);
 setInterval(loadUpdate,3600000);
 setInterval(()=>{ if(TAB==='updates') loadUpdate(); },15000);
-setInterval(()=>{ if(TAB==='integrations'||TAB==='ha') loadHAEntities(); },10000);
+setInterval(()=>{ if(TAB==='integrations'||TAB==='ha') loadHAEntities(); if(TAB==='integrations'||TAB==='hue') loadHue(); },10000);
 setInterval(()=>{ if(TAB==='wireless') loadWireless(); },2000);
 setInterval(()=>{ if(TAB==='control') loadOutputs(); },5000);
 setInterval(()=>{ if(TAB==='drivers') loadDrivers(); },6000);

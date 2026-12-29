@@ -10,6 +10,7 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"ihc-fw/internal/brand"
@@ -30,6 +31,7 @@ type Publisher interface {
 type Entity struct {
 	ha.Entity
 	Device devices.Device
+	Part   string // of the function block it is a variable of, "" for a real input or output
 }
 
 // Selection says which entities Home Assistant gets.
@@ -43,7 +45,7 @@ func (s Selection) Has(e Entity) bool {
 	if on, ok := s.Choice[e.ID]; ok {
 		return on
 	}
-	return s.All || e.Device.Usual()
+	return e.Part == "" && (s.All || e.Device.Usual())
 }
 
 // Options are the settings of a Bridge.
@@ -57,6 +59,10 @@ type Options struct {
 	// and Save is called when that has changed.
 	Known map[int]string
 	Save  func(map[int]string)
+
+	// Driven has the inputs of function blocks that something else than the project and
+	// Home Assistant drives. They only report.
+	Driven map[int]bool
 }
 
 type exposed struct {
@@ -74,25 +80,39 @@ type Bridge struct {
 	exposed []exposed
 	pos     map[int]int // resource id -> index in exposed
 
-	stale  []string // topics of entities as earlier versions announced them
-	remove []func() // takes the change publishers out of the engine again
+	stale  []string     // topics of entities as earlier versions announced them
+	remove []func()     // takes the change publishers out of the engine again
+	held   map[int]bool // inputs of function blocks that Home Assistant has switched on
+
+	mu sync.Mutex // guards opt.Known
 }
 
 // Entities returns what the resources of a project are in Home Assistant. Those that it
-// has no use for are left out.
-func Entities(rs []project.Resource) (es []Entity) {
+// has no use for are left out. The variables of function blocks come last: they must not
+// change the names of the others.
+func Entities(rs []project.Resource, driven map[int]bool) (es []Entity) {
 	var home []project.Resource
-	for _, r := range rs {
-		if _, ok := devices.Of(r); ok {
-			home = append(home, r)
+	of := map[int]devices.Device{}
+	for _, block := range []bool{false, true} {
+		for _, r := range rs {
+			d, ok := devices.Of(r)
+			if block {
+				d, ok = devices.OfBlock(r, driven[r.ID])
+			}
+			if ok {
+				home, of[r.ID] = append(home, r), d
+			}
 		}
 	}
 	names := devices.InRoom(home)
 	for _, r := range home {
-		d, _ := devices.Of(r)
-		e := entity(d)
+		e := entity(of[r.ID])
 		e.ID, e.Name, e.Room = r.ID, names[r.ID], strings.TrimSpace(r.Room)
-		es = append(es, Entity{Entity: e, Device: d})
+		x := Entity{Entity: e, Device: of[r.ID]}
+		if r.Block != 0 {
+			x.Part = r.Part
+		}
+		es = append(es, x)
 	}
 	return es
 }
@@ -136,8 +156,9 @@ func before(r project.Resource) string {
 // of the project. Those that are not selected are kept in the model but not published to
 // HA. submit funnels commands onto the engine goroutine.
 func New(eng *engine.Engine, rs []project.Resource, pub Publisher, submit func(func()), opt Options) *Bridge {
-	b := &Bridge{eng: eng, pub: pub, submit: submit, opt: opt, pos: map[int]int{}}
-	for _, e := range Entities(rs) {
+	b := &Bridge{eng: eng, pub: pub, submit: submit, opt: opt, pos: map[int]int{}, held: map[int]bool{}}
+	b.opt.Known = maps.Clone(opt.Known)
+	for _, e := range Entities(rs, opt.Driven) {
 		x := exposed{Entity: e, enabled: opt.Select.Has(e)}
 		if res := eng.Get(e.ID); res != nil {
 			x.kind = res.Kind
@@ -220,6 +241,7 @@ func (b *Bridge) Stop() {
 			remove()
 		}
 		b.remove = nil
+		b.release()
 	})
 	_ = b.pub.Publish(ha.StatusTopic, []byte(ha.Offline), true)
 }
@@ -232,6 +254,7 @@ func (b *Bridge) Resync() error {
 	if err := b.pub.Subscribe(ha.CommandWildcard); err != nil {
 		return err
 	}
+	_ = b.pub.Subscribe(ha.HomeStatusTopic) // a broker may keep it to itself
 	// Snapshot flags + values on the engine goroutine, publish from here (the
 	// network writes must not stall the interpreter).
 	type snap struct {
@@ -258,8 +281,20 @@ func (b *Bridge) Resync() error {
 	}
 	// The controller first: the other devices refer to it.
 	_ = b.pub.Publish(ha.ControllerTopic(b.opt.Prefix), ha.ControllerPayload(b.opt.Device, brand.Name, b.opt.Version), true)
+	b.mu.Lock()
+	known := maps.Clone(b.opt.Known)
+	b.mu.Unlock()
 	now := make(map[int]string, len(snaps))
 	for _, s := range snaps {
+		if s.e.Part != "" { // there are hundreds, so nothing is said about the others
+			if !s.e.enabled {
+				if known[s.e.ID] != "" {
+					b.removeBoth(s.e)
+				}
+				continue
+			}
+			b.removeOther(s.e)
+		}
 		now[s.e.ID] = s.e.DeviceID()
 		if !s.e.enabled {
 			b.removeDiscovery(s.e) // clear any retained config from a previous run
@@ -267,7 +302,7 @@ func (b *Bridge) Resync() error {
 		}
 		// Older versions of Home Assistant leave an entity that they know on its old device.
 		// Taken away and announced again, it moves and gets its id and history back.
-		if b.opt.Known[s.e.ID] != now[s.e.ID] {
+		if known[s.e.ID] != now[s.e.ID] {
 			b.removeDiscovery(s.e)
 		}
 		b.publishDiscovery(s.e)
@@ -278,13 +313,25 @@ func (b *Bridge) Resync() error {
 	if err := b.pub.Publish(ha.StatusTopic, []byte(ha.Online), true); err != nil {
 		return err
 	}
-	if !maps.Equal(b.opt.Known, now) {
-		b.opt.Known = now
+	b.know(func(m map[int]string) map[int]string {
+		if maps.Equal(m, now) {
+			return nil
+		}
+		return now
+	})
+	return nil
+}
+
+// know changes what is known about earlier announcements, unless change returns nil.
+func (b *Bridge) know(change func(map[int]string) map[int]string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if m := change(b.opt.Known); m != nil {
+		b.opt.Known = m
 		if b.opt.Save != nil {
-			b.opt.Save(now)
+			b.opt.Save(m)
 		}
 	}
-	return nil
 }
 
 func (b *Bridge) enabledFor(id int) bool {
@@ -301,6 +348,61 @@ func (b *Bridge) publishDiscovery(e exposed) {
 // removeDiscovery clears a retained discovery config so HA drops the entity.
 func (b *Bridge) removeDiscovery(e exposed) {
 	_ = b.pub.Publish(ha.DiscoveryTopic(b.opt.Prefix, e.Component, e.ID), nil, true)
+}
+
+// An input of a function block is a switch or, while something else drives it, a sensor.
+// removeOther clears what it is not now.
+func (b *Bridge) removeOther(e exposed) {
+	switch e.Component {
+	case ha.Switch:
+		e.Component = ha.BinarySensor
+	case ha.BinarySensor:
+		e.Component = ha.Switch
+	default:
+		return
+	}
+	b.removeDiscovery(e)
+}
+
+func (b *Bridge) removeBoth(e exposed) {
+	b.removeDiscovery(e)
+	b.removeOther(e)
+}
+
+// release switches the inputs off that Home Assistant has switched on: it is not there to
+// do it any more. Flags keep their state. Call it on the engine goroutine.
+func (b *Bridge) release() {
+	for id := range b.held {
+		b.eng.Request(id, engine.Off)
+	}
+	clear(b.held)
+}
+
+// SetDriven tells which inputs of function blocks something else drives now.
+func (b *Bridge) SetDriven(driven map[int]bool) {
+	b.submit(func() {
+		for i := range b.exposed {
+			e := &b.exposed[i]
+			if e.Part != project.Inputs || e.Component != ha.Switch && e.Component != ha.BinarySensor {
+				continue
+			}
+			want := ha.Switch
+			if driven[e.ID] {
+				want = ha.BinarySensor
+				delete(b.held, e.ID)
+			}
+			if e.Component == want {
+				continue
+			}
+			if e.enabled {
+				b.removeDiscovery(*e)
+			}
+			e.Component = want
+			if e.enabled {
+				b.publishDiscovery(*e)
+			}
+		}
+	})
 }
 
 func (b *Bridge) publishState(id int, v engine.Value) {
@@ -324,6 +426,21 @@ func (b *Bridge) publishState(id int, v engine.Value) {
 // it serializes with the OnChange publishers.
 func (b *Bridge) SetSelection(sel Selection) {
 	b.submit(func() {
+		b.know(func(old map[int]string) map[int]string { // to take them away again some day
+			m, more := maps.Clone(old), false
+			for i := range b.exposed {
+				if e := &b.exposed[i]; e.Part != "" && m[e.ID] == "" && sel.Has(e.Entity) {
+					if m == nil {
+						m = map[int]string{}
+					}
+					m[e.ID], more = e.DeviceID(), true
+				}
+			}
+			if !more {
+				return nil
+			}
+			return m
+		})
 		for i := range b.exposed {
 			e := &b.exposed[i]
 			want := sel.Has(e.Entity)
@@ -338,6 +455,10 @@ func (b *Bridge) SetSelection(sel Selection) {
 				}
 			} else {
 				b.removeDiscovery(*e)
+				if b.held[e.ID] {
+					delete(b.held, e.ID)
+					b.eng.Request(e.ID, engine.Off)
+				}
 			}
 		}
 	})
@@ -347,12 +468,18 @@ func (b *Bridge) SetSelection(sel Selection) {
 // ON/OFF, or JSON for a dimmable light) to the engine, on the engine goroutine.
 // Commands for entities that are not selected and for those that only report are ignored.
 func (b *Bridge) HandleCommand(topic string, payload []byte) {
+	if topic == ha.HomeStatusTopic {
+		if string(payload) == ha.Offline {
+			b.submit(b.release)
+		}
+		return
+	}
 	id, ok := ha.ParseCommandID(topic)
 	if !ok {
 		return
 	}
 	i, ok := b.pos[id]
-	if !ok || b.exposed[i].Component != ha.Light && b.exposed[i].Component != ha.Switch {
+	if !ok || !b.exposed[i].Device.Controllable() {
 		return
 	}
 	v := engine.Off
@@ -367,8 +494,15 @@ func (b *Bridge) HandleCommand(topic string, payload []byte) {
 		v = engine.Value(level)
 	}
 	b.submit(func() {
-		if !b.enabledFor(id) {
+		if !b.enabledFor(id) || b.exposed[i].Component == ha.BinarySensor {
 			return
+		}
+		if b.exposed[i].Part == project.Inputs {
+			if v == engine.Off {
+				delete(b.held, id)
+			} else {
+				b.held[id] = true
+			}
 		}
 		b.eng.Request(id, v)
 	})

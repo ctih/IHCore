@@ -145,6 +145,22 @@ func TestHue(t *testing.T) {
 	if m := r.a.hueDriven(); len(m) != 3 || !m[0x31] {
 		t.Errorf("driven: %v", m)
 	}
+	// Home Assistant can only look at those
+	got = ""
+	for _, x := range r.a.haBlocks().([]haVariable) {
+		got += fmt.Sprintf("%x %s %v %v; ", x.ID, x.Part, x.Hue, x.Linked)
+	}
+	if want := "31 input true false; 32 input false true; 33 input true false; 35 output false false; "; got != want {
+		t.Errorf("for Home Assistant: %s", got)
+	}
+	if err := r.a.haSetExpose(0x31, true); err != nil {
+		t.Error(err)
+	}
+	for _, e := range r.a.haEntities().(haEntitiesView).Entities {
+		if e.ID == 0x31 && e.Component != "binary_sensor" || e.ID == 0x35 {
+			t.Errorf("Home Assistant gets %+v", e)
+		}
+	}
 
 	// what is not connected any more does not stay on
 	r.sim.Move("m1", true)

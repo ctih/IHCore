@@ -43,7 +43,7 @@ func InRoom(rs []project.Resource) map[int]string {
 	for _, r := range rs {
 		room, name := strings.TrimSpace(r.Room), strings.TrimSpace(r.Name)
 		product := strings.Join(strings.Fields(JoinNames(room, r.Product))[len(strings.Fields(room)):], " ")
-		if product != "" && Generic(name) {
+		if product != "" && Generic(name) && r.Block == 0 { // a function block has several
 			name = ""
 		}
 		s := JoinNames(product, name)

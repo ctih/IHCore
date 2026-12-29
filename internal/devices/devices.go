@@ -103,6 +103,35 @@ func Of(r project.Resource) (d Device, ok bool) {
 	return Device{}, false
 }
 
+// OfBlock returns what a variable of a function block is to another system: something to
+// switch, or a state to look at. An input can be switched, unless something else drives it.
+// ok=false if it is of no use there: a timer, a scene, a setting.
+func OfBlock(r project.Resource, driven bool) (d Device, ok bool) {
+	if r.Block == 0 {
+		return Device{}, false
+	}
+	switch {
+	case r.Kind == "resource_flag", r.Kind == "resource_input" && r.Part == project.Inputs:
+		if !driven {
+			return Device{Type: Switch}, true
+		}
+		return Device{Type: Contact}, true
+	case r.Part != project.Outputs:
+		return Device{}, false
+	}
+	switch r.Kind {
+	case "resource_output":
+		return Device{Type: Contact}, true
+	case "resource_temperature":
+		return Device{Type: Sensor, Class: Temperature}, true
+	case "resource_humidity_level":
+		return Device{Type: Sensor, Class: Humidity}, true
+	case "resource_light":
+		return Device{Type: Sensor, Class: Illuminance}, true
+	}
+	return Device{}, false
+}
+
 func measure(m driver.Measure) (Device, bool) {
 	switch m {
 	case driver.SensorFault:

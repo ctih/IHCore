@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"ihc-fw/internal/devices"
 	"ihc-fw/internal/northbound"
@@ -24,6 +25,7 @@ type haEntity struct {
 	Class     string `json:"class,omitempty"`
 	Usual     bool   `json:"usual"`
 	Exposed   bool   `json:"exposed"`
+	Block     bool   `json:"block,omitempty"` // a variable of a function block
 }
 
 type haEntitiesView struct {
@@ -35,13 +37,31 @@ type haEntitiesView struct {
 	Entities  []haEntity `json:"entities"`
 }
 
+// haVariable is a variable of a function block that Home Assistant can get.
+type haVariable struct {
+	ID      int    `json:"id"`
+	Room    string `json:"room"`
+	Block   string `json:"block"`
+	Name    string `json:"name"`
+	Part    string `json:"part"`   // input | output | flag
+	Hue     bool   `json:"hue"`    // a Hue Bridge drives it
+	Linked  bool   `json:"linked"` // something in the project drives it
+	Exposed bool   `json:"exposed"`
+}
+
 // haSelection is what the settings say. Call it with a.mu held.
 func (a *App) haSelection() northbound.Selection {
 	return northbound.Selection{All: a.cfg.HAAll, Choice: a.cfg.HAChoices()}
 }
 
+// haAll returns everything that Home Assistant can get.
+func (a *App) haAll() []northbound.Entity {
+	return northbound.Entities(a.homeResources(), a.hueDriven())
+}
+
 // haEntities lists everything that Home Assistant can get and whether it does, sorted by
-// room, with the usual devices first.
+// room, with the usual devices first. Of the variables of function blocks, only those that
+// it gets are in the list; haBlocks has them all.
 func (a *App) haEntities() any {
 	a.mu.Lock()
 	sel, mqtt, up := a.haSelection(), a.cfg.HasMQTT(), a.mq != nil
@@ -52,10 +72,13 @@ func (a *App) haEntities() any {
 	for _, r := range a.proj.Resources {
 		in[r.ID] = r
 	}
-	for _, e := range northbound.Entities(a.homeResources()) {
+	for _, e := range a.haAll() {
 		r := in[e.ID]
 		h := haEntity{ID: e.ID, Name: r.FriendlyName(), Label: e.Name, Room: e.Room, Component: e.Component,
-			Class: e.Class, Usual: e.Device.Usual(), Exposed: sel.Has(e)}
+			Class: e.Class, Usual: e.Device.Usual(), Exposed: sel.Has(e), Block: e.Part != ""}
+		if h.Block && !h.Exposed {
+			continue
+		}
 		if e.Device.Class == devices.Fan {
 			h.Class = devices.Fan
 		}
@@ -78,10 +101,39 @@ func (a *App) haEntities() any {
 	return v
 }
 
+// haBlocks lists the variables of function blocks that Home Assistant can get, in the order
+// of the project.
+func (a *App) haBlocks() any {
+	a.mu.Lock()
+	sel := a.haSelection()
+	a.mu.Unlock()
+	in, linked, hue := map[int]project.Resource{}, a.linkedInputs(), a.hueDriven()
+	for _, r := range a.proj.Resources {
+		in[r.ID] = r
+	}
+	all := []haVariable{}
+	for _, e := range a.haAll() {
+		if e.Part == "" {
+			continue
+		}
+		r, part := in[e.ID], "flag"
+		switch {
+		case r.Kind == "resource_flag":
+		case e.Part == project.Inputs:
+			part = "input"
+		default:
+			part = "output"
+		}
+		all = append(all, haVariable{ID: e.ID, Room: e.Room, Block: strings.TrimSpace(r.Product), Name: strings.TrimSpace(r.Name),
+			Part: part, Hue: hue[e.ID], Linked: part == "input" && linked[e.ID], Exposed: sel.Has(e)})
+	}
+	return all
+}
+
 // haSetExpose turns one entity on or off for Home Assistant. It is stored and applied to
 // the running bridge at once.
 func (a *App) haSetExpose(id int, expose bool) error {
-	for _, e := range northbound.Entities(a.homeResources()) {
+	for _, e := range a.haAll() {
 		if e.ID != id {
 			continue
 		}
@@ -132,7 +184,7 @@ func (a *App) haSelect(change func(*northbound.Selection)) error {
 // homeResources returns what can matter outside the logic.
 func (a *App) homeResources() (rs []project.Resource) {
 	for _, r := range a.proj.Resources {
-		if r.Physical() || r.Measure != 0 {
+		if r.Physical() || r.Measure != 0 || r.Block != 0 {
 			rs = append(rs, r)
 		}
 	}

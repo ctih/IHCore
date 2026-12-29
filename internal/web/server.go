@@ -229,6 +229,7 @@ type Options struct {
 	// OutputSetFn drives one output on/off; level (percent) is for dimmers, may be nil
 	OutputSetFn  func(id int, on bool, level *int) error
 	HAEntitiesFn func() any                      // exposable entities + include flags
+	HABlocksFn   func() any                      // variables of function blocks, the same
 	HAExposeFn   func(id int, expose bool) error // include/exclude one from HA
 	HAUsualFn    func() error                    // only lamps, outlets and fans
 	MatterFn     func() any
@@ -338,6 +339,7 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/outputs", s.handleOutputs)
 	mux.HandleFunc("/api/outputs/set", s.handleOutputSet)
 	mux.HandleFunc("/api/ha/entities", s.handleHAEntities)
+	mux.HandleFunc("GET /api/ha/blocks", s.handleHABlocks)
 	mux.HandleFunc("/api/ha/expose", s.handleHAExpose)
 	mux.HandleFunc("/api/ha/usual", s.handleHAUsual)
 	mux.HandleFunc("/api/matter", s.handleMatter)
@@ -798,6 +800,10 @@ func (s *Server) handleOutputSet(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleHAEntities(w http.ResponseWriter, _ *http.Request) {
 	jsonFromFn(w, s.opt.HAEntitiesFn)
+}
+
+func (s *Server) handleHABlocks(w http.ResponseWriter, _ *http.Request) {
+	jsonFromFn(w, s.opt.HABlocksFn)
 }
 
 // handleHAExpose includes or excludes one entity from Home Assistant.

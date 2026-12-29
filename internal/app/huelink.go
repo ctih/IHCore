@@ -206,13 +206,7 @@ type hueTarget struct {
 
 // hueTargets lists the inputs of function blocks that can follow the bridge.
 func (a *App) hueTargets() []hueTarget {
-	linked := map[int]bool{}
-	for _, l := range a.proj.Links {
-		if l.Kind == "link_to_resource" {
-			linked[l.Owner] = true
-		}
-	}
-	all := []hueTarget{}
+	linked, all := a.linkedInputs(), []hueTarget{}
 	for _, r := range a.proj.Resources {
 		if r.Part != project.Inputs {
 			continue
@@ -224,6 +218,17 @@ func (a *App) hueTargets() []hueTarget {
 		}
 	}
 	return all
+}
+
+// linkedInputs tells which resources get their value over a link in the project.
+func (a *App) linkedInputs() map[int]bool {
+	linked := map[int]bool{}
+	for _, l := range a.proj.Links {
+		if l.Kind == "link_to_resource" {
+			linked[l.Owner] = true
+		}
+	}
+	return linked
 }
 
 // hueDriven tells which inputs follow the bridge.
@@ -238,6 +243,16 @@ func (a *App) hueDriven() map[int]bool {
 		}
 	}
 	return m
+}
+
+// tellHA lets Home Assistant only look at the inputs that follow the bridge.
+func (a *App) tellHA() {
+	a.mu.Lock()
+	nb := a.nb
+	a.mu.Unlock()
+	if nb != nil {
+		nb.SetDriven(a.hueDriven())
+	}
 }
 
 // hueConnect chooses the points an input follows; none ends it.
@@ -288,6 +303,7 @@ func (a *App) hueConnect(to int, from []string) error {
 	if len(from) == 0 {
 		a.hueRelease(to)
 	}
+	a.tellHA()
 	a.hueChanged()
 	return nil
 }
@@ -314,6 +330,25 @@ func (a *App) hueRelease(to int) {
 // ---- web page (GET/POST /api/hue) -------------------------------------------
 
 var errNoHue = errors.New("no Hue Bridge is connected")
+
+// hueWord is the word by which the page knows an error, "" if it does not.
+func hueWord(err error) string {
+	for w, e := range map[string]error{"button": hue.ErrButton, "key": hue.ErrKey, "other": hue.ErrOther, "old": hue.ErrOld, "none": hue.ErrNone} {
+		if errors.Is(err, e) {
+			return w
+		}
+	}
+	return ""
+}
+
+// huePost is hueDo for the page.
+func (a *App) huePost(b []byte) error {
+	err := a.hueDo(b)
+	if w := hueWord(err); w != "" {
+		return errors.New(w)
+	}
+	return err
+}
 
 type hueView struct {
 	Paired  bool                    `json:"paired"`
@@ -349,11 +384,8 @@ func (a *App) hueView() any {
 	}
 	if s.Err != nil {
 		v.Error, v.Text = "away", s.Err.Error()
-		switch {
-		case errors.Is(s.Err, hue.ErrKey):
-			v.Error = "key"
-		case errors.Is(s.Err, hue.ErrOther):
-			v.Error = "other"
+		if w := hueWord(s.Err); w == "key" || w == "other" {
+			v.Error = w
 		}
 	}
 	return v
@@ -418,6 +450,7 @@ func (a *App) hueDo(b []byte) error {
 	default:
 		return fmt.Errorf("unknown request %q", r.Do)
 	}
+	a.tellHA()
 	a.web.Publish("hue", nil)
 	return nil
 }

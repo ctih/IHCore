@@ -1611,7 +1611,8 @@ const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}
 const RENAMED={automation:'time',system:'updates'}; // names before version 0.8
 const areaOf=page=>AREAS.find(a=>a.indexOf(page,1)>0);
 const pageName=page=>{ const a=areaOf(page); return t(a[1]===page&&page!=='project'&&page!=='network'?'nav_'+a[0]:'pg_'+page); };
-let TAB=localStorage.getItem('ihc_tab')||'dashboard';
+const pageOf=name=>{ name=RENAMED[name]||name; return areaOf(name)?name:'dashboard'; };
+let TAB=pageOf(localStorage.getItem('ihc_tab'));
 function drawMenu(){
   const area=areaOf(TAB), link=(page,text,on,ic)=>`<a href="#/${page}"${on?' class="on"':''}${page===TAB?' aria-current="page"':''}>${ic?icon(ic):''}${text}</a>`;
   $('areas').innerHTML=AREAS.map(a=>link(a[1],t('nav_'+a[0]),a===area,a[0])).join('');
@@ -1624,7 +1625,7 @@ function drawMenu(){
 }
 const goTo=page=>{ if(location.hash==='#/'+page) showTab(page); else location.hash='#/'+page; };
 function showTab(name){
-  name=RENAMED[name]||name; if(!areaOf(name)) name='dashboard';
+  name=pageOf(name);
   if(location.hash!=='#/'+name) history.replaceState(null,'','#/'+name);
   const other=name!==TAB; TAB=name; localStorage.setItem('ihc_tab',name);
   drawMenu(); openMenu(false); openBell(false);

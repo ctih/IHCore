@@ -84,8 +84,9 @@ type Binding struct {
 	out     driver.OutputDriver
 	inByKey map[driver.Key][]int // input point -> ids of the resources that show it
 	outByID map[int]driver.Point
-	levels  map[driver.Key]int // outputs that report their state (light levels, wireless relays) -> resource id
-	offsets map[int]int        // measured value -> id of the resource that is added to it
+	levels  map[driver.Key]int   // outputs that report their state (light levels, wireless relays) -> resource id
+	real    map[int]engine.Value // the last state the hardware reported of an input, by resource id
+	offsets map[int]int          // measured value -> id of the resource that is added to it
 
 	// The level being taken over from a dimmer: it is not sent back.
 	reported   int
@@ -102,7 +103,7 @@ type Binding struct {
 // (driver → engine) for every physical resource in the project.
 func Bind(eng *engine.Engine, p *project.Project, out driver.OutputDriver) *Binding {
 	b := &Binding{eng: eng, out: out, inByKey: map[driver.Key][]int{}, outByID: map[int]driver.Point{},
-		levels: map[driver.Key]int{}, offsets: map[int]int{}}
+		levels: map[driver.Key]int{}, offsets: map[int]int{}, real: map[int]engine.Value{}}
 	for _, r := range p.Resources {
 		pt, ok := pointFor(r)
 		if !ok {
@@ -212,6 +213,9 @@ func (b *Binding) Dispatch(ev driver.InputEvent) {
 			}
 			b.reported, b.reportedAt = id, v
 		}
+		if !ev.Point.Output && !state {
+			b.real[id] = v
+		}
 		b.eng.Request(id, v)
 		b.reported = 0
 	}
@@ -239,6 +243,7 @@ func (b *Binding) initialise(ev driver.InputEvent) {
 	}
 	if !ev.Point.Output {
 		for _, id := range b.inByKey[ev.Point.Key()] {
+			b.real[id] = v
 			b.eng.Initialise(id, v)
 		}
 		return
@@ -248,6 +253,12 @@ func (b *Binding) initialise(ev driver.InputEvent) {
 			b.eng.Initialise(id, v)
 		}
 	}
+}
+
+// Real returns the state that the hardware reported last for an input, if it has.
+func (b *Binding) Real(id int) (v engine.Value, ok bool) {
+	v, ok = b.real[id]
+	return v, ok
 }
 
 // Inputs returns how many input points are bound (for diagnostics).

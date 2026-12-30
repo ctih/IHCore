@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"embed"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -155,6 +157,64 @@ func answer(w http.ResponseWriter, err error) {
 	default:
 		writeJSON(w, map[string]bool{"ok": true})
 	}
+}
+
+// ---- the running logic, live ------------------------------------------------
+
+// Live is a message to a page that shows the project live. The first one has all values.
+type Live struct {
+	View   string     `json:"view,omitempty"` // names the page in what it asks for
+	Rev    string     `json:"rev,omitempty"`  // the project that is running
+	Values [][2]int64 `json:"v,omitempty"`    // id and value, in the order in which they changed
+	Ran    []int      `json:"ran,omitempty"`  // lines of programs that have run
+	Held   []int      `json:"held,omitzero"`  // inputs that this page keeps in a state; an empty list says that there are none any more
+}
+
+// LiveDo is what such a page asks for. Do is "press" for an input that is let go by itself
+// if the page is not heard again, "set" for a value, "free" for letting go of an input (0
+// for all), or empty to say that the page is still there.
+type LiveDo struct {
+	View  string `json:"view"`
+	Do    string `json:"do"`
+	ID    int    `json:"id"`
+	Value int64  `json:"value"`
+}
+
+func (s *Server) handleLive(w http.ResponseWriter, r *http.Request) {
+	if s.opt.LiveFn == nil {
+		http.Error(w, "unavailable", http.StatusNotImplemented)
+		return
+	}
+	fl := startEvents(w)
+	if fl == nil {
+		return
+	}
+	// the page connects again by itself when this ends
+	if err := s.opt.LiveFn(r.Context(), func(m Live) error {
+		b, err := json.Marshal(m)
+		if err != nil {
+			return err
+		}
+		if _, err = fmt.Fprintf(w, "data: %s\n\n", b); err == nil {
+			fl.Flush()
+		}
+		return err
+	}); err != nil {
+		_, _ = fmt.Fprintf(w, "event: end\ndata: %q\n\n", err.Error())
+		fl.Flush()
+	}
+}
+
+func (s *Server) handleLiveDo(w http.ResponseWriter, r *http.Request) {
+	var body LiveDo
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	if s.opt.LiveDoFn == nil {
+		http.Error(w, "unavailable", http.StatusNotImplemented)
+		return
+	}
+	answer(w, s.opt.LiveDoFn(r.Context(), body))
 }
 
 // ---- the library of function blocks ----------------------------------------

@@ -3,8 +3,9 @@
 // views share; what is changed in the document is in logic.js.
 
 import { doc, sel, inside, T, pick, F, act, say, ask, askText, choose, col, note, nameField, valueField, valueText, nameOf, place, select, item, openMenu1, svg, linkProps, linkSub,
-  put, draw, isOpen, setOpen } from './project.js';
+  put, draw, isOpen, setOpen, toField } from './project.js';
 import * as L from './logic.js';
+import { chip, quick, live, glow } from './live.js';
 import { KINDS, methods } from './methods.js';
 import { VisError } from './vis.js';
 
@@ -60,6 +61,7 @@ export function label(n) {
   }
   return esc(isPart(n) ? T(n.tag) : nameOf(n));
 }
+export const name = n => plainLabel(n);
 const plainLabel = n => { const d = document.createElement('div'); d.innerHTML = label(n); return d.textContent; };
 
 export const text = n => plain(plainLabel(n) + ' ' + (doc.attr(n, 'note') && (L.isRes(n) || n.tag === 'program_simple') ? doc.attr(n, 'note') : ''));
@@ -71,10 +73,13 @@ export function row(n, lv, exp, near, first, icon) {
   if (L.isRes(n)) {
     const l = linkSub(n); if (!exp) sub = l;
     if (n.tag !== 'resource_scene' && (!l || !/^(in|out)puts$/.test(n.up.tag))) right = `<span class="ad">${esc(value(n))}</span>`;
+    if (live.up) right = quick(n) + chip(n);
   }
+  if (n.tag === 'condition') right = chip(L.line(doc, n).res); // what it looks at
+  if (n.tag === 'program_case') right = chip(doc.get(doc.raw(n, 'link')));
   if (n.tag === 'program_simple') sub = esc((doc.attr(n, 'note') || '').trim());
   if (free() && adds(n).length && n.tag !== 'program_simple') right += `<button class="pe-plus" tabindex="-1" data-plus="${n.id}" title="${escAttr(T('add'))}" aria-label="${escAttr(T('add'))}">${svg('add')}</button>`;
-  return item(n.id, lv, exp, holder ? '' : ICON[n.tag] || icon(n), label(n), sub, right, (holder ? 'hold' : n.tag === 'program_simple' ? 'room' : '') + (near.has(n.id) ? ' linked' : ''), first);
+  return item(n.id, lv, exp, holder ? '' : L.isRes(n) ? glow(n, svg(icon(n)), [n]) : ICON[n.tag] || icon(n), label(n), sub, right, (holder ? 'hold' : n.tag === 'program_simple' ? 'room' : '') + (near.has(n.id) ? ' linked' : ''), first);
 }
 
 // near is what is marked with a selection: where a resource is used, or what a line is about.
@@ -112,7 +117,7 @@ export function insertMenu(n) {
 function made(n, field) {
   say(''); if (!isOpen(n)) setOpen(n, true);
   select(n.id, { reveal: true, focus: true });
-  if (field) (document.querySelector('.pe-prop [data-f^="v"]') || document.querySelector(`.pe-prop [data-f="${field}"]`))?.focus();
+  if (field) toField(document.querySelector('.pe-prop [data-f^="v"]') ? '[data-f^="v"]' : `[data-f="${field}"]`);
   return n;
 }
 

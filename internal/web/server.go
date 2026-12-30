@@ -288,6 +288,10 @@ type Options struct {
 	UpdateDoFn func(body []byte) error
 
 	// Installation to the internal flash. Optional.
+	// The running logic, live.
+	LiveFn   func(ctx context.Context, send func(Live) error) error
+	LiveDoFn func(ctx context.Context, d LiveDo) error
+
 	FlashFn   func() any              // situation, backups, running job (GET)
 	FlashDoFn func(body []byte) error // start or cancel a job (POST)
 }
@@ -343,6 +347,8 @@ func New(opt Options) *Server {
 	mux.HandleFunc("GET /api/project/versions", func(w http.ResponseWriter, _ *http.Request) { jsonFromFn(w, s.opt.ProjectVersionsFn) })
 	mux.HandleFunc("GET /api/project/version", s.handleProjectVersion)
 	mux.HandleFunc("POST /api/project/version", s.handleProjectRestore)
+	mux.HandleFunc("GET /api/project/live", s.handleLive)
+	mux.HandleFunc("POST /api/project/live", s.handleLiveDo)
 	mux.HandleFunc("GET /api/blocks", func(w http.ResponseWriter, _ *http.Request) { jsonFromFn(w, s.opt.BlocksFn) })
 	mux.HandleFunc("GET /api/blocks/file", s.handleBlock)
 	mux.HandleFunc("POST /api/blocks", s.handleBlockAdd)

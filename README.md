@@ -52,8 +52,8 @@ What is new in each version is on the
 - **Runs your project**: links, function blocks, scenes, long presses, timers and the
   state after a power cut, from the `.vis` project that is already on the controller.
 - **Edits your project** (new): products, function blocks, their programs and links, on the web
-  page with drag and drop, and the last 10 versions to go back to;
-  [more about it](docs/editor.md).
+  page with drag and drop, and the last 10 versions to go back to. A live view shows what is on
+  and which programs run, and can press every input; [more about it](docs/editor.md).
 - **Wired inputs and outputs, IHC Wireless and the RS485 LED dimmer.**
 - **Web page** in English and Danish: status, outputs, wireless products and pairing,
   network, drivers, logs, settings.

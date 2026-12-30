@@ -80,14 +80,12 @@ func (s *Server) Publish(event string, payload any) {
 	s.hub.broadcast(buf.Bytes())
 }
 
-// handleEvents streams server-sent events (text/event-stream) to the browser so
-// button presses and output state changes reach the UI instantly, without
-// polling. The connection stays open until the client disconnects.
-func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+// startEvents begins a stream of server-sent events, nil if that is not possible.
+func startEvents(w http.ResponseWriter) http.Flusher {
 	fl, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
-		return
+		return nil
 	}
 	hdr := w.Header()
 	hdr.Set("Content-Type", "text/event-stream")
@@ -95,6 +93,17 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	hdr.Set("Connection", "keep-alive")
 	hdr.Set("X-Accel-Buffering", "no") // don't let any proxy buffer the stream
 	w.WriteHeader(http.StatusOK)
+	return fl
+}
+
+// handleEvents streams server-sent events (text/event-stream) to the browser so
+// button presses and output state changes reach the UI instantly, without
+// polling. The connection stays open until the client disconnects.
+func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	fl := startEvents(w)
+	if fl == nil {
+		return
+	}
 
 	sub := make(chan []byte, 32)
 	s.hub.subscribe <- sub

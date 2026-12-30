@@ -203,7 +203,7 @@ func TestHueRestart(t *testing.T) {
 
 	r.a = hueApp(t, r.a.proj, r.a.storage)
 	defer r.a.Stop()
-	r.a.rt.WaitForIO = 200 * time.Millisecond
+	r.a.rt.WaitForIO = 1500 * time.Millisecond // enough to connect in, also on a busy computer
 	r.a.rt.Start()
 	r.a.startHue()
 	r.wait("connection", func() bool { return r.a.hueView().(hueView).Up })

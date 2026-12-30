@@ -176,6 +176,7 @@ export const setCase = (doc, c, r, pick) => change(doc, c, () => {
 // canMove tells whether something can go into another element of the same block.
 export function canMove(doc, n, up) {
   if (!n || !up || blockOf(doc, n) !== blockOf(doc, up) || doc.up(up, x => x === n)) return false;
+  if (n.tag === 'case_action' && up.tag === 'program_case' && doc.raw(up, 'link') !== doc.raw(n, 'variable')) return false; // it goes by something else
   if (!isRes(n)) return holds(up).includes(n.tag) && !(n.tag === 'event_power' && n.up !== up && !canPower(doc, up));
   return PARTS.includes(up.tag) && (up === n.up || !doc.links(n).length && KINDS.some(k => k.tag === n.tag && k.in.includes(up.tag)));
 }

@@ -402,6 +402,8 @@ func TestBlockCalendar(t *testing.T) {
 	h := ownBlocks(t)
 	h.PowerUp()
 	_, _, is := h.use("Calendar")
+	air, _, _ := h.use("Airing at intervals")
+	air("Hold off", On) // its timer would run all year, and the test goes tick by tick then
 	days := func(month time.Month, day int) {
 		h.Advance(time.Date(2026, month, day, 12, 0, 0, 0, time.UTC).Sub(h.WallClock()))
 	}
@@ -545,6 +547,291 @@ func TestBlockBlink(t *testing.T) {
 	set("Blink", Off)
 	h.Advance(5 * time.Second)
 	is("ended", "Light", Off)
+}
+
+func TestBlockHumid(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Fan by humidity")
+	set("Humidity", 6900)
+	is("not yet", "Fan", Off)
+	set("Humidity", 7100)
+	is("too humid", "Fan", On)
+	set("Humidity", 6500)
+	is("between", "Fan", On)
+	set("Humidity", 5900)
+	is("dry", "Fan", Off)
+	set("Humidity", 6500)
+	is("between again", "Fan", Off)
+
+	set("Humidity", 8000)
+	h.Advance(2*time.Hour + time.Second)
+	is("has run for long", "Fan", Off)
+	set("Humidity", 8100)
+	is("the break", "Fan", Off)
+	h.Advance(31 * time.Minute)
+	is("tries again", "Fan", On)
+	set("Hold off", On)
+	is("held off", "Fan", Off)
+	set("Humidity", 8200)
+	is("held off, still humid", "Fan", Off)
+	set("Hold off", Off)
+	is("free again", "Fan", On)
+	press("Button", short)
+	is("stopped by hand", "Fan", Off)
+	set("Humidity", 4000)
+	press("Button", short)
+	is("by hand", "Fan", On)
+	set("Humidity", 4100)
+	is("by hand when it is dry", "Fan", On)
+	h.Advance(15 * time.Minute)
+	is("time is up", "Fan", Off)
+}
+
+func TestBlockAir(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Airing at intervals")
+	for range 3 {
+		is("runs", "Fan", On)
+		h.Advance(15*time.Minute + time.Second)
+		is("break", "Fan", Off)
+		h.Advance(2 * time.Hour)
+	}
+	set("Hold off", On)
+	h.Advance(5 * time.Hour)
+	press("Start now", short)
+	is("held off", "Fan", Off)
+	set("Hold off", Off)
+	is("free", "Fan", On)
+	h.Advance(20 * time.Minute)
+	press("Start now", short)
+	is("now", "Fan", On)
+}
+
+func TestBlockHeat(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, _, is := h.use("Heating for a room")
+	is("20 degrees at the start", "Heat", On)
+	is("at the start", "Wanted temperature", 2100)
+	set("Temperature", 2090)
+	is("nearly", "Heat", On)
+	set("Temperature", 2100)
+	is("warm", "Heat", Off)
+	set("Temperature", 2080)
+	is("a little colder", "Heat", Off)
+	set("Temperature", 2060)
+	is("colder", "Heat", On)
+	set("Lower", On)
+	is("night", "Heat", Off)
+	is("night", "Wanted temperature", 1800)
+	set("Temperature", 1760)
+	is("a cold night", "Heat", On)
+	set("Temperature", 1800)
+	set("Lower", Off)
+	is("morning", "Heat", On)
+	set("Window open", On)
+	h.Advance(30 * time.Second)
+	is("just opened", "Heat", On)
+	h.Advance(31 * time.Second)
+	is("open", "Heat", Off)
+	set("Temperature", 690)
+	is("frost", "Heat", On)
+	set("Temperature", 1500)
+	is("no frost", "Heat", Off)
+	set("Window open", Off)
+	is("closed", "Heat", On)
+	set("Sensor fault", On)
+	is("fault", "Heat", Off)
+	set("Temperature", 0)
+	is("fault, no value", "Heat", Off)
+	set("Temperature", 1500)
+	set("Sensor fault", Off)
+	is("works again", "Heat", On)
+	h.setTo("Heating for a room", "Normal temperature", 1400)
+	is("another setting", "Wanted temperature", 1400)
+	is("another setting", "Heat", Off)
+}
+
+func TestBlockAlarm(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Burglar alarm")
+	is("start", "All is closed", On)
+	open := func(name string) { press(name, time.Second) }
+	open("Windows and other doors")
+	open("Motion")
+	is("switched off", "Siren", Off)
+
+	press("Switch on", short)
+	is("leaving", "Delay", On)
+	is("leaving", "Switched on", Off)
+	open("Door with a delay")
+	open("Motion")
+	h.Advance(46 * time.Second)
+	is("left", "Switched on", On)
+	is("left", "Delay", Off)
+	is("left", "Siren", Off)
+
+	// home again: motion on the way to the keypad is no alarm
+	open("Door with a delay")
+	is("coming", "Delay", On)
+	open("Motion")
+	open("Door with a delay")
+	h.Advance(20 * time.Second)
+	is("coming", "Siren", Off)
+	press("Switch off", short)
+	h.Advance(time.Hour)
+	is("switched off in time", "Siren", Off)
+	is("switched off in time", "There was an alarm", Off)
+
+	// a burglar through the door
+	press("Switch on", short)
+	h.Advance(46 * time.Second)
+	open("Door with a delay")
+	h.Advance(28 * time.Second)
+	is("nearly", "Siren", Off)
+	h.Advance(2 * time.Second)
+	is("not switched off", "Siren", On)
+	is("not switched off", "Delay", Off)
+	h.Advance(181 * time.Second)
+	is("long enough", "Siren", Off)
+	is("long enough", "Switched on", On)
+	set("Windows and other doors", On)
+	is("and a window", "Siren", On)
+	is("and a window", "All is closed", Off)
+	press("Switch off", short)
+	is("off", "Siren", Off)
+	is("off", "There was an alarm", On)
+	set("Windows and other doors", Off)
+
+	// at night
+	set("Someone is at home", On)
+	press("Switch on", short)
+	is("on again", "There was an alarm", Off)
+	h.Advance(46 * time.Second)
+	open("Motion")
+	is("at night", "Siren", Off)
+	set("Someone is at home", Off)
+	open("Motion")
+	is("away", "Siren", On)
+	press("Switch off", short)
+	open("Tampering")
+	is("tampering", "Siren", On)
+}
+
+// Switched on stays switched on, also through a power cut in the time to come in.
+func TestBlockAlarmRestart(t *testing.T) {
+	h := ownBlocks(t)
+	h.Initialise(h.id["Burglar alarm/Switched on/"+project.Outputs], On)
+	h.Initialise(h.id["Burglar alarm/Delay/"+project.Outputs], On)
+	h.KeepOutputs = true
+	h.PowerUp()
+	_, _, is := h.use("Burglar alarm")
+	is("start", "Switched on", On)
+	h.Advance(31 * time.Second)
+	is("not switched off", "Siren", On)
+}
+
+func TestBlockDanger(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Smoke, gas and water")
+	all := func(when string, siren, light, shut Value) {
+		t.Helper()
+		is(when, "Siren", siren)
+		is(when, "Light", light)
+		is(when, "There was danger", light)
+		is(when, "Shut off water or gas", shut)
+	}
+	all("start", Off, Off, Off)
+	set("Danger", On)
+	all("danger", On, On, On)
+	press("Silence", short)
+	all("silenced", Off, On, On)
+	press("Reset", short)
+	all("still danger", Off, On, On)
+	set("Danger", Off)
+	all("over", Off, On, On)
+	press("Reset", short)
+	all("reset", Off, Off, Off)
+	set("Danger", On)
+	h.Advance(601 * time.Second)
+	all("sounded long enough", Off, On, On)
+}
+
+func TestBlockBell(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Doorbell")
+	n := h.rises("Doorbell", "Bell")
+	set("Button", On)
+	is("rings", "Bell", On)
+	h.Advance(1600 * time.Millisecond)
+	is("held", "Bell", Off)
+	is("held", "Light", On)
+	set("Button", Off)
+	for range 5 { // a child at the button
+		press("Button", short)
+	}
+	if *n != 1 {
+		t.Errorf("rang %d times", *n)
+	}
+	h.Advance(21 * time.Second)
+	is("later", "Light", Off)
+	set("Quiet", On)
+	press("Button", short)
+	is("quiet", "Bell", Off)
+	is("quiet", "Light", On)
+	set("Quiet", Off)
+	h.Advance(5 * time.Second)
+	press("Button", short)
+	is("rings again", "Bell", On)
+}
+
+func TestBlockBeeps(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, _, is := h.use("Sound signal")
+	n := h.rises("Sound signal", "Sound")
+	set("Start", On)
+	is("begins", "Sound", On)
+	h.Advance(time.Minute)
+	if *n != 3 {
+		t.Errorf("%d tones", *n)
+	}
+	is("ended", "Sound", Off)
+	set("Start", Off)
+	*n = 0
+	h.setTo("Sound signal", "Number of tones", 2)
+	h.setTo("Sound signal", "Repeat", On)
+	set("Start", On)
+	h.Advance(5 * time.Second)
+	if *n != 4 {
+		t.Errorf("%d tones with repeat", *n)
+	}
+	set("Start", Off)
+	h.Advance(5 * time.Second)
+	*n = 0
+	h.Advance(time.Minute)
+	set("Quiet", On)
+	set("Start", On)
+	h.Advance(time.Minute)
+	if *n != 0 {
+		t.Errorf("%d tones when quiet", *n)
+	}
+}
+
+// rises counts how often an output goes ON.
+func (h *house2) rises(block, name string) *int {
+	n := new(int)
+	h.Get(h.id[block+"/"+name+"/"+project.Outputs]).OnChange(func(r *Resource) {
+		if r.Value() == On {
+			*n++
+		}
+	})
+	return n
 }
 
 func TestBlockGather(t *testing.T) {

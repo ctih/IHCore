@@ -6,7 +6,9 @@ import { Vis, hex, num } from './vis.js';
 import { PRODUCTS } from './products.js';
 import { BLOCKS } from './blocks.js';
 import { S } from './texts.js';
-import { sample, EMPTY, FILE } from './sample.mjs';
+import { sample, EMPTY, FILE, empty, FILE0 } from './sample.mjs';
+import { emptyProject, details, setDetails, PARTS } from './details.js';
+import { PICTURES, pictureOf } from './icons.js';
 
 const en = x => x[1], da = x => x[0];
 const by = (v, tag, name) => [...v.walk()].find(n => n.tag === tag && (name === undefined || v.name(n) === name || v.title(n) === name));
@@ -16,6 +18,32 @@ const diff = (a, b) => { const A = lines(a), B = lines(b); return [A.filter(l =>
 
 test('the sample in the repository is up to date', () => {
   assert.ok(Buffer.from(sample().toBytes()).equals(readFileSync(FILE)), 'run node internal/web/editor/sample.mjs');
+});
+
+test('a new empty project', () => {
+  assert.ok(Buffer.from(empty().toBytes()).equals(readFileSync(FILE0)), 'run node internal/web/editor/sample.mjs');
+  const v = emptyProject({ rooms: ['Hall', ' ', 'K\u00f8kken ', 'Hall'], last: 500 });
+  assert.deepEqual(v.rooms().map(r => v.name(r)), ['Hall', 'K\u00f8kken']);
+  assert.ok(v.dirty); assert.equal(v.changes(), null); assert.equal(v.done.length, 0);
+  assert.ok([...v.ids.keys()].every(i => num(i) >> 8 > 500), 'a number of the project before it is used again');
+  const again = Vis.fromBytes(v.toBytes()); assert.equal(again.text(), v.text());
+  v.addProduct(v.rooms()[0], PRODUCTS[0], da); v.undo(); assert.equal(v.text(), again.text());
+});
+
+test('the details of a project', () => {
+  for (const v of [empty(), sample()]) { // the sample has no place for them yet
+    const before = v.text();
+    setDetails(v, { customer: { name: ' \u00c6ble & Co. ', email: 'a@example.com' }, project: { number: '7' } });
+    assert.equal(details(v).customer.name, '\u00c6ble & Co.'); assert.equal(details(v).project.number, '7'); assert.equal(details(v).installer.name, '');
+    assert.deepEqual(v.root.kids.map(k => k.tag).filter(t => PARTS.some(p => p.tag === t)), v.kid(v.root, 'installer_info') ? PARTS.map(p => p.tag) : ['customer_info', 'project_info']);
+    setDetails(v, { customer: { email: '' } }); assert.doesNotMatch(v.text(), /email="/); assert.equal(details(v).customer.name, '\u00c6ble & Co.');
+    const n = v.done.length; setDetails(v, details(v)); assert.equal(v.done.length, n);
+    v.undo(); v.undo(); assert.equal(v.text(), before);
+  }
+});
+
+test('every product has a picture', () => {
+  for (const p of PRODUCTS) assert.ok(PICTURES[pictureOf(p.set.product_identifier, p.set.icon, p.tag === 'product_airlink')], en(p.name));
 });
 
 test('reading and writing changes nothing', () => {
@@ -121,7 +149,7 @@ test('a list of values comes with a block, once', () => {
 });
 
 test('every text of the page is there, in both languages', () => {
-  const src = ['project.js', 'program.js', 'vis.js', 'logic.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+  const src = ['project.js', 'program.js', 'vis.js', 'logic.js', 'live.js', 'tools.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
   const used = [...src.matchAll(/\bT\('([a-z0-9_]+)'/g)].map(m => m[1]).filter(k => !k.endsWith('_'));
   for (const m of src.matchAll(/new VisError\('(\w+)'/g)) used.push('e_' + m[1]);
   const go = readFileSync(new URL('../../project/check.go', import.meta.url), 'utf8');

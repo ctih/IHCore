@@ -3,6 +3,25 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.11.0
+
+- Live view on the Project page: press Live to see the state of every input, output, timer and
+  flag right now, and which programs run. Press inputs, switch outputs and run scenes from the
+  page to find out why something does not work. It really happens in the house.
+- Icons light up while the output is on: lamps, outlets, fans, the lights in push buttons and
+  the room itself. A dimmed lamp is weaker, and a button that is pressed is blue.
+- Every product has its own icon.
+- "Go to" on a link goes to exactly that input or output, for example the top button of a push
+  button with three.
+- The properties at the bottom can be made a narrow strip, so the lists get the room.
+- New empty project, and the details of customer and installer.
+- Find a wireless device from the project: press a button on it, and its serial number is filled in.
+- Lists to print or to open in a spreadsheet: products, addresses, cables and links.
+- Seven new function blocks: fan by humidity, airing at intervals, heating for a room, burglar
+  alarm, smoke, gas and water, doorbell and sound signal.
+- A branch of a "Depending on" can no longer be dragged to where it does not fit; the project could
+  not be saved then.
+
 ## 0.10.1
 
 - Project page: every link has a line of its own. Unfold an input or output, among the products

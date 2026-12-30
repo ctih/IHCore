@@ -81,6 +81,9 @@ test('a case, and its branches', () => {
   L.move(v, c.kids[0], c, 6); assert.equal(c.kids.at(-1).tag, 'actions');
   L.move(v, line, c.kids[0], 0); assert.equal(c.kids[0].kids[1], line);
   assert.deepEqual(L.used(v, day), [c]);
+  const other = L.addCase(v, p.kids[1], mode, en), same = L.addCase(v, p.kids[1], day, en); // a branch only fits where the same value decides
+  assert.ok(!L.canMove(v, c.kids[0], other)); assert.throws(() => L.move(v, c.kids[0], other, 0)); assert.ok(L.canMove(v, c.kids[0], same));
+  L.removeLine(v, other); L.removeLine(v, same);
   sound(v);
   L.removeRes(v, day); assert.equal(p.kids[1].kids.length, 0); sound(v);
 });

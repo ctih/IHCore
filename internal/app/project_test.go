@@ -28,6 +28,28 @@ func sampleProject(t *testing.T) (*App, string) {
 	return a, string(b)
 }
 
+// The first project can be made on the page: there is none before it.
+func TestFirstProject(t *testing.T) {
+	b, err := os.ReadFile("../project/testdata/empty.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := newApp(t)
+	if _, _, err := a.projectGz(); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if r, err := a.projectEdit("0123", b); err != nil || !r.Conflict {
+		t.Errorf("%+v %v", r, err)
+	}
+	r, err := a.projectEdit("", b)
+	if err != nil || !r.OK || !a.projectChanged() {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if raw, err := a.projectRaw(); err != nil || raw != string(b) {
+		t.Errorf("not what was sent: %v", err)
+	}
+}
+
 func TestProjectEdit(t *testing.T) {
 	a, doc := sampleProject(t)
 	_, base, err := a.projectGz()

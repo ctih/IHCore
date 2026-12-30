@@ -14,6 +14,7 @@ const ends = r => [r, 10], zero = ends, isNow = ends, changes = r => [r, 150];
 const above = (r, v) => [r, 50, v], below = (r, v) => [r, 60, v], least = (r, v) => [r, 70, v], add = (r, v) => [r, 90, v];
 const before = r => [r, 55], since = r => [r, 65]; // now, compared with a time or a date
 const toggle = r => [r, 35], start = r => [r, 190], stop = r => [r, 220];
+const still = r => [r, 220], take = (r, v) => [r, 100, v]; // a timer that does not run
 const recall = r => [r, 10], dimUp = r => [r, 50], dimDown = r => [r, 60], dimStop = r => [r, 70];
 const of = r => ({ of: r });
 const when = (conds, then, other = []) => ({ if: conds, then, else: other });
@@ -33,6 +34,11 @@ const timer = (da, en, sec, note) => res('resource_timer', da, en, sec, note);
 const KEEP = { backup: 'yes' };
 
 // ---- the blocks ----
+
+export const BLOCK_GROUPS = {
+  light: ['Lys', 'Light'], button: ['Tryk', 'Push buttons'], time: ['Tid', 'Time'], blind: ['Persienner', 'Blinds'], fan: ['Ventilation', 'Ventilation'],
+  climate: ['Varme', 'Heating'], alarm: ['Alarm', 'Alarm'], sound: ['Lyd', 'Sound'], special: ['Andet', 'Other'],
+};
 
 export const BLOCKS = [
   {
@@ -168,6 +174,174 @@ export const BLOCKS = [
         when([isOn('vent'), isOff('light')], [start('run')])] },
       { name: ['Efter en genstart', 'After a restart'], on: [POWER], do: [
         when([isOn('vent'), isOff('light')], [start('run')]), when([isOn('light'), isOff('vent')], [start('delay')])] },
+    ],
+  },
+  {
+    key: 'humid', group: 'fan', version: '1.0', date: [2026, 12, 30],
+    name: ['Ventilator efter fugt', 'Fan by humidity'],
+    note: ['Starter, når luften er for fugtig, og stopper, når den er tør nok. Bliver den ikke tør, holder ventilatoren en pause og prøver igen. Trykket starter den en tid, eller stopper den.',
+      'Starts when the air is too humid, and stops when it is dry enough. If the air does not get dry, the fan takes a break and tries again. The button starts it for a time, or stops it.'],
+    inputs: {
+      hum: res('resource_humidity_level', 'Luftfugtighed', 'Humidity', 0, ['Fra sensoren', 'From the sensor']),
+      press: input('Tryk', 'Button', ['Starter en tid, eller stopper', 'Starts for a time, or stops']),
+      hold: input('Spær', 'Hold off', ['Ventilatoren står stille, så længe den er ON', 'The fan stands still as long as this is ON']),
+    },
+    outputs: { vent: output('Ventilator', 'Fan') },
+    settings: {
+      high: res('resource_humidity_level', 'Starter over', 'Starts above', 70), low: res('resource_humidity_level', 'Stopper under', 'Stops below', 60),
+      hand: timer('Kører efter et tryk i', 'Runs after a press for', 900), max: timer('Længste tid ad gangen', 'Longest time in one go', 7200), rest: timer('Pause derefter', 'Break after that', 1800),
+    },
+    programs: [
+      { name: ['Fugten ændres', 'The humidity changes'], on: [changes('hum'), changes('high'), changes('low'), turnsOff('hold'), ends('rest'), POWER], do: [
+        when([above('hum', of('high')), isOff('hold'), isOff('vent'), still('rest')], [on('vent'), start('max')]),
+        when([below('hum', of('low')), isOn('vent'), still('hand')], [stop('max'), off('vent')])] },
+      { name: ['Tryk', 'Button'], on: [turnsOn('press')], do: [when([isOff('hold')], [stop('max'), stop('hand'),
+        when([isOn('vent')], [off('vent'), start('rest')], [stop('rest'), on('vent'), start('hand')])])] },
+      { name: ['Tiden efter et tryk er gået', 'The time after a press is up'], on: [ends('hand')], do: [
+        when([above('hum', of('high'))], [start('max')], [off('vent')])] },
+      { name: ['Kørt længe nok', 'Has run long enough'], on: [ends('max')], do: [off('vent'), start('rest')] },
+      { name: ['Spærret', 'Held off'], on: [turnsOn('hold')], do: [stop('hand'), stop('max'), stop('rest'), off('vent')] },
+      { name: ['Efter en genstart', 'After a restart'], on: [POWER], do: [when([isOn('vent'), still('max')], [start('hand')])] },
+    ],
+  },
+  {
+    key: 'air', group: 'fan', version: '1.0', date: [2026, 12, 30],
+    name: ['Udluftning med mellemrum', 'Airing at intervals'],
+    note: ['Kører lidt ad gangen hele dagen, fx i en kælder eller et sommerhus. Trykket starter en omgang nu.',
+      'Runs for a while at intervals all day, for example in a basement or a holiday home. The button starts a round now.'],
+    inputs: { press: input('Start nu', 'Start now'), hold: input('Spær', 'Hold off', ['Fx om natten, fra et ur', 'For example at night, from a clock timer']) },
+    outputs: { vent: output('Ventilator', 'Fan') },
+    settings: { run: timer('Kører i', 'Runs for', 900), rest: timer('Pause', 'Break', 7200) },
+    programs: [
+      { name: ['Begynd', 'Begin'], on: [turnsOn('press'), ends('rest'), turnsOff('hold'), POWER], do: [when([isOff('hold')], [stop('rest'), on('vent'), start('run')])] },
+      { name: ['Pause', 'Break'], on: [ends('run')], do: [off('vent'), start('rest')] },
+      { name: ['Spærret', 'Held off'], on: [turnsOn('hold')], do: [stop('run'), stop('rest'), off('vent')] },
+    ],
+  },
+  {
+    key: 'heat', group: 'climate', version: '1.0', date: [2026, 12, 30],
+    name: ['Varme i et rum', 'Heating for a room'],
+    note: ['Holder temperaturen med gulvvarme eller radiator. Med Sænk gælder den lave temperatur, fx om natten fra et ur. Når et vindue er åbent, varmes der kun mod frost.',
+      'Keeps the temperature with floor heating or a radiator. With Lower the low temperature applies, for example at night from a clock timer. While a window is open it only heats against frost.'],
+    inputs: {
+      temp: res('resource_temperature', 'Temperatur', 'Temperature', 20, ['Fra sensoren', 'From the sensor']),
+      lower: input('Sænk', 'Lower', ['ON: den lave temperatur gælder', 'ON: the low temperature applies']),
+      open: input('Vindue åbent', 'Window open', ['Flere kontakter kan forbindes hertil', 'Several contacts can be connected to it']),
+      fault: input('Fejl på sensoren', 'Sensor fault', ['ON: der varmes ikke, da temperaturen ikke kendes', 'ON: no heating, as the temperature is not known']),
+    },
+    outputs: {
+      heat: output('Varme', 'Heat', ['Til ventil eller telestat', 'To the valve or actuator']),
+      want: res('resource_temperature', 'Ønsket temperatur', 'Wanted temperature', 21),
+    },
+    settings: {
+      normal: res('resource_temperature', 'Normal temperatur', 'Normal temperature', 21), low: res('resource_temperature', 'Lav temperatur', 'Low temperature', 18),
+      gap: res('resource_temperature', 'Varmer igen, når der mangler', 'Heats again when it lacks', 0.3, ['Et par tiendedele, så ventilen ikke skifter hele tiden', 'A few tenths, so that the valve does not switch all the time']),
+      frost: res('resource_temperature', 'Varm altid under', 'Always heat below', 7), wait: timer('Vindue åbent i', 'Window open for', 60, ['Så længe, før varmen slukkes', 'So long before the heat goes off']),
+    },
+    internal: { from: res('resource_temperature', 'Varm under', 'Heat below', 20.7), airing: flag('Der luftes ud', 'Airing') },
+    programs: [
+      { name: ['Hvilken temperatur?', 'Which temperature?'], on: [changes('lower'), changes('normal'), changes('low'), changes('gap'), POWER], do: [
+        when([isOn('lower')], [['from', 30, of('low')]], [['from', 30, of('normal')]]), take('from', of('gap')),
+        when([isOn('lower')], [['want', 30, of('low')]], [['want', 30, of('normal')]])] },
+      { name: ['Varme', 'Heat'], on: [changes('temp'), changes('want'), changes('gap'), changes('frost'), changes('airing'), changes('fault'), POWER], do: [
+        when([isOn('fault')], [off('heat')], [
+          when([isOn('airing')], [when([below('temp', of('frost'))], [on('heat')], [off('heat')])], [
+            when([least('temp', of('want'))], [off('heat')]), when([below('temp', of('from'))], [on('heat')])])])] },
+      { name: ['Vinduet åbnes', 'The window is opened'], on: [turnsOn('open'), POWER], do: [when([isOn('open')], [start('wait')])] },
+      { name: ['Vinduet lukkes', 'The window is closed'], on: [turnsOff('open')], do: [stop('wait'), off('airing')] },
+      { name: ['Åbent længe nok', 'Open long enough'], on: [ends('wait')], do: [when([isOn('open')], [on('airing')])] },
+    ],
+  },
+  {
+    key: 'alarm', group: 'alarm', version: '1.0', date: [2026, 12, 30],
+    name: ['Tyverialarm', 'Burglar alarm'],
+    note: ['Til og fra med tryk, kodetastatur eller nøgle. Du har tid til at gå ud og til at slå fra, når du kommer hjem. Den er en hjælp, ikke et godkendt alarmanlæg.',
+      'On and off with a button, a keypad or a key. You have time to leave, and to switch it off when you come home. It is a help, not a certified alarm system.'],
+    inputs: {
+      arm: input('Slå til', 'Switch on'), disarm: input('Slå fra', 'Switch off'),
+      door: input('Dør med ventetid', 'Door with a delay', ['Døren, du går ind og ud ad', 'The door that you use']),
+      window: input('Vinduer og andre døre', 'Windows and other doors', ['Alarm med det samme', 'Alarm at once']),
+      motion: input('Bevægelse', 'Motion', ['Alarm med det samme, men ikke mens ventetiden løber', 'Alarm at once, but not while the delay runs']),
+      home: input('Nogen er hjemme', 'Someone is at home', ['ON: bevægelse tæller ikke, fx om natten', 'ON: motion does not count, for example at night']),
+      tamper: input('Sabotage', 'Tampering', ['Alarm, også når den er slået fra', 'Alarm, also when it is switched off']),
+    },
+    outputs: {
+      armed: output('Slået til', 'Switched on', undefined, KEEP), beep: output('Ventetid', 'Delay', ['Til en lille summer: gå ud, eller slå fra', 'For a small buzzer: leave, or switch off']),
+      siren: output('Sirene', 'Siren'), memo: output('Der har været alarm', 'There was an alarm', ['Slukkes, næste gang den slås til', 'Goes off the next time it is switched on'], KEEP),
+      ready: output('Alt er lukket', 'All is closed', ['Døre og vinduer', 'Doors and windows']),
+    },
+    settings: { leave: timer('Tid til at gå ud', 'Time to leave', 45), enter: timer('Tid til at slå fra', 'Time to switch off', 30), sound: timer('Sirenen lyder i', 'The siren sounds for', 180) },
+    internal: { go: flag('Giv alarm', 'Give the alarm') },
+    programs: [
+      { name: ['Slå til', 'Switch on'], on: [turnsOn('arm')], do: [when([isOff('armed'), still('leave')], [off('memo'), on('beep'), start('leave')])] },
+      { name: ['Tiden til at gå ud er slut', 'The time to leave is over'], on: [ends('leave')], do: [off('beep'), on('armed')] },
+      { name: ['Slå fra', 'Switch off'], on: [turnsOn('disarm')], do: [stop('leave'), stop('enter'), stop('sound'), off('armed'), off('beep'), off('siren')] },
+      { name: ['Døren', 'The door'], on: [turnsOn('door')], do: [when([isOn('armed'), isOff('siren'), still('enter')], [on('beep'), start('enter')])] },
+      { name: ['Ikke slået fra i tide', 'Not switched off in time'], on: [ends('enter')], do: [when([isOn('armed')], [on('go')])] },
+      { name: ['Vinduer og andre døre', 'Windows and other doors'], on: [turnsOn('window')], do: [when([isOn('armed')], [on('go')])] },
+      { name: ['Bevægelse', 'Motion'], on: [turnsOn('motion')], do: [when([isOn('armed'), isOff('home'), still('enter')], [on('go')])] },
+      { name: ['Sabotage', 'Tampering'], on: [turnsOn('tamper')], do: [on('go')] },
+      { name: ['Alarm', 'Alarm'], on: [turnsOn('go')], do: [stop('enter'), when([still('leave')], [off('beep')]), on('memo'), on('siren'), start('sound'), off('go')] },
+      { name: ['Sirenen har lydt længe nok', 'The siren has sounded long enough'], on: [ends('sound')], do: [off('siren')] },
+      { name: ['Er alt lukket?', 'Is all closed?'], on: [changes('door'), changes('window'), POWER], do: [when([isOff('door'), isOff('window')], [on('ready')], [off('ready')])] },
+      { name: ['Efter en genstart', 'After a restart'], on: [POWER], do: [
+        when([isOn('siren')], [start('sound')]), when([isOn('beep')], [when([isOn('armed')], [start('enter')], [start('leave')])])] },
+    ],
+  },
+  {
+    key: 'danger', group: 'alarm', version: '1.0', date: [2026, 12, 30],
+    name: ['Røg, gas og vand', 'Smoke, gas and water'],
+    note: ['Tænder lys og sirene ved fare og lukker for vand eller gas. Luk op er lukket, til du nulstiller, og kun når faren er ovre. Godkendte røgalarmer med egen lyd skal stadig være der.',
+      'Switches light and siren on in danger, and shuts off water or gas. The supply stays shut until you reset, and only when the danger is over. Certified smoke alarms with their own sound are still needed.'],
+    inputs: {
+      alert: input('Fare', 'Danger', ['Flere sensorer kan forbindes hertil', 'Several sensors can be connected to it']),
+      quiet: input('Stop lyden', 'Silence'), reset: input('Nulstil', 'Reset', ['Lukker op igen, når faren er ovre', 'Opens again when the danger is over']),
+    },
+    outputs: {
+      siren: output('Sirene', 'Siren'), light: output('Lys', 'Light', ['Alt lys på vejen ud', 'All light on the way out']),
+      memo: output('Der har været fare', 'There was danger', undefined, KEEP), shut: output('Luk for vand eller gas', 'Shut off water or gas', ['ON lukker', 'ON shuts it'], KEEP),
+    },
+    settings: { sound: timer('Sirenen lyder højst i', 'The siren sounds at most for', 600) },
+    programs: [
+      { name: ['Fare', 'Danger'], on: [turnsOn('alert'), POWER], do: [when([isOn('alert')], [on('shut'), on('memo'), on('light'), on('siren'), start('sound')])] },
+      { name: ['Faren er ovre', 'The danger is over'], on: [turnsOff('alert')], do: [stop('sound'), off('siren')] },
+      { name: ['Stop lyden', 'Silence'], on: [turnsOn('quiet'), ends('sound')], do: [stop('sound'), off('siren')] },
+      { name: ['Nulstil', 'Reset'], on: [turnsOn('reset')], do: [stop('sound'), off('siren'), when([isOff('alert')], [off('shut'), off('memo'), off('light')])] },
+    ],
+  },
+  {
+    key: 'bell', group: 'sound', version: '1.0', date: [2026, 12, 30],
+    name: ['Dørklokke', 'Doorbell'],
+    note: ['Klokken lyder kort, uanset hvor længe der trykkes, og et lys kan vise, at nogen er ved døren. Med Stille er der kun lyset.',
+      'The bell sounds briefly, however long the button is held, and a light can show that someone is at the door. With Quiet there is only the light.'],
+    inputs: { press: input('Tryk', 'Button'), quiet: input('Stille', 'Quiet', ['Fx om natten, fra et ur', 'For example at night, from a clock timer']) },
+    outputs: { bell: output('Klokke', 'Bell'), light: output('Lys', 'Light') },
+    settings: { ring: timer('Klokken lyder i', 'The bell sounds for', 1.5), show: timer('Lyset er tændt i', 'The light is on for', 20), rest: timer('Næste gang tidligst efter', 'Again after at least', 4) },
+    programs: [
+      { name: ['Tryk', 'Button'], on: [turnsOn('press')], do: [on('light'), start('show'), when([isOff('quiet'), still('rest')], [on('bell'), start('ring'), start('rest')])] },
+      { name: ['Klokken stopper', 'The bell stops'], on: [ends('ring'), POWER], do: [off('bell')] },
+      { name: ['Lyset slukker', 'The light goes off'], on: [ends('show'), POWER], do: [off('light')] },
+    ],
+  },
+  {
+    key: 'beeps', group: 'sound', version: '1.0', date: [2026, 12, 30],
+    name: ['Lydsignal', 'Sound signal'],
+    note: ['Giver et antal korte toner, når indgangen bliver ON. Med Gentag bliver den ved, så længe indgangen er ON. Brug forskellige antal, så man kan høre, hvad det er.',
+      'Gives a number of short tones when the input goes ON. With Repeat it goes on as long as the input is ON. Use different numbers, so that one can hear what it is.'],
+    inputs: { begin: input('Start', 'Start'), quiet: input('Stille', 'Quiet') },
+    outputs: { sound: output('Lyd', 'Sound') },
+    settings: {
+      count: res('resource_integer', 'Antal toner', 'Number of tones', 3), lit: timer('Tonens længde', 'Length of a tone', 0.3), dark: timer('Mellem tonerne', 'Between the tones', 0.3),
+      again: flag('Gentag', 'Repeat'), rest: timer('Mellem gentagelser', 'Between repetitions', 3),
+    },
+    internal: { sum: res('resource_integer', 'Toner indtil nu', 'Tones so far', 0) },
+    programs: [
+      { name: ['Start', 'Start'], on: [turnsOn('begin'), ends('rest')], do: [when([isOff('quiet')], [stop('dark'), stop('rest'), zero('sum'), on('sound'), start('lit')])] },
+      { name: ['Tonen slutter', 'The tone ends'], on: [ends('lit')], do: [off('sound'), add('sum', 1),
+        when([below('sum', of('count'))], [start('dark')], [when([isOn('again'), isOn('begin')], [start('rest')])])] },
+      { name: ['Næste tone', 'Next tone'], on: [ends('dark')], do: [on('sound'), start('lit')] },
+      { name: ['Gentag ikke mere', 'Repeat no more'], on: [turnsOff('begin')], do: [stop('rest')] },
+      { name: ['Stille', 'Quiet'], on: [turnsOn('quiet'), POWER], do: [stop('lit'), stop('dark'), stop('rest'), off('sound')] },
     ],
   },
   {

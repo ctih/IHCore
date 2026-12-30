@@ -71,6 +71,7 @@ type Condition interface {
 
 // Event is one {method, operand, action} rule on a resource.
 type Event struct {
+	ID      int // of the line in the project
 	Method  int
 	Operand *Resource // optional operand resource (for methods 30/40)
 	Action  Action
@@ -83,8 +84,15 @@ func (ev *Event) run(e *Engine) {
 		return
 	}
 	ev.running = true
+	e.saw(ev.ID)
 	ev.Action.Execute(e)
 	ev.running = false
+}
+
+func (e *Engine) saw(id int) {
+	if e.Watch != nil && id != 0 {
+		e.Watch(id)
+	}
 }
 
 // Resource is a runtime value holder, link source, and link target.
@@ -169,6 +177,10 @@ type Engine struct {
 	// KeepOutputs leaves outputs without a backup mark as they are at power-up. Set
 	// it when only the program was started again and the controller kept running.
 	KeepOutputs bool
+
+	// Watch, if set, is told the id of every resource that changes and of every line of a
+	// program that runs: its events and its actions.
+	Watch func(id int)
 
 	resources map[int]*Resource
 	nextToken uint64
@@ -431,6 +443,7 @@ func (r *Resource) apply(e *Engine, v Value) {
 	r.set(e, v)
 	r.handleEvents(e)
 	if r.Kind == Scene {
+		e.saw(r.ID)
 		e.runScene(r.ID, v)
 	}
 }
@@ -441,6 +454,7 @@ func (r *Resource) set(e *Engine, v Value) {
 	if r.value == r.prev {
 		return
 	}
+	e.saw(r.ID)
 	if r.backup {
 		e.dirty = true
 	}
@@ -654,12 +668,14 @@ func (r *Resource) eventSatisfied(method int, operand *Resource) bool {
 
 // SimpleAction assigns Target via a method (and optional operand).
 type SimpleAction struct {
+	ID      int // of the line in the project
 	Target  *Resource
 	Method  int
 	Operand *Resource
 }
 
 func (a SimpleAction) Execute(e *Engine) {
+	e.saw(a.ID)
 	a.Target.performAction(e, a.Method, a.Operand)
 }
 

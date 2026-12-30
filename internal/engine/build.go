@@ -95,7 +95,7 @@ func BuildFromProject(p *project.Project) *Engine {
 		act := e.compileActions(prog.Actions)
 		for _, ev := range prog.Events {
 			if r := e.Get(ev.ResourceID); r != nil {
-				r.AddEvent(Event{Method: ev.Method, Operand: e.Get(ev.OperandID), Action: act})
+				r.AddEvent(Event{ID: ev.ID, Method: ev.Method, Operand: e.Get(ev.OperandID), Action: act})
 			}
 		}
 		if prog.PowerUp {
@@ -115,7 +115,7 @@ func (e *Engine) compileActions(nodes []project.ActionNode) Action {
 				continue
 			}
 			acts = append(acts, SimpleAction{
-				Target: t, Method: n.Simple.Method, Operand: e.Get(n.Simple.OperandID),
+				ID: n.Simple.ID, Target: t, Method: n.Simple.Method, Operand: e.Get(n.Simple.OperandID),
 			})
 		case n.Sub != nil:
 			acts = append(acts, ConditionalAction{

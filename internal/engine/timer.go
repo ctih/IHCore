@@ -133,6 +133,9 @@ func (r *Resource) timerTick(e *Engine) {
 	r.assignAndExecute(e, Value(cur))
 }
 
+// Counting reports whether r is a timer that is running.
+func (r *Resource) Counting() bool { return r.tCounting }
+
 // timerTest evaluates a timer condition method.
 func (r *Resource) timerTest(method int, operand *Resource) bool {
 	switch method {

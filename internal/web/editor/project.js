@@ -6,9 +6,12 @@
 
 import { Vis, VisError, num, hex } from './vis.js';
 import { PRODUCTS, GROUPS } from './products.js';
-import { BLOCKS } from './blocks.js';
+import { BLOCKS, BLOCK_GROUPS } from './blocks.js';
 import { blockOf, setPart } from './logic.js';
 import * as inner from './program.js';
+import * as L from './live.js';
+import * as tools from './tools.js';
+import { PICTURES, pictureOf } from './icons.js';
 import { S } from './texts.js';
 
 const da = () => LANG === 'da';
@@ -25,9 +28,15 @@ let lib = { tab: 'products', q: '', shown: false, mine: null, open: new Set() };
 let missing = false; // there is no project
 let inside = '', back0 = null; // the function block that is open, and what was selected before
 let big = false, trail = []; // the properties fill the screen, and the way that led to them
+let small = false, peek = false; // the properties are only a line, and are open just for what is selected now
+try { small = localStorage.getItem('pe_small') === '1'; } catch (e) { /* the browser keeps nothing */ }
 
 // what program.js uses
-export { doc, sel, inside, T, pick, F, act, say, ask, askText, choose, col, note, nameField, valueField, valueText, nameOf, place, select, item, openMenu1, svg, linkProps, linkSub, put, draw, isOpen, setOpen };
+export { doc, sel, inside, T, pick, F, act, say, ask, askText, choose, col, note, nameField, valueField, valueText, nameOf, place, select, item, openMenu1, svg, linkProps, linkSub, put, draw, isOpen, setOpen, toField, paint, enumOf, rev, terminal, addr, isOut, wired, serial, isRes, isThing, isRoom, hueEnds, picture, setSerial, setDoc, saveFile, leave };
+export const visible = () => !!box?.offsetParent;
+export const progName = p => inner.name(p);
+// setDoc shows another project that is not in the controller yet.
+function setDoc(d) { if (inside) goOut(false); doc = d; missing = false; sel = ''; big = false; query = ''; frame(); open.clear(); for (const r of d.rooms()) open.add(r.id); paint(); }
 
 // ---- what the elements are ----------------------------------------------------
 
@@ -68,7 +77,8 @@ function place(n, from) {
 const ICONS = {
   room: '<path d="M3 11 12 4l9 7v9H3z"/>', wired: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 10v4M15 10v4"/>',
   radio: '<circle cx="12" cy="14" r="2"/><path d="M8 10a6 6 0 0 1 8 0M5 7a10 10 0 0 1 14 0"/>',
-  led: '<path d="M4 18 20 6v12z"/>', block: '<rect x="6" y="4" width="12" height="16" rx="1"/><path d="M2 8h4M2 16h4M18 12h4"/>',
+  press: '<path d="M9 13.5V6a1.7 1.7 0 0 1 3.4 0v5l4.6 1.2a2.5 2.5 0 0 1 1.9 2.8L18 21h-7l-4-5a1.5 1.5 0 0 1 2-2.5z"/><path d="M6.5 8a4.3 4.3 0 1 1 8.4 0"/>',
+  power: '<path d="M12 3v8M7 6a7.5 7.5 0 1 0 10 0"/>', pulse: '<path d="M2.5 12H7l3-7 4 14 3-7h4.5"/>', block: '<rect x="6" y="4" width="12" height="16" rx="1"/><path d="M2 8h4M2 16h4M18 12h4"/>',
   in: '<path d="M4 12h11M11 8l4 4-4 4M20 5v14"/>', out: '<path d="M4 5v14M9 12h11M16 8l4 4-4 4"/>',
   scene: '<path d="m12 4 2.4 5 5.6.7-4 3.8 1 5.5-5-2.7L7 19l1-5.5-4-3.8 5.600-.7z"/>',
   time: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', value: '<path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.600"/><circle cx="8" cy="17" r="1.6"/>',
@@ -77,18 +87,26 @@ const ICONS = {
   undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-4"/>', redo: '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5 5 0 0 0 0 10h4"/>',
   prog: '<path d="M4 6h10M4 12h16M4 18h12"/>', bolt: '<path d="M13 3 6 13h5l-1 8 8-11h-6z"/>', ask: '<path d="M12 3 21 12 12 21 3 12z"/>', play: '<path d="M7 5v14l11-7z"/>',
   split: '<path d="M4 12h6l6-6h4M10 12l6 6h4"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  down: '<path d="m6 9 6 6 6-6"/>', up: '<path d="m6 15 6-6 6 6"/>',
   grow: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', add: '<path d="M12 5v14M5 12h14"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
-const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+// svg draws an icon, or with x: the picture of a product.
+const svg = n => n.startsWith('x:') ? `<svg class="ic pr" viewBox="0 0 24 24" aria-hidden="true">${PICTURES[n.slice(2)]}</svg>` : `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+const picture = (id, like, radio) => { const p = pictureOf(id, like, radio); return p ? 'x:' + p : radio ? 'radio' : 'wired'; };
 function iconOf(n) {
   if (isRoom(n)) return 'room';
   if (isBlock(n)) return 'block';
-  if (n.tag === 'product_airlink') return 'radio';
-  if (n.tag.startsWith('product_rs485') || n.tag === 'rs485_led_dimmer_channel') return 'led';
-  if (isProduct(n)) return 'wired';
+  if (n.tag === 'rs485_led_dimmer_channel') return 'x:dimmer';
+  if (isProduct(n)) return picture(doc.raw(n, 'product_identifier'), doc.raw(n, 'icon'), n.tag === 'product_airlink');
   if (n.tag === 'resource_scene') return 'scene';
   const r = doc.role(n);
   return r === 'in' ? 'in' : r === 'out' ? 'out' : /timer|_time$|_date$|weekday/.test(n.tag) ? 'time' : 'value';
+}
+
+// litIcon is the icon in the tree: in the live view it lights up.
+function litIcon(n) {
+  const ic = svg(iconOf(n)); if (!L.live.up) return ic;
+  return L.glow(n, ic, isRoom(n) ? [...doc.walk(n)].filter(x => isRes(x) && isProduct(doc.owner(x)) && !x.tag.endsWith('_input')) : isRes(n) ? [n] : isBlock(n) ? (doc.kid(n, 'outputs')?.kids || []).filter(isRes) : [...doc.walk(n)].filter(isRes));
 }
 
 let sayTimer = 0;
@@ -114,7 +132,7 @@ export async function show(el) {
     frame(); listen();
     const o = new ResizeObserver(size); o.observe(document.querySelector('header')); o.observe($('proj_page'));
   }
-  if (hueData === null) loadHue();
+  if (hueData === null) loadHue(); L.resume();
   await load();
 }
 
@@ -164,14 +182,14 @@ function frame() {
   box.innerHTML = `<div class="pe" data-side="${side}">
     <div class="pe-bar"><button data-act="save" title="${escAttr(T('save'))} (Ctrl+S)">${T('save')}</button>${btn('undo', 'undo', 'Ctrl+Z')}${btn('redo', 'redo', 'Ctrl+Y')}
       <input type="text" class="pe-q" placeholder="${escAttr(T('search'))}" aria-label="${escAttr(T('search'))}" value="${escAttr(query)}">
-      <button class="sec pe-lb" data-act="library" aria-expanded="false">${svg('add')}<span>${T('library')}</span></button>${btn('more', 'more')}
+      <button class="sec pe-lb" data-act="library" aria-expanded="false">${svg('add')}<span>${T('library')}</span></button><button class="sec pe-lv" data-act="live" aria-pressed="false" title="${escAttr(T('live_title'))}">${svg('pulse')}<span>${T('live')}</span></button>${btn('more', 'more')}
       <span class="pe-say msg" role="status"></span></div>
     <div class="pe-tabs" role="tablist">${[...two, ...(inside ? [] : [['l', 'library']])].map(([s, k]) => `<button role="tab" data-side="${s}">${T(k)}</button>`).join('')}</div>
-    <div class="pe-in" hidden></div>
+    <div class="pe-in" hidden></div><div class="pe-live" role="status" hidden></div>
     <div class="pe-main">${two.map(([s, k]) => pane(s, k)).join('')}
       <section class="pe-pane pe-lib" data-pane="l" aria-label="${escAttr(T('library'))}"></section></div>
     <section class="pe-prop" tabindex="-1" aria-label="${escAttr(T('props'))}"></section>
-    <div class="pe-none" hidden><p>${T('no_project')}</p><button data-act="other">${T('first')}</button></div></div>`;
+    <div class="pe-none" hidden><p>${T('no_project')}</p><div class="actions"><button data-act="other">${T('first')}</button><button class="sec" data-act="newproject">${T('new_project')}…</button></div></div></div>`;
 }
 
 let drawing = 0;
@@ -184,9 +202,10 @@ function paint() {
   if (big && !(doc && (sel || inside))) big = false;
   const root = $1('.pe'), a = document.activeElement, key = a && box.contains(a) && a.dataset.f;
   const inTree = a?.closest?.('.pe-tree')?.dataset.tree;
-  root.dataset.side = side; root.classList.toggle('lib', lib.shown && !inside); root.classList.toggle('in', !!inside); root.classList.toggle('sel', !!sel && sheet); root.classList.toggle('big', big);
+  root.dataset.side = side; root.classList.toggle('lib', lib.shown && !inside); root.classList.toggle('in', !!inside); root.classList.toggle('sel', !!sel && sheet || L.live.showLog); root.classList.toggle('big', big); root.classList.toggle('small', small && !peek);
   windowed(root, !!inside, inside && nameOf(doc.get(inside))); windowed($1('.pe-prop'), big, T('props'));
-  for (const c of ['.pe-bar', '.pe-tabs', '.pe-in', '.pe-main']) $1(c).inert = big;
+  $1('.pe-lv').setAttribute('aria-pressed', L.live.on); $1('.pe-lv').disabled = !doc; root.classList.toggle('live', L.live.up); L.bar();
+  for (const c of ['.pe-bar', '.pe-tabs', '.pe-in', '.pe-live', '.pe-main']) $1(c).inert = big;
   const m = $1('.pe-say'), home = big ? root : $1('.pe-bar'); if (m.parentNode !== home) home.append(m); // it must be seen
   root.classList.toggle('empty', !doc); $1('.pe-none').hidden = !missing;
   $1('[data-act=save]').disabled = !unsaved(); $1('[data-act=undo]').disabled = !doc?.done.length; $1('[data-act=redo]').disabled = !doc?.undone.length;
@@ -245,7 +264,7 @@ function tree(s) {
 function item(id, lv, exp, ic, name, sub, right, cls, first) {
   const on = id === sel, tab = on || !sel && !first.done; first.done = first.done || tab;
   return `<div role="treeitem" class="pe-row ${cls}" data-id="${escAttr(id)}" style="--lv:${lv}" aria-level="${lv}"${exp === null ? '' : ` aria-expanded="${exp}"`} aria-selected="${on}" tabindex="${tab ? 0 : -1}"${fine.matches && cls !== 'lk' ? ' draggable="true"' : ''}>`
-    + `<span class="tw"></span>${ic ? svg(ic) : ''}<span class="nm">${name}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${right || ''}</div>`;
+    + `<span class="tw"></span>${!ic || ic[0] === '<' ? ic : svg(ic)}<span class="nm">${name}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${right || ''}</div>`;
 }
 const fine = matchMedia('(pointer:fine)');
 
@@ -264,9 +283,10 @@ function row(n, lv, exp, linked, first, count) {
     if (!sub && doc.up(n, x => x.tag === 'settings') && isBlock(doc.owner(n))) right = `<span class="ad">${esc(valueText(n))}</span>`;
     if (wired(n)) right = addr(n) ? `<span class="ad" title="${escAttr(T(isOut(n) ? 'out_n' : 'in_n', { n: addr(n) }))}">${terminal(addr(n), isOut(n))}</span>` : `<span class="ad none" title="${escAttr(T('no_addr'))}">!</span>`;
   }
+  if (isRes(n) && L.live.up) { if (!wired(n)) right = ''; right = L.quick(n) + right + L.chip(n); }
   if (isRes(n) && exp) sub = ''; // its links are in the rows below
   if (isRoom(n)) right = `<span class="cnt">${count || ''}</span>`;
-  return item(n.id, lv, exp, iconOf(n), name, sub, right, (isRoom(n) ? 'room' : '') + (linked.has(n.id) ? ' linked' : ''), first);
+  return item(n.id, lv, exp, litIcon(n), name, sub, right, (isRoom(n) ? 'room' : '') + (linked.has(n.id) ? ' linked' : ''), first);
 }
 
 // ---- links in the tree ----
@@ -291,7 +311,7 @@ function linkSub(n, from) {
   return [l, h].filter(x => x.length).map(x => esc(x[0]) + (x.length > 1 ? ` <b>+${x.length - 1}</b>` : '')).join(', ');
 }
 function linkRows(n, lv, first) {
-  return doc.links(n).map(l => { const v = sceneText(l); return item('ln:' + l.here.id, lv, null, '', esc(arrow(l) + place(l.other, inside ? null : n)), '', v && `<span class="ad">${esc(v)}</span>`, 'lk', first); }).join('')
+  return doc.links(n).map(l => { const v = sceneText(l); return item('ln:' + l.here.id, lv, null, '', esc(arrow(l) + place(l.other, inside ? null : n)), '', (v && `<span class="ad">${esc(v)}</span>`) + L.chip(l.other), 'lk', first); }).join('')
     + hueEnds(n).map((h, i) => item(`lh:${n.id}:${i}`, lv, null, '', esc(h.text), '', '', 'lk', first)).join('');
 }
 const withLinks = n => [...doc.walk(n)].filter(x => isRes(x) && (doc.links(x).length || hueEnds(x).length));
@@ -313,19 +333,33 @@ function unlink(here) {
 // properties in a window. What has no such window gets the focus in its first field.
 function openIt(id) {
   const n = doc.get(id), r = linkRow(id), h = hueNode(id);
-  if (r) { if (r.hue) goHue(r.hue.id); else if (r.l.other) goEnd(r.l.other); return; }
+  if (r) { if (r.hue) goHue(r.hue.id); else if (r.l.other) goEnd(r.l.other, endRow(r.l)); return; }
   if (!inside && n && isBlock(n)) { enter(id); return; }
   if (hasWindow(n) || h && h.kind !== 'top') { grow(id); return; }
-  select(id); $1('.pe-prop [data-f]')?.focus();
+  select(id); toField();
+}
+// toField puts the cursor in a field of the properties, and opens them for it.
+function toField(q = '[data-f]') {
+  if (small && !peek) { peek = true; paint(); }
+  $1('.pe-prop ' + q)?.focus();
 }
 const hasWindow = n => isRes(n) || isProduct(n) || n?.tag === 'rs485_led_dimmer_channel';
 function grow(id = sel) { sel = id; big = true; trail = []; paint(); $1('.pe-prop').focus(); }
 function shrink() { document.activeElement?.blur?.(); big = false; trail = []; paint(); focusRow(side); rowOf(sel)?.scrollIntoView({ block: 'nearest' }); } // blur takes over what is in the field
 
-// goEnd goes to the other end of a link. An open window goes along, and knows the way back.
-function goEnd(o) {
+// foldProps makes the properties a line at the bottom, or opens them again. The browser remembers it.
+function foldProps() {
+  small = !(small && !peek); peek = false;
+  try { localStorage.setItem('pe_small', small ? '1' : '0'); } catch (e) { /* then only until the page is loaded again */ }
+  paint(); $1('.pe-prop [data-act=small]')?.focus();
+}
+
+// goEnd goes to the other end of a link: to the row of that link there, if it is given. An open
+// window goes along, and knows the way back.
+const endRow = l => l.there ? 'ln:' + l.there.id : '';
+function goEnd(o, row) {
   const keep = big && (hasWindow(o) || isBlock(o)); if (keep) trail.push(sel);
-  select(o.id, { reveal: true, focus: !keep, keep }); if (keep) $1('.pe-prop').focus();
+  select(!keep && linkRow(row) ? row : o.id, { reveal: true, focus: !keep, keep }); if (keep) $1('.pe-prop').focus();
 }
 function goHue(id) {
   const h = hueNode(id), keep = big; if (!h) return;
@@ -338,8 +372,10 @@ function goPrev() { const id = trail.pop(); if (id && (doc.get(id) || linkRow(id
 
 function select(id, { reveal = false, focus = false, keep = false, s } = {}) {
   if (!keep) { big = false; trail = []; }
+  if (sel !== id) peek = false;
+  if (id) L.live.showLog = false;
   sel = id;
-  const n = doc.get(id); sheet = !isRoom(n) && id !== 'hue';
+  const link = reveal && linkRow(id), n = link ? link.n : doc.get(id); sheet = !isRoom(n) && id !== 'hue';
   if (reveal && n) {
     const b = blockOf(doc, n), deep = b && n !== b && doc.up(n, x => x.tag === 'programs' || x.tag === 'internalsettings');
     if (inside && (b?.id !== inside || n === b)) goOut(false); else if (!inside && deep) enter(b.id, false);
@@ -347,7 +383,7 @@ function select(id, { reveal = false, focus = false, keep = false, s } = {}) {
   if (s) side = s;
   if (reveal && n) {
     if (!isRoom(n)) side = sideOf(n);
-    for (let x = n.up; x; x = x.up) if (x.id) setOpen(x, true);
+    for (let x = link ? n : n.up; x; x = x.up) if (x.id) setOpen(x, true);
     if (query && !rowOf(id)) { query = ''; $1('.pe-q').value = ''; }
   }
   paint();
@@ -391,16 +427,19 @@ const hueEnds = n => !hueOn() ? [] : [
   ...hueData.inputs.filter(x => x.to === id10(n)).flatMap(x => x.from.map(p => { const f = huePoint(p); return { text: '\u2190 Hue: ' + (f ? f.d.name : T('gone')), id: f ? 'hue:p:' + p : '' }; })),
   ...hueData.uses.filter(u => u.from === id10(n)).map(u => { const l = hueLamp(u.lamp); return { text: '\u2192 Hue: ' + (l ? hueLName(l) : T('gone')), id: l ? 'hue:l:' + u.lamp : '' }; })];
 
+// hueDevPic goes by what a device can do.
+const hueDevPic = d => { const has = k => d.points.some(p => p.kind === k), b = d.points.filter(p => p.kind === 'button').length; return has('motion') ? 'pir' : has('contact') ? 'contact' : has('turn') ? 'puck' : b > 1 ? 'remote8' : b ? 'push' : has('light') ? 'dusk' : has('temperature') ? 'temp' : 'relay'; };
+
 function hueTree(q, first) {
   if (!hueOn()) return '';
-  const out = [], fits = s => q.every(w => plain('hue ' + s).includes(w)), add = (id, lv, exp, name, sub) => out.push(item(id, lv, exp, 'hue', esc(name), sub ? esc(sub) : '', '', lv === 1 ? 'room' : '', first));
+  const out = [], fits = s => q.every(w => plain('hue ' + s).includes(w)), add = (id, lv, exp, name, sub, ic = 'hue', on = null, sensor) => out.push(item(id, lv, exp, on === null ? ic : L.hueGlow(id, svg(ic), on, sensor), esc(name), sub ? esc(sub) : '', '', lv === 1 ? 'room' : '', first));
   const isOpen = open.has('hue') || q.length > 0;
   if (isOpen) {
     for (const d of hueData.devices) if (d.points.length && fits(d.name + ' ' + d.room)) {
-      add('hue:d:' + d.id, 2, open.has('hue:d:' + d.id), d.name, d.room);
-      if (open.has('hue:d:' + d.id)) for (const p of d.points) add('hue:p:' + p.id, 3, null, hueName(d, p), '');
+      add('hue:d:' + d.id, 2, open.has('hue:d:' + d.id), d.name, d.room, 'x:' + hueDevPic(d), d.points.some(p => p.on), true);
+      if (open.has('hue:d:' + d.id)) for (const p of d.points) add('hue:p:' + p.id, 3, null, hueName(d, p), '', 'in', !!p.on, true);
     }
-    for (const l of hueData.lamps) if (fits(hueLName(l) + ' ' + (l.room || ''))) add('hue:l:' + l.id, 2, null, hueLName(l), l.kind === 'lamp' || l.kind === 'plug' ? l.room : T('hue_group'));
+    for (const l of hueData.lamps) if (fits(hueLName(l) + ' ' + (l.room || ''))) add('hue:l:' + l.id, 2, null, hueLName(l), l.kind === 'lamp' || l.kind === 'plug' ? l.room : T('hue_group'), l.kind === 'plug' ? 'x:plug' : l.kind === 'lamp' ? 'x:lamp' : 'x:lamps', !!l.on);
   }
   if (!out.length && q.length) return '';
   const list = out.splice(0); add('hue', 1, isOpen, 'Philips Hue', '');
@@ -504,9 +543,11 @@ function valueText(n) {
 function props() {
   const el = $1('.pe-prop'), top = el.scrollTop; fields = new Map();
   const n = doc && (sel || inside) ? doc.get(sel || inside) : null, h = doc && sel && !n ? hueNode(sel) : null, k = doc && sel && !n && !h ? linkRow(sel) : null;
-  if (!n && !h && !k) { el.innerHTML = doc ? `<p class="pe-empty">${T('pick_one')}</p>` : ''; el.dataset.for = ''; return; }
   const ib = (a, ic, key, more = '') => `<button class="sec pe-ib" data-act="${a}" title="${escAttr(T(key))}" aria-label="${escAttr(T(key))}"${more}>${svg(ic)}</button>`;
-  const head = (kind, title) => `<div class="pe-ph">${big && trail.length ? ib('prev', 'back', 'back', ' data-f="prev"') : ''}<span class="pe-tt"><small>${esc(kind)}</small><b>${esc(title)}</b></span>${big ? ib('undo', 'undo', 'undo', doc.done.length ? '' : ' disabled') + ib('redo', 'redo', 'redo', doc.undone.length ? '' : ' disabled') : ''}${h ? '' : ib('menu', 'more', 'actions', ' aria-haspopup="menu"')}${big ? '' : ib('grow', 'grow', 'open_win')}${big || sel ? ib('unsel', 'close', 'close') : ''}</div>`;
+  const fold = small && !peek ? ib('small', 'up', 'unfold') : ib('small', 'down', 'fold');
+  if (L.live.showLog && !big) { el.innerHTML = `<div class="pe-ph"><span class="pe-tt"><b>${T('live_log')}</b></span>${fold}${ib('livelog', 'close', 'close')}</div>${L.logBox()}`; el.dataset.for = ''; return; }
+  if (!n && !h && !k) { el.innerHTML = doc ? `<div class="pe-ph"><span class="pe-tt pe-info">${T('pick_one')}</span>${fold}</div>` : ''; el.dataset.for = ''; return; }
+  const head = (kind, title) => `<div class="pe-ph">${big && trail.length ? ib('prev', 'back', 'back', ' data-f="prev"') : ''}<span class="pe-tt"><small>${esc(kind)}</small><b>${esc(title)}</b></span>${n && isRes(n) ? L.controls(n) : ''}${big ? ib('undo', 'undo', 'undo', doc.done.length ? '' : ' disabled') + ib('redo', 'redo', 'redo', doc.undone.length ? '' : ' disabled') : ''}${h ? '' : ib('menu', 'more', 'actions', ' aria-haspopup="menu"')}${big ? '' : fold + ib('grow', 'grow', 'open_win')}${big || sel ? ib('unsel', 'close', 'close') : ''}</div>`;
   el.innerHTML = h ? hueProps(h, head) : k ? endProps(k, head) : isRoom(n) ? roomProps(n, head) : inside && n.id !== inside ? inner.props(n, head) : isBlock(n) ? blockProps(n, head) : isRes(n) ? resProps(n, head) : productProps(n, head);
   if (inside && inner.isLocked(doc.get(inside))) el.querySelectorAll('[data-f],[data-unlink],[data-act=linkto],[data-act=hueto]').forEach(f => { f.disabled = true; });
   if (el.dataset.for === sel) el.scrollTop = top; else { el.dataset.for = sel; el.scrollTop = 0; }
@@ -565,6 +606,7 @@ function productProps(n, head) {
     if (!radios) loadRadios();
     tech.push(F.text('serial', T('serial'), serial(n), v => setSerial(n, v), { max: 20, hint: T('serial_hint') }));
     const used = new Set([...doc.walk()].filter(x => x.tag === 'product_airlink').map(serial)), free = (radios || []).filter(r => !used.has(r.serial.toLowerCase().replace(/^0+/, '')));
+    tech.push(`<div class="actions pe-adds"><button class="sec" data-act="findradio" data-f="findradio">${svg('radio')}${T('radio_find')}\u2026</button></div>`);
     if (free.length) tech.push(F.pick('serial2', T('serial_pick'), '', [['', T('choose')], ...free.map(r => [r.serial, `${r.serial} ${r.name || ''} (${T('channels', { n: r.channels })})`])], v => v && setSerial(n, v)));
   }
   if (n.tag === 'product_rs485_led_dimmer') tech.push(attrText('serial', T('serial'), n, 'serialnumber', { max: 20 }));
@@ -601,7 +643,7 @@ function resProps(n, head) {
 }
 const kindName = n => n.tag === 'resource_scene' ? 'scene' : { in: isThing(doc.owner(n)) && !isBlock(doc.owner(n)) ? 'output' : 'input', out: isBlock(doc.owner(n)) ? 'output' : 'input' }[doc.role(n)] || 'setting';
 
-const goBtn = o => o ? `<button class="sec" data-go-id="${o.id}" aria-label="${escAttr(T('goto_n', { n: place(o) }))}">${T('goto')}</button>` : '';
+const goBtn = (o, row = '') => o ? `<button class="sec" data-go-id="${o.id}"${row && ` data-go-row="${row}"`} aria-label="${escAttr(T('goto_n', { n: place(o) }))}">${T('goto')}</button>` : '';
 const goHueBtn = h => h.id ? `<button class="sec" data-go-hue="${escAttr(h.id)}">${T('goto')}</button>` : '';
 // sceneFields are what a scene does with the output at the other end.
 function sceneFields(l) {
@@ -612,19 +654,20 @@ function sceneFields(l) {
   return '';
 }
 
-function linkProps(n, title = T('links')) {
+function linkProps(n, title) {
   const list = doc.links(n), can = doc.role(n) !== null, hue = hueEnds(n);
-  if (!can && !list.length && !hue.length) return '';
-  const rows = list.map(l => `<li><div><span>${arrow(l)}${esc(place(l.other))}</span>${goBtn(l.other)}<button class="sec" data-unlink="${l.here.id}" aria-label="${escAttr(T('unlink') + ': ' + place(l.other))}">${T('unlink')}</button></div>${sceneFields(l)}</li>`).join('')
+  const now = title ? L.controls(n) : ''; // or it is in the heading
+  if (!can && !list.length && !hue.length && !now) return '';
+  const rows = list.map(l => `<li><div><span>${arrow(l)}${esc(place(l.other))}</span>${goBtn(l.other, endRow(l))}<button class="sec" data-unlink="${l.here.id}" aria-label="${escAttr(T('unlink') + ': ' + place(l.other))}">${T('unlink')}</button></div>${sceneFields(l)}</li>`).join('')
     + hue.map(h => `<li><div><span>${esc(h.text)}</span>${goHueBtn(h)}</div></li>`).join('');
-  return `<div class="pe-col"><h4>${esc(title)}</h4><ul class="pe-links">${rows || `<li class="pe-info">${T('no_links')}</li>`}</ul><div class="actions">${can ? `<button class="sec" data-act="linkto" data-res="${n.id}">${T('linkto')}</button>` : ''}${hueOn() && fitsHueAny(n) ? `<button class="sec" data-act="hueto" data-res="${n.id}">${T('hueto')}</button>` : ''}</div></div>`;
+  return `<div class="pe-col"><h4>${esc(title || T('links'))}</h4>${now}<ul class="pe-links">${rows || `<li class="pe-info">${T('no_links')}</li>`}</ul><div class="actions">${can ? `<button class="sec" data-act="linkto" data-res="${n.id}">${T('linkto')}</button>` : ''}${hueOn() && fitsHueAny(n) ? `<button class="sec" data-act="hueto" data-res="${n.id}">${T('hueto')}</button>` : ''}</div></div>`;
 }
 
 // endProps is for the row of a link: both of its ends.
 function endProps({ n, l, hue }, head) {
   const end = (k, text, btn) => `<li><div><span><small>${T(k)}</small>${esc(text)}</span>${btn}</div></li>`, here = end(l ? l.out ? 'from' : 'to' : 'ends_here', place(n), goBtn(n));
   if (hue) return head(T('link'), `${nameOf(n)} ${hue.text}`) + `<div class="pe-cols"><div class="pe-col"><ul class="pe-links">${here}${end('ends_there', hue.text.slice(2), goHueBtn(hue))}</ul></div><div class="pe-col"><p class="pe-info">${T('hue_info')}</p></div></div>`;
-  const there = end(l.out ? 'to' : 'from', place(l.other), goBtn(l.other)), [a, b] = l.out ? [n, l.other] : [l.other, n];
+  const there = end(l.out ? 'to' : 'from', place(l.other), goBtn(l.other, endRow(l))), [a, b] = l.out ? [n, l.other] : [l.other, n];
   return head(T('link'), `${nameOf(a)} \u2192 ${nameOf(b)}`) + `<div class="pe-cols"><div class="pe-col"><ul class="pe-links">${l.out ? here + there : there + here}</ul></div><div class="pe-col">${sceneFields(l)}<div class="actions"><button class="sec" data-unlink="${l.here.id}">${T('unlink_1')}</button></div></div></div>`;
 }
 const fitsHueAny = n => ['motion', 'temperature', 'light'].some(k => fitsHue({ kind: 'p', p: { kind: k } }, n));
@@ -633,7 +676,7 @@ function hueProps(h, head) {
   if (h.kind === 'top') return head('Philips Hue', hueData.name || 'Hue Bridge') + `<p class="pe-info">${T('hue_info')}</p><div class="actions"><button class="sec" data-go="hue">${T('hue_page')}</button></div>`;
   if (h.kind === 'd') return head('Philips Hue', h.d.name) + `<p class="pe-info">${esc([h.d.product, h.d.room].filter(Boolean).join(' \u00b7 '))}</p><p class="pe-info">${T('hue_drag')}</p>`;
   const to = h.kind === 'p' ? hueData.inputs.filter(x => x.from.includes(h.p.id)).map(x => x.to) : hueData.uses.filter(u => u.lamp === h.l.id).map(u => u.from);
-  const names = to.map(i => [...doc.ids.values()].find(x => id10(x) === i)).map(x => `<li><div><span>${esc(place(x))}</span>${x ? `<button class="sec" data-go-id="${x.id}">${T('goto')}</button>` : ''}</div></li>`).join('');
+  const names = to.map(i => [...doc.ids.values()].find(x => id10(x) === i)).map(x => `<li><div><span>${esc(place(x))}</span>${x ? `${goBtn(x, `lh:${x.id}:${hueEnds(x).findIndex(y => y.id === sel)}`)}` : ''}</div></li>`).join('');
   return head('Philips Hue', h.kind === 'p' ? `${h.d.name} \u00b7 ${hueName(h.d, h.p)}` : hueLName(h.l))
     + `<div class="pe-cols"><div class="pe-col"><h4>${T('links')}</h4><ul class="pe-links">${names || `<li class="pe-info">${T('no_links')}</li>`}</ul><div class="actions"><button class="sec" data-act="hueconnect">${T('connect')}</button></div></div><div class="pe-col"><p class="pe-info">${T('hue_info')}</p></div></div>`;
 }
@@ -658,9 +701,9 @@ function used() {
 
 // entries of the library: { key, group, name, sub, add(room, at) }
 function entries() {
-  if (lib.tab === 'products') return PRODUCTS.map((p, i) => ({ key: 'p' + i, group: pick(GROUPS.find(g => g[0] === p.group).slice(1)), name: pick(p.name), add: (room, at) => doc.addProduct(room, p, pick, {}, at) }));
+  if (lib.tab === 'products') return PRODUCTS.map((p, i) => ({ key: 'p' + i, group: pick(GROUPS.find(g => g[0] === p.group).slice(1)), name: pick(p.name), ic: picture(p.set.product_identifier, p.set.icon, p.tag === 'product_airlink'), add: (room, at) => doc.addProduct(room, p, pick, {}, at) }));
   const none = { key: 'new', group: 'IHCore', name: T('empty_block'), sub: T('empty_block_sub'), add: inner.newBlock };
-  const own = BLOCKS.map((b, i) => ({ key: 'o' + i, group: 'IHCore', name: pick(b.name), sub: pick(b.note), add: (room, at) => doc.addBlock(room, b, pick, at) }));
+  const own = Object.keys(BLOCK_GROUPS).flatMap(g => BLOCKS.filter(b => b.group === g)).map((b, i) => ({ key: 'o' + i, group: 'IHCore: ' + pick(BLOCK_GROUPS[b.group]), name: pick(b.name), sub: pick(b.note), add: (room, at) => doc.addBlock(room, b, pick, at) }));
   const mine = (lib.mine || []).map(b => ({ key: 'm' + b.id, id: b.id, group: b.folder ? `${T('imported')}: ${b.folder}` : T('imported'), name: b.name + (b.version ? ` (${b.version})` : ''), sub: b.note,
     add: async (room, at) => { const r = await fetch('api/blocks/file?id=' + encodeURIComponent(b.id)); if (!r.ok) throw new Error(await r.text()); return doc.insert(room, Vis.fromBytes(await r.arrayBuffer()).text(), { at }); } }));
   const here = used().map(b => ({ key: 'u' + b.id, group: T('from_project'), name: nameOf(b), sub: place(b), add: (room, at) => doc.insert(room, doc.clip(b), { copy: true, at }) }));
@@ -686,7 +729,7 @@ function library() {
   const q = words(lib.q), groups = new Map();
   for (const e of entries()) if (q.every(w => plain(e.name + ' ' + e.group + ' ' + (e.sub || '')).includes(w))) { if (!groups.has(e.group)) groups.set(e.group, []); groups.get(e.group).push(e); }
   const html = [...groups].map(([g, list]) => `<details data-g="${escAttr(g)}"${q.length || lib.open.has(g) || g === 'IHCore' && !lib.open.has('-IHCore') ? ' open' : ''}><summary>${esc(g)} <span class="cnt">${list.length}</span></summary>${list.map(e =>
-    `<div class="pe-li"><button data-add="${escAttr(e.key)}"${fine.matches ? ' draggable="true"' : ''}><b>${esc(e.name)}</b>${e.sub ? `<small>${esc(e.sub)}</small>` : ''}</button>${e.id ? `<button class="sec pe-ib" data-forget="${escAttr(e.id)}" title="${escAttr(T('forget'))}" aria-label="${escAttr(T('forget') + ': ' + e.name)}">${svg('close')}</button>` : ''}</div>`).join('')}</details>`).join('')
+    `<div class="pe-li"><button data-add="${escAttr(e.key)}"${fine.matches ? ' draggable="true"' : ''}>${e.ic ? svg(e.ic) : ''}<span><b>${esc(e.name)}</b>${e.sub ? `<small>${esc(e.sub)}</small>` : ''}</span></button>${e.id ? `<button class="sec pe-ib" data-forget="${escAttr(e.id)}" title="${escAttr(T('forget'))}" aria-label="${escAttr(T('forget') + ': ' + e.name)}">${svg('close')}</button>` : ''}</div>`).join('')}</details>`).join('')
     || `<p class="pe-empty">${T('nothing')}</p>`;
   if (el._h !== html) { el._h = html; const l = el.querySelector('.pe-ll'), top = l.scrollTop; l.innerHTML = html; l.scrollTop = top; }
 }
@@ -698,7 +741,7 @@ async function add(entry, room = target(), at) {
     if (entry.key === 'new') { select(n.id, { reveal: true }); enter(n.id); return; }
     open.add(room.id); open.add(n.id);
     select(n.id, { reveal: true }); say(T('added', { n: nameOf(n), r: nameOf(room) }), 'ok');
-    if (isProduct(n) && fine.matches) box.querySelector('[data-f=position]')?.focus();
+    if (isProduct(n) && fine.matches && !small) toField('[data-f=position]');
   } catch (e) { draw(); say(errText(e), 'err'); }
 }
 
@@ -759,7 +802,7 @@ function choose(title, list) {
   }).then(r => r ? res : null);
 }
 
-const pickRoom = (title, not) => choose(title, doc.rooms().filter(r => r !== not).map(r => ({ value: r, name: nameOf(r) })));
+const pickRoom = (title, not) => !doc.rooms().length ? newRoom() /* the first one */ : choose(title, doc.rooms().filter(r => r !== not).map(r => ({ value: r, name: nameOf(r) })));
 
 // ---- what can be done with an element ----------------------------------------------
 
@@ -814,6 +857,7 @@ async function moveTo(n) { const r = await pickRoom(T('move_title', { n: nameOf(
 async function newRoom(after) {
   const name = await askText(T('new_room'), '', T('add')); if (!name) return;
   const g = after?.up, r = act(() => doc.addRoom(name, g ? g.kids.indexOf(after) + 1 : undefined)); if (r) { open.add(r.id); select(r.id, { reveal: true, focus: true }); }
+  return r;
 }
 function shift(n, by) {
   const same = n.up.kids.filter(k => isRoom(n) ? isRoom(k) : isBlock(k) === isBlock(n) && isThing(k)), other = same[same.indexOf(n) + by];
@@ -842,15 +886,16 @@ function menuFor(id) {
   if (h) return [h.kind === 'p' || h.kind === 'l' ? [T('connect'), hueConnect] : [T('hue_page'), () => goTo('hue')]];
   const k = linkRow(id);
   if (k) {
-    const to = k.hue ? k.hue.id && [k.hue.text.slice(2), () => goHue(k.hue.id)] : k.l.other && [place(k.l.other, inside ? null : k.n), () => goEnd(k.l.other)];
+    const to = k.hue ? k.hue.id && [k.hue.text.slice(2), () => goHue(k.hue.id)] : k.l.other && [place(k.l.other, inside ? null : k.n), () => goEnd(k.l.other, endRow(k.l))];
     return [...(to ? [[T('goto_n', { n: to[0] }), to[1], 'Enter']] : []), ...(k.hue || inside && inner.isLocked(doc.get(inside)) ? [] : [null, [T('unlink_1'), () => unlink(k.l.here), 'Del', true]])];
   }
+  const now = n && isRes(n) ? L.menu(n) : []; if (now.length) now.push(null);
   const own = !big && hasWindow(n) ? [[T('open'), () => grow(id), 'Enter'], null] : [];
-  if (inside) return [...own, ...inner.menu(n)].map(i => i && i[1] === 'rename' ? [i[0], () => startRename(n), i[2]] : i);
+  if (inside) return [...now, ...own, ...inner.menu(n)].map(i => i && i[1] === 'rename' ? [i[0], () => startRename(n), i[2]] : i);
   if (!n) return [[T('new_room'), () => newRoom()]];
   const m = [];
   if (isRoom(n)) {
-    m.push([T('add_product'), () => toLibrary('products')], [T('add_block'), () => toLibrary('blocks')], [T('new_block'), () => add(entries().find(e => e.key === 'new') || { key: 'new', add: inner.newBlock }, n)], [T('new_room'), () => newRoom(n)], null, [T('rename'), () => startRename(n), 'F2']);
+    m.push([T('add_product'), () => toLibrary('products')], [T('add_block'), () => toLibrary('blocks')], [T('radio_add') + '\u2026', () => tools.findRadio(n)], [T('new_block'), () => add(entries().find(e => e.key === 'new') || { key: 'new', add: inner.newBlock }, n)], [T('new_room'), () => newRoom(n)], null, [T('rename'), () => startRename(n), 'F2']);
     if (narrow1.matches) m.push([T('props'), () => { sheet = true; draw(); }]);
     if (copied) m.push([T('paste_n', { n: copied.name }), () => paste(n), 'Ctrl+V']);
     m.push([T('up'), () => shift(n, -1)], [T('down'), () => shift(n, 1)]);
@@ -858,6 +903,7 @@ function menuFor(id) {
   } else if (isThing(n)) {
     if (isBlock(n)) m.push([T('open_block'), () => enter(n.id), 'Enter'], null); else m.push(...own);
     if (!big && withLinks(n).length) m.push([T('show_links'), () => showLinks(n)], null);
+    if (n.tag === 'product_airlink') m.push([T('radio_find') + '\u2026', () => tools.findRadio(n)], null);
     m.push([T('rename'), () => startRename(n), 'F2'], [T('copy'), () => copy(n), 'Ctrl+C'], [T('duplicate'), () => duplicate(n), 'Ctrl+D']);
     if (copied) m.push([T('paste_n', { n: copied.name }), () => paste(n.up), 'Ctrl+V']);
     m.push([T('moveto'), () => moveTo(n)], [T('up'), () => shift(n, -1)], [T('down'), () => shift(n, 1)]);
@@ -866,12 +912,12 @@ function menuFor(id) {
     const l = isRes(n) ? doc.links(n) : []; let some = false;
     if (isRes(n) && doc.role(n)) m.push([T('linkto'), () => linkTo(n)]);
     if (isRes(n) && hueOn() && fitsHueAny(n)) m.push([T('hueto'), () => hueTo1(n)]);
-    for (const x of l.slice(0, 6)) if (x.other) m.push([T('goto_n', { n: place(x.other, n) }), () => goEnd(x.other)]);
+    for (const x of l.slice(0, 6)) if (x.other) m.push([T('goto_n', { n: place(x.other, n) }), () => goEnd(x.other, endRow(x))]);
     if (l.length === 1) m.push([T('unlink_1'), () => act(() => { doc.unlink(l[0].here); })]);
     if (l.length > 1) m.push([T('unlink_all', { n: l.length }), () => act(() => { doc.tx({ op: 'unlinkall', id: n.id }, () => { for (const x of l) doc.unlink(x.here); }); })]);
     some = m.length > 0; if (some) m.push(null);
     m.push([T('rename'), () => startRename(n), 'F2']);
-    return own.concat(m);
+    return [...now, ...own, ...m];
   }
   m.push(null, [T('delete'), () => remove(n), 'Del', true]);
   return m;
@@ -970,6 +1016,7 @@ function describe(c) {
     case 'link': return T('c_link', { a: n(c.a), b: n(c.b) });
     case 'unlink': return T('c_unlink', { a: n(c.a), b: n(c.b) });
     case 'unlinkall': return T('c_unlinkall', { a: n(c.id) });
+    case 'details': return T('c_details');
     case 'prog': return T('c_prog', { a: q(c.name), b: n(c.in) });
   }
   if (c.name) return T('c_set', { a: q(c.name) });
@@ -990,8 +1037,9 @@ function worth(list) {
 async function save() {
   if (!unsaved()) return;
   document.activeElement?.blur?.(); // takes over what is in the field
+  if (![...doc.walk()].some(isRes)) { say(T('save_nothing'), 'err'); return; }
   const list = doc.changes(), lines = [...new Set(worth(list || []).map(describe))];
-  const ok = await ask(T('save_title'), (list ? `<ul class="pe-changes">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p>${T('changes_unknown')}</p>`) + `<p class="pe-info">${T('save_note')}</p>`, [['yes', T('save')], ['no', T('cancel'), 'sec']]);
+  const ok = await ask(T('save_title'), (list ? `<ul class="pe-changes">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p>${T(doc.fresh ? 'save_fresh' : 'changes_unknown')}</p>`) + `<p class="pe-info">${T('save_note')}</p>`, [['yes', T('save')], ['no', T('cancel'), 'sec']]);
   if (ok) await send(rev);
 }
 
@@ -1008,7 +1056,7 @@ async function send(base) {
     const res = await r.json();
     if (res.conflict) { say(''); await conflict(); return; }
     if (!res.ok) { say(''); await refused(res.problems || []); return; }
-    rev = res.rev; doc.saved = at; projDirty(); loadStatus(); say(T('saved'), 'ok');
+    rev = res.rev; doc.saved = at; doc.fresh = false; projDirty(); loadStatus(); say(T('saved'), 'ok');
   } catch (e) { say(T('save_fail') + errText(e), 'err'); } finally { draw(); }
 }
 
@@ -1035,8 +1083,8 @@ async function intoLibrary(b) {
 }
 
 const downloadMine = () => saveFile(doc.toBytes(), 'ihcproject.vis');
-function saveFile(bytes, name) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/xml' })); a.download = name;
+function saveFile(bytes, name, type = 'application/xml') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
@@ -1055,16 +1103,18 @@ async function versions() {
 
 function moreMenu(b) {
   const r = b.getBoundingClientRect(), all = (on) => () => { open.clear(); if (on) for (const n of inside ? inner.roots('g') : doc.rooms()) open.add(n.id); draw(); };
-  openMenu1([...(doc ? [...(inside ? [] : [[T('new_room'), () => newRoom()]]), [T(inside ? 'open_progs' : 'open_all'), all(true)], ...(inside && withLinks(doc.get(inside)).length ? [[T('show_links'), () => showLinks(doc.get(inside))]] : []), [T('close_all'), all(false)], null, [T('lists') + '\u2026', inner.lists], [T('download_vis'), downloadMine]] : []),
-    [T('versions'), versions], [T('other'), other]], r.right - 240, r.bottom + 4, b);
+  openMenu1([...(doc ? [...(inside ? [] : [[T('new_room'), () => newRoom()]]), [T(inside ? 'open_progs' : 'open_all'), all(true)], ...(inside && withLinks(doc.get(inside)).length ? [[T('show_links'), () => showLinks(doc.get(inside))]] : []), [T('close_all'), all(false)], null, [T('lists') + '\u2026', inner.lists], [T('details') + '\u2026', tools.projectDetails], [T('print_lists'), tools.printLists], null, [T('download_vis'), downloadMine]] : []),
+    [T('versions'), versions], [T('other'), other], [T('new_project') + '\u2026', tools.newProject]], r.right - 240, r.bottom + 4, b);
 }
 async function other() { if (await leave()) { $('proj_src_home').appendChild($('proj_src')); $('proj_src_dlg').showModal(); loadSources(); } }
 
 // ---- events ------------------------------------------------------------------------------------
 
 const ACTS = {
+  newproject: tools.newProject, findradio: () => tools.findRadio(doc.get(sel)),
   save, undo: () => back('undo'), redo: () => back('redo'),
-  library: () => { lib.shown = !lib.shown; paint(); if (lib.shown) $1('.pe-lq')?.focus(); }, more: b => moreMenu(b), other, unsel: () => { if (big) shrink(); else { sel = ''; draw(); } }, grow: () => grow(), prev: goPrev,
+  library: () => { lib.shown = !lib.shown; paint(); if (lib.shown) $1('.pe-lq')?.focus(); }, more: b => moreMenu(b), other, unsel: () => { if (big) shrink(); else { sel = ''; draw(); } }, grow: () => grow(), prev: goPrev, small: foldProps, live: () => L.toggle(),
+  livelog: () => { L.live.showLog = !L.live.showLog; if (L.live.showLog && small) peek = true; paint(); },
   menu: b => { const r = b.getBoundingClientRect(); openMenu1(menuFor(sel || inside), r.left - 180, r.bottom + 4, b); },
   enter: () => enter(sel), leave: () => goOut(), unlock: () => inner.setLock(doc.get(inside), false), lists: () => inner.lists(), newprogram: () => inner.newProgram(),
   addproduct: () => toLibrary('products'), addblock: () => toLibrary('blocks'), linkto: b => linkTo(doc.get(b.dataset.res)), hueto: b => hueTo1(doc.get(b.dataset.res)), hueconnect: hueConnect,
@@ -1079,10 +1129,12 @@ function back(which) {
 const strip = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
 
 function listen() {
+  L.listen(box);
   let last = null; // the click before: the second of two counts for its row, whatever has come up under the pointer
   box.addEventListener('click', async e => {
     const el = e.target, b = el.closest('button'), was = last; last = null;
     if (e.detail === 2 && was) { if (was.fold) toggle(was.id); twice(was.id); return; }
+    if (!b && small && !peek && el.closest('.pe-prop')) { foldProps(); return; }
     if (b?.dataset.act) { ACTS[b.dataset.act](b); return; }
     if (b?.dataset.plus) { const id = b.dataset.plus, p = b.getBoundingClientRect(); select(id, { s: b.closest('[data-tree]').dataset.tree }); openMenu1(inner.addMenu(doc.get(id)), p.right - 200, p.bottom + 2, rowOf(id)); return; }
     if (b?.dataset.new) { inner.pressNew(b.dataset.new); return; }
@@ -1094,7 +1146,7 @@ function listen() {
       try { const r = await fetch('api/blocks?id=' + encodeURIComponent(b.dataset.forget), { method: 'DELETE' }); if (!r.ok) throw new Error(await r.text()); } catch (x) { say(errText(x), 'err'); }
       loadMine(); return;
     }
-    if (b?.dataset.goId) { const n = doc.get(b.dataset.goId); if (n) goEnd(n); return; }
+    if (b?.dataset.goId) { const n = doc.get(b.dataset.goId); if (n) goEnd(n, b.dataset.goRow); return; }
     if (b?.dataset.goHue) { goHue(b.dataset.goHue); return; }
     if (b?.dataset.unlink) { unlink(doc.get(b.dataset.unlink)); return; }
     const r = el.closest('[role=treeitem]');
@@ -1121,7 +1173,7 @@ function listen() {
   let press = 0, held = 0, x0 = 0, y0 = 0;
   box.addEventListener('contextmenu', e => { const r = e.target.closest('[role=treeitem]'), tr = e.target.closest('.pe-tree'); if (!r && !tr || e.target.closest('input')) return; e.preventDefault();
     if (Date.now() - held < 1000) return; if (r) rowMenu(r, e.clientX || undefined, e.clientY || undefined); else openMenu1(menuFor(''), e.clientX, e.clientY, tr); });
-  box.addEventListener('pointerdown', e => { const r = e.target.closest('[role=treeitem]'); clearTimeout(press); if (e.pointerType === 'mouse' || !r) return; x0 = e.clientX; y0 = e.clientY; press = setTimeout(() => { held = Date.now(); rowMenu(r, x0, y0); }, 550); });
+  box.addEventListener('pointerdown', e => { const r = e.target.closest('[role=treeitem]'); clearTimeout(press); if (e.pointerType === 'mouse' || !r || e.target.closest('[data-do]')) return; x0 = e.clientX; y0 = e.clientY; press = setTimeout(() => { held = Date.now(); rowMenu(r, x0, y0); }, 550); });
   box.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(press); });
   for (const t1 of ['pointerup', 'pointercancel']) box.addEventListener(t1, () => clearTimeout(press));
   box.addEventListener('click', e => { if (Date.now() - held < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -1131,6 +1183,7 @@ function listen() {
 
   box.addEventListener('dragstart', e => {
     const r = e.target.closest?.('[role=treeitem],[data-add]'); if (!r || e.target.closest('input')) return;
+    if (L.pressing()) { e.preventDefault(); return; }
     const entry = r.dataset.add && entries().find(i => i.key === r.dataset.add), h = hueNode(r.dataset.id || ''), n = r.dataset.id && doc.get(r.dataset.id);
     if (!entry && !h && !n || inside && !inner.canDrag(n)) { e.preventDefault(); return; }
     if (inside) ; else if (h && h.kind !== 'p' && h.kind !== 'l' || n && isRes(n) && !doc.role(n) || n && !isRes(n) && !isThing(n) && !isRoom(n)) { e.preventDefault(); return; }
@@ -1195,7 +1248,7 @@ function treeKey(e) {
     case 'ArrowRight': if (exp === 'false') { side = s; toggle(id, true); } else if (exp === 'true') to(all[at + 1]); break;
     case 'ArrowLeft': if (exp === 'true') { side = s; toggle(id, false); } else to(all.slice(0, at).reverse().find(x => Number(x.getAttribute('aria-level')) < lv)); break;
     case 'Enter': side = s; openIt(id); break;
-    case ' ': select(id, { s }); if (exp !== null) toggle(id); else $1('.pe-prop [data-f]')?.focus(); break;
+    case ' ': select(id, { s }); if (exp !== null) toggle(id); else toField(); break;
     case 'F2': if (n && (!inside || inner.canRename(n))) { side = s; startRename(n); } break;
     case 'F3': if (!inside && n && isBlock(n)) enter(id); break;
     case 'Insert': if (inside && n) { const b = r.getBoundingClientRect(); side = s; openMenu1(inner.insertMenu(n), b.left + 40, b.bottom, r); } break;

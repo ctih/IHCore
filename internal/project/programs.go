@@ -20,6 +20,7 @@ import (
 // EventDef: when ResourceID's assignment satisfies Method (optionally vs operand
 // OperandID, e.g. a timer reaching a duration), run the program.
 type EventDef struct {
+	ID         int // of the line itself
 	ResourceID int
 	OperandID  int
 	Method     int
@@ -41,6 +42,7 @@ type CondGroup struct {
 
 // SimpleActionDef applies Method to TargetID (optional operand OperandID).
 type SimpleActionDef struct {
+	ID        int // of the line itself
 	TargetID  int
 	OperandID int
 	Method    int
@@ -164,6 +166,7 @@ func parseEvents(dec *xml.Decoder, p *Project, room, product string) (out []Even
 			switch t.Name.Local {
 			case "event":
 				out = append(out, EventDef{
+					ID:         parseHexID(attrOf(t, "id")),
 					ResourceID: parseHexID(attrOf(t, "link1")),
 					OperandID:  parseHexID(attrOf(t, "link2")),
 					Method:     parseHexID(attrOf(t, "method")),
@@ -232,6 +235,7 @@ func parseActions(dec *xml.Decoder, p *Project, room, product, end string) ([]Ac
 			switch t.Name.Local {
 			case "action":
 				out = append(out, ActionNode{Simple: &SimpleActionDef{
+					ID:        parseHexID(attrOf(t, "id")),
 					TargetID:  parseHexID(attrOf(t, "link1")),
 					OperandID: parseHexID(attrOf(t, "link2")),
 					Method:    parseHexID(attrOf(t, "method")),

@@ -104,6 +104,8 @@ type App struct {
 	matter   matterLink
 	hue      hueLink
 
+	live map[string]*liveView // pages that show the logic live (only for the engine's goroutine)
+
 	roam     roamer               // WiFi roaming state (roam.go)
 	usbReset map[string]time.Time // last USB reset per WiFi adapter (link supervisor only)
 	wifiMu   sync.Mutex           // serializes WiFi (re)connects: UI apply, boot, roaming
@@ -229,6 +231,8 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		ProjectSaveFn:     a.projectSave,
 		ProjectEditFn:     a.projectEdit,
 		ProjectVersionsFn: a.projectVersions,
+		LiveFn:            a.liveRun,
+		LiveDoFn:          a.liveDo,
 		ProjectVersionFn:  a.projectVersion,
 		ProjectRestoreFn:  a.projectRestore,
 		BlocksFn:          func() any { return a.blocks.List() },

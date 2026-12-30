@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE utcs_project [
+   <!ELEMENT utcs_project ANY>
+   <!ATTLIST utcs_project version_major CDATA #REQUIRED
+               version_minor CDATA #REQUIRED
+               id1 CDATA #REQUIRED
+               id2 CDATA #REQUIRED
+               icon CDATA "_0x0"
+               last_unique_id CDATA #REQUIRED>
+   <!ELEMENT modified ANY>
+   <!ATTLIST modified year CDATA #REQUIRED
+               month CDATA #REQUIRED
+               day CDATA #REQUIRED
+               hour CDATA #REQUIRED
+               minute CDATA #REQUIRED>
+   <!ELEMENT customer_info ANY>
+   <!ATTLIST customer_info name CDATA ""
+               address CDATA ""
+               city CDATA ""
+               zipcode CDATA ""
+               country CDATA ""
+               phone CDATA ""
+               mobilephone CDATA ""
+               email CDATA ""
+               udf CDATA "">
+   <!ELEMENT installer_info ANY>
+   <!ATTLIST installer_info name CDATA ""
+               address CDATA ""
+               city CDATA ""
+               zipcode CDATA ""
+               country CDATA ""
+               phone CDATA ""
+               mobilephone CDATA ""
+               email CDATA ""
+               udf CDATA "">
+   <!ELEMENT project_info ANY>
+   <!ATTLIST project_info programmer CDATA ""
+               number CDATA ""
+               drawing CDATA ""
+               type CDATA ""
+               description CDATA ""
+               udf CDATA "">
+   <!ELEMENT enum_definitions ANY>
+   <!ATTLIST enum_definitions id ID #REQUIRED
+               name CDATA ""
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT groups ANY>
+   <!ATTLIST groups id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT dataline_input_modules ANY>
+   <!ATTLIST dataline_input_modules id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT dataline_output_modules ANY>
+   <!ATTLIST dataline_output_modules id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT documentation_modules ANY>
+   <!ATTLIST documentation_modules id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT group ANY>
+   <!ATTLIST group id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT dataline_output ANY>
+   <!ATTLIST dataline_output id ID #REQUIRED
+               name CDATA ""
+               note CDATA ""
+               inivalue (on | off) "off"
+               backup (yes | no) "no"
+               type (led | unspecified) "unspecified"
+               address_dataline CDATA "_0x0"
+               cable_colour CDATA ""
+               udf CDATA "">
+   <!ELEMENT scenes ANY>
+   <!ATTLIST scenes id ID #REQUIRED
+               name CDATA ""
+               scene_resource IDREF #REQUIRED
+               note CDATA ""
+               udf CDATA "">
+   <!ELEMENT product_dataline ANY>
+   <!ATTLIST product_dataline id ID #REQUIRED
+               product_identifier CDATA #REQUIRED
+               name CDATA ""
+               locked (yes | no) "no"
+               enduser_report (yes | no) "no"
+               icon CDATA "_0x0"
+               note CDATA ""
+               helpfile CDATA ""
+               position CDATA ""
+               cabletype CDATA ""
+               cablenumber CDATA ""
+               documentation_tag CDATA ""
+               power_group CDATA ""
+               udf CDATA "">
+]>
+<utcs_project version_major="4" version_minor="0" id1="_0x5a3c1e01" id2="_0x5a3c1e02" last_unique_id="_0x136">
+   <modified year="2026" month="1" day="2" hour="3" minute="4"/>
+   <customer_info name="Test" city="Køge"/>
+   <installer_info/>
+   <project_info/>
+   <enum_definitions id="_0x12d46"/>
+   <groups id="_0x12e31" icon="_0x16">
+      <group id="_0x13232" name="Hall" icon="_0x15" note="Hall">
+         <product_dataline id="_0x13653" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Ceiling">
+            <dataline_output id="_0x1345b" name="Output" backup="yes"/>
+            <scenes id="_0x13549" name="Scenes" scene_resource="_0x1345b"/>
+         </product_dataline>
+      </group>
+      <group id="_0x13332" name="Bath" icon="_0x15" note="Bath"/>
+   </groups>
+   <documentation_modules id="_0x13134">
+      <dataline_input_modules id="_0x12f35"/>
+      <dataline_output_modules id="_0x13036"/>
+   </documentation_modules>
+</utcs_project>

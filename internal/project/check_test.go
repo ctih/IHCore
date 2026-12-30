@@ -29,6 +29,21 @@ func TestCheckSample(t *testing.T) {
 	}
 }
 
+// A new project from the editor.
+func TestCheckEmpty(t *testing.T) {
+	b, err := os.ReadFile("testdata/empty.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := Check(string(b)); len(l) != 0 {
+		t.Fatalf("%v", l)
+	}
+	p, err := Parse(strings.NewReader(string(b)))
+	if err != nil || p.Customer != "Test" || len(p.Resources) != 1 {
+		t.Fatalf("%v, %+v", err, p)
+	}
+}
+
 // Every rule: one mistake in a good project is found, and it is named.
 func TestCheckRefuses(t *testing.T) {
 	doc := sampleDoc(t)

@@ -1,5 +1,5 @@
 // Writes internal/project/testdata/sample.xml, the invented project that the tests use: all
-// own function blocks and some products, linked. Run it after a change in this folder:
+// own function blocks and some products, linked, and empty.xml, a new project. Run it after a change in this folder:
 //
 //   node internal/web/editor/sample.mjs
 //
@@ -8,6 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { Vis } from './vis.js';
 import { BLOCKS } from './blocks.js';
 import { PRODUCTS } from './products.js';
+import { emptyProject, setDetails } from './details.js';
 
 const EMPTY = `<?xml version="1.0" encoding="ISO-8859-1"?>
 <!DOCTYPE utcs_project [
@@ -61,6 +62,14 @@ export function sample() {
   return v;
 }
 
+export function empty() {
+  const v = emptyProject({ rooms: ['Hall', 'Bath'], last: 300, now: new Date(2026, 0, 2, 3, 4), id1: 0x5a3c1e01, id2: 0x5a3c1e02 });
+  setDetails(v, { customer: { name: 'Test', city: 'K\u00f8ge' } });
+  v.addProduct(v.rooms()[0], PRODUCTS.find(p => p.name[1] === 'Lamp outlet'), x => x[1], { position: 'Ceiling' });
+  v.done = []; return v;
+}
+
 export { EMPTY };
+export const FILE0 = new URL('../../project/testdata/empty.xml', import.meta.url);
 export const FILE = new URL('../../project/testdata/sample.xml', import.meta.url);
-if (process.argv[1]?.endsWith('sample.mjs')) writeFileSync(FILE, sample().toBytes());
+if (process.argv[1]?.endsWith('sample.mjs')) { writeFileSync(FILE, sample().toBytes()); writeFileSync(FILE0, empty().toBytes()); }

@@ -27,6 +27,8 @@ that has the current interface (version 2). The old round one does not have it.
 - **Use an input without a link in the project.** If a button or another block drives the
   same input, the one that changed last wins. The page shows which inputs have a link.
 - **A Hue switch that IHC uses should have no job in the Hue app**, or both act on it.
+- **The devices are also in the [project editor](editor.md)**, from version 0.9.0. Drag them onto
+  inputs and outputs there.
 - The connections are stored on the controller, not in the IHC project. So IHC Visual can
   still open the project, and a new version of the project keeps them as long as the inputs
   are in it.

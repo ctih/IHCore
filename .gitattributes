@@ -8,3 +8,6 @@
 *.bin binary
 *.exe binary
 *.webp binary
+
+# IHC Visual writes CRLF, and the editor must give back every byte
+internal/project/testdata/* -text

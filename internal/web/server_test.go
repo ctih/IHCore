@@ -35,6 +35,14 @@ func serve(srv *Server, method, target, localIP, body string) *httptest.Response
 	return rec
 }
 
+// serveReq serves a request that comes over USB.
+func serveReq(srv *Server, r *http.Request) *httptest.ResponseRecorder {
+	addr := &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), localAddrCtxKey, addr)))
+	return rec
+}
+
 func TestHomeAndStatus(t *testing.T) {
 	srv := New(Options{
 		Version: "9.9-test",

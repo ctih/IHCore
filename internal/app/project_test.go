@@ -3,144 +3,147 @@ package app
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
+	"io/fs"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
-	"ihc-fw/internal/config"
+	"ihc-fw/internal/project"
 )
 
-const sampleVis = `<?xml version="1.0" encoding="ISO-8859-1"?>` +
-	`<utcs_project version_major="3" version_minor="0">` +
-	`<groups><group id="_0x10" name="Stue" icon="_0x15" note="Stue">` +
-	`<product_dataline id="_0x20" position="Loft">` +
-	`<outputs>` +
-	`<dataline_output id="_0x1eff5b" name="Udgang" address_dataline="0x21"/>` +
-	`<dataline_output id="_0x1eff5c" address_dataline="0x22"/>` +
-	`</outputs></product_dataline></group></groups></utcs_project>`
-
-func TestPatchName_replace(t *testing.T) {
-	out, err := patchName(sampleVis, 0x1eff5b, "Stue lys")
+func sampleProject(t *testing.T) (*App, string) {
+	t.Helper()
+	b, err := os.ReadFile("../project/testdata/sample.xml")
 	if err != nil {
-		t.Fatalf("patch: %v", err)
+		t.Fatal(err)
 	}
-	if !contains(out, `id="_0x1eff5b" name="Stue lys" address_dataline="0x21"`) {
-		t.Fatalf("name not replaced in place:\n%s", out)
+	a, _ := newApp(t)
+	if err := a.projectSave(string(b)); err != nil {
+		t.Fatal(err)
 	}
-	// Other elements untouched.
-	if !contains(out, `id="_0x1eff5c" address_dataline="0x22"`) {
-		t.Fatalf("sibling element changed:\n%s", out)
-	}
+	a.startRev = a.nowRev
+	return a, string(b)
 }
 
-func TestPatchName_insertWhenMissing(t *testing.T) {
-	out, err := patchName(sampleVis, 0x1eff5c, "Ny udgang")
-	if err != nil {
-		t.Fatalf("patch: %v", err)
+func TestProjectEdit(t *testing.T) {
+	a, doc := sampleProject(t)
+	_, base, err := a.projectGz()
+	if err != nil || base == "" || a.projectChanged() {
+		t.Fatalf("%q %v", base, err)
 	}
-	if !contains(out, `<dataline_output name="Ny udgang" id="_0x1eff5c"`) {
-		t.Fatalf("name not inserted:\n%s", out)
+	changed := strings.Replace(doc, `name="Hall"`, `name="Entry"`, 1)
+	res, err := a.projectEdit(base, []byte(changed))
+	if err != nil || !res.OK || res.Rev == base || !a.projectChanged() {
+		t.Fatalf("%+v %v", res, err)
 	}
-}
-
-func TestPatchName_escapesAndNonASCII(t *testing.T) {
-	out, err := patchName(sampleVis, 0x1eff5b, `Bad <&"> Café`)
-	if err != nil {
-		t.Fatalf("patch: %v", err)
+	if raw, err := a.projectRaw(); err != nil || raw != changed {
+		t.Fatalf("not what was sent: %v", err)
 	}
-	// < & " escaped; é is one byte, as in the rest of the file.
-	if !contains(out, `name="Bad &lt;&amp;&quot;&gt; Caf`+"\xe9\"") {
-		t.Fatalf("escaping wrong:\n%q", out)
+	// from the project before: someone else was faster
+	if r, err := a.projectEdit(base, []byte(doc)); err != nil || !r.Conflict || r.OK {
+		t.Errorf("%+v %v", r, err)
 	}
-	out, err = patchName(sampleVis, 0x1eff5b, "5 \u20ac")
-	if err != nil || !contains(out, `name="5 &#8364;"`) {
-		t.Errorf("a letter that ISO-8859-1 does not have: %v %q", err, out)
+	// a mistake is named, and nothing is written
+	bad := regexp.MustCompile(`(<dataline_output [^>]*address_dataline=)"_0x2"`).ReplaceAllString(changed, `$1"_0x1"`)
+	r, err := a.projectEdit(res.Rev, []byte(bad))
+	if err != nil || r.OK || len(r.Problems) != 1 || r.Problems[0].Code != project.DupAddress || r.Problems[0].Where == "" {
+		t.Errorf("%+v %v", r, err)
 	}
-	out, err = patchName(strings.Replace(sampleVis, "ISO-8859-1", "UTF-8", 1), 0x1eff5b, "Caf\u00e9")
-	if err != nil || !contains(out, `name="Caf&#233;"`) {
-		t.Errorf("another encoding: %v %q", err, out)
-	}
-}
-
-func TestPatchName_notFound(t *testing.T) {
-	if _, err := patchName(sampleVis, 0x999999, "x"); err == nil {
-		t.Fatal("expected not-found error")
-	}
-}
-
-func TestPatchName_refusesNonResource(t *testing.T) {
-	// _0x20 is a product
-	if _, err := patchName(sampleVis, 0x20, "x"); err == nil {
-		t.Fatal("expected refusal to rename a product")
-	}
-}
-
-func TestPatchName_room(t *testing.T) {
-	want := strings.Replace(sampleVis, `name="Stue" icon="_0x15" note="Stue"`, "name=\"K\xf8kken\" icon=\"_0x15\" note=\"K\xf8kken\"", 1)
-	if out, err := patchName(sampleVis, 0x10, "K\u00f8kken"); err != nil || out != want {
-		t.Errorf("%v %q", err, out)
-	}
-	own := strings.Replace(sampleVis, `note="Stue"`, `note="mod haven"`, 1)
-	if out, err := patchName(own, 0x10, "Hall"); err != nil || out != strings.Replace(own, `name="Stue"`, `name="Hall"`, 1) {
-		t.Errorf("own note: %v %q", err, out)
-	}
-	for _, bad := range []string{"", "a\x01", "a\uffff"} {
-		if _, err := patchName(sampleVis, 0x10, bad); err == nil {
-			t.Errorf("%q accepted", bad)
+	for _, body := range []string{"", "<html>", `<utcs_project/>`} {
+		if r, err := a.projectEdit(res.Rev, []byte(body)); err == nil && (r.OK || len(r.Problems) == 0) {
+			t.Errorf("%q accepted", body)
 		}
 	}
+	if raw, _ := a.projectRaw(); raw != changed {
+		t.Error("a refused project was written")
+	}
+	// a project without anything to control
+	none := regexp.MustCompile(`(?s)(<groups [^>]*>).*</groups>`).ReplaceAllString(changed, "$1</groups>")
+	if r, err := a.projectEdit(res.Rev, []byte(none)); !errors.Is(err, errNothing) {
+		t.Errorf("an empty project: %+v %v", r, err)
+	}
+	// the browser sends it compressed, and it is stored as it came
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write([]byte(strings.Replace(doc, `name="Hall"`, `name="Lobby"`, 1)))
+	_ = zw.Close()
+	res, err = a.projectEdit(res.Rev, gz.Bytes())
+	if err != nil || !res.OK {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if b, _ := os.ReadFile(a.projectFile()); !bytes.Equal(b, gz.Bytes()) {
+		t.Error("not stored as it was sent")
+	}
+	if r, err := a.projectEdit(res.Rev, gz.Bytes()[:gz.Len()/2]); err == nil && r.OK {
+		t.Error("half a file was accepted")
+	}
+	// back to what is running: no restart needed any more
+	if r, err := a.projectEdit(res.Rev, []byte(doc)); err != nil || !r.OK || a.projectChanged() {
+		t.Errorf("%+v %v", r, err)
+	}
 }
 
-// A room is renamed in the project file; the page shows it at once, all else after a
-// restart.
-func TestProjectRename(t *testing.T) {
-	doc := strings.Replace(sampleVis, "</groups>", `<group id="_0x11" name="Stue" note="Stue"><product_dataline id="_0x21" position="Loft"><dataline_output id="_0x1eff5d" name="Udgang" address_dataline="0x23"/></product_dataline><functionblock id="_0x22" name="Lys"><programs><program_simple id="_0x23"><events><event id="_0x24"><resource_timer id="_0x25" name="x"/></event></events></program_simple></programs></functionblock></group></groups>`, 1)
-	p, err := parseProject(doc)
-	if err != nil {
-		t.Fatal(err)
+func TestProjectVersions(t *testing.T) {
+	a, doc := sampleProject(t)
+	at := time.Now().Add(-time.Hour)
+	name := func(i int) string {
+		return strings.Replace(doc, `name="Hall"`, `name="Hall `+string(rune('A'+i))+`"`, 1)
 	}
-	dir := t.TempDir()
-	a := &App{cfg: config.Default(), proj: p, storage: dir}
-	var gz bytes.Buffer
-	w := gzip.NewWriter(&gz)
-	w.Write([]byte(doc))
-	w.Close()
-	if err := os.WriteFile(a.projectFile(), gz.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if v := a.projectView().(projView); len(v.Rooms) != 2 || v.Changed || v.Rooms[1].ID != 0x11 || len(v.Rooms[1].Products) != 2 {
-		t.Fatalf("two rooms with the same name: %+v", v)
-	}
-	long := strings.Repeat("\u00f8", 130)
-	for id, name := range map[int]string{0x11: " K\u00f8kken\n", 0x1eff5b: long} {
-		if err := a.projectRename(id, name); err != nil {
+	for i := range 14 {
+		at = at.Add(time.Minute)
+		if err := os.Chtimes(a.projectFile(), at, at); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if a.projectRename(0x10, "  ") == nil || a.projectRename(0x20, "x") == nil {
-		t.Error("accepted")
-	}
-	v := a.projectView().(projView)
-	if !v.Changed || v.Rooms[0].Name != "Stue" || v.Rooms[1].Name != "K\u00f8kken" || v.Rooms[0].Products[0].Resources[0].Name != long[:240] {
-		t.Errorf("%+v", v)
-	}
-	raw, err := a.projectRaw()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p, err = parseProject(raw); err != nil {
-		t.Fatal(err)
-	}
-	if r := p.Resources; r[0].Room != "Stue" || r[0].Name != long[:240] || r[2].Room != "K\u00f8kken" || r[2].Group != 0x11 {
-		t.Errorf("%+v", r)
-	}
-}
-
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
+		_, rev, _ := a.projectGz()
+		if r, err := a.projectEdit(rev, []byte(name(i))); err != nil || !r.OK {
+			t.Fatalf("%+v %v", r, err)
 		}
 	}
-	return false
+	list := a.versions()
+	if len(list) != keepVersions || list[0].Time.Unix() != at.Unix() || !list[0].Time.After(list[1].Time) {
+		t.Fatalf("%+v", list)
+	}
+	read := func(id string) string {
+		gz, err := a.projectVersion(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := gunzip(gz)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	if read(list[0].ID) != name(12) || read(list[9].ID) != name(3) {
+		t.Error("not the last ones")
+	}
+	// going back keeps what was there, so one can go forward again
+	if err := a.projectRestore(list[9].ID); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := a.projectRaw(); raw != name(3) {
+		t.Error("not restored")
+	}
+	if l := a.versions(); len(l) != keepVersions || read(l[0].ID) != name(13) {
+		t.Errorf("%+v", l)
+	}
+	for _, id := range []string{"", "1", "../ihcproject", "x"} {
+		if _, err := a.projectVersion(id); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%q: %v", id, err)
+		}
+		if a.projectRestore(id) == nil {
+			t.Errorf("%q restored", id)
+		}
+	}
+	// a file that was damaged is not taken, and at the start the newest version is
+	_ = os.WriteFile(a.versionFile("5"), []byte("x"), 0o644)
+	if a.projectRestore("5") == nil {
+		t.Error("a damaged version was restored")
+	}
+	if l := EarlierProjects(a.storage); len(l) != keepVersions+2 || l[0] != a.versionFile(a.versions()[0].ID) || !strings.HasSuffix(l[len(l)-1], ".bak") {
+		t.Errorf("%v", l)
+	}
 }

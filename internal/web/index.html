@@ -183,7 +183,6 @@
   .wl-card .wl-actions{margin-top:2px}
   /* project tree + editor */
   .proj-tools{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
-  #proj_filter{flex:1 1 220px;min-width:180px}
   #guide{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:24px 14px}
   .gd{max-width:640px;margin:0 auto}
   .gd-head{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;margin:4px 2px 16px}
@@ -212,8 +211,6 @@
   .proj-room>summary:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
   .proj-room .cnt{margin-left:auto;color:var(--muted);font-weight:500;font-size:11.5px;
     background:var(--bar);border-radius:20px;padding:1px 9px}
-  .proj-room>summary button{margin-left:auto;padding:3px 10px;font-size:12px}
-  .proj-room>summary button+.cnt{margin-left:0}
   .proj-prod{padding:2px 14px 10px}
   .proj-prod-h{font-size:11px;color:var(--muted);margin:11px 0 3px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
   .proj-res{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
@@ -596,29 +593,12 @@
   </section>
 
   <!-- PROJECT -->
-  <section class="card" data-tab="project">
-    <h2 data-i18n="project_title">IHC project</h2>
-    <div class="body">
-      <div class="grid">
-        <div class="stat"><div class="k" data-i18n="proj_customer">Customer</div><div class="v" id="proj_customer">—</div></div>
-        <div class="stat"><div class="k" data-i18n="proj_installer">Installer</div><div class="v" id="proj_installer">—</div></div>
-        <div class="stat"><div class="k" data-i18n="proj_resources">Resources</div><div class="v" id="proj_resources">—</div></div>
-        <div class="stat"><div class="k" data-i18n="proj_programs">Programs</div><div class="v" id="proj_programs">—</div></div>
-      </div>
-      <div class="hint" data-i18n="proj_edit_hint">Click the name of a resource to rename it; rooms have a button for that. The names are changed in the IHC project itself and take effect after a restart.</div>
-      <div id="proj_banner" class="proj-banner" hidden><span data-i18n="proj_restart_note">Saved to the project file. It is used after a restart.</span><button id="proj_restart" data-i18n="proj_restart">Restart now</button></div>
-      <div class="proj-tools">
-        <input id="proj_filter" type="text" data-i18n-ph="proj_filter_ph" placeholder="Filter by name or address…">
-        <button class="sec" id="proj_expand" data-i18n="proj_expand">Expand all</button>
-        <button class="sec" id="proj_collapse" data-i18n="proj_collapse">Collapse all</button>
-        <span class="msg" id="proj_count"></span>
-      </div>
-      <div class="proj-tools">
-        <button class="sec" id="proj_download" data-i18n="proj_download">Download .vis</button>
-        <button class="sec" id="proj_load_btn" data-i18n="proj_load">Load another project…</button>
-        <span class="msg" id="proj_io_msg"></span>
-      </div>
-      <div id="proj_src_home" hidden><div id="proj_src">
+  <section data-tab="project" id="proj_page">
+    <div id="proj_banner" class="proj-banner" hidden><span data-i18n="proj_restart_note">Saved to the project file. It is used after a restart.</span><button id="proj_restart" data-i18n="proj_restart">Restart now</button></div>
+    <div class="msg" id="proj_io_msg" role="status"></div>
+    <div id="proj_edit"></div>
+    <dialog id="proj_src_dlg" aria-labelledby="proj_src_h"><h2 id="proj_src_h" data-i18n="proj_load">Load another project</h2>
+      <div id="proj_src_home"><div id="proj_src">
         <div class="hint" data-i18n="src_note">Projects found in the controller, on its SD card and on USB sticks. The current project is kept as a copy.</div>
         <div id="src_list"></div>
         <div class="src-row"><span class="src-n" data-i18n="src_pc">From this computer</span>
@@ -626,8 +606,8 @@
           <input type="file" id="proj_upload" accept=".vis,.xml,.gz,application/xml,text/xml" hidden></div>
         <div class="actions"><button class="sec" id="src_again" data-i18n="src_again">Search again</button><span class="msg" id="src_msg" role="status"></span></div>
       </div></div>
-      <div id="proj_tree" class="proj-tree"></div>
-    </div>
+      <div class="actions"><button class="sec" id="proj_src_close" data-i18n="close">Close</button></div>
+    </dialog>
   </section>
 
   <!-- NETWORK ADAPTERS (incl. WiFi) -->
@@ -1166,20 +1146,15 @@ const I18N = {
     stk_title:'USB stick',stk_part:'The controller uses %s of this %d stick.',stk_all:'The controller uses the whole stick (%d).',stk_grow:'Use the whole stick',
     stk_busy:'Extending: %p %. Leave the stick plugged in and the controller switched on.',stk_done:'Done. The controller can now use the whole stick.',
     stk_guide:'The controller uses only a small part of this stick. That is enough for normal use. You can let it use the whole stick, now or later under System → Updates and storage. Nothing is lost and it takes a minute or two.',
-    project_title:'IHC project',proj_customer:'Customer',proj_installer:'Installer',
-    proj_resources:'Resources',proj_programs:'Programs',proj_filter_ph:'Filter by name or address…',
-    proj_none:'No resources in this project.',proj_match:'%n matching',proj_unnamed:'(unnamed)',
-    proj_edit_hint:'Click the name of a resource to rename it; rooms have a button for that. The names are changed in the IHC project itself and take effect after a restart.',
+    
+    proj_none:'No resources in this project.',proj_unnamed:'(unnamed)',
     proj_restart_note:'Saved to the project file. It is used after a restart.',
-    proj_rename_tip:'Click to rename',proj_room_ren:'Rename',proj_room_tip:'Rename the room',proj_rename_fail:'Rename failed:',
-    proj_expand:'Expand all',proj_collapse:'Collapse all',
-    proj_download:'Download .vis',
+    
     proj_upload_confirm:'Replace the whole project with “%f”? The current one is kept as a copy. The house is not controlled for a moment while the program restarts.',
     proj_uploading:'Uploading…',proj_upload_fail:'Upload failed:',
     network:'Network / WiFi',wifi_enable:'Enable WiFi',ssid:'Network name (SSID)',password:'Password',
     ipmode:'IP mode',dhcp:'Automatic (DHCP)',static:'Static',ipaddr:'IP address',netmask:'Netmask',
     gateway:'Gateway',dns:'DNS',disable_eth0:'Disable wired port (eth0)',
-    
     wo_title:'Wired outputs',wo_single:'Send only the output that changes',
     wo_note:'Off: every change sends the state of all 128 outputs, as the original software does. On: a change sends only the output that switches. Several changes at once still go together.',
     time:'Time (NTP)',ntp_enable:'Sync clock over the internet',ntp_servers:'Servers',
@@ -1232,7 +1207,7 @@ const I18N = {
     fw_note:'If something does not work here, the original LK software can take over. It uses the same project; a copy of the project is kept first. The house is not controlled for about a minute. Home Assistant and this web interface are off until you switch back on the recovery page (port 8099).',
     fw_confirm:'Start stock Java now? The house is not controlled for about a minute.',
     fw_missing:'It is not saved where it can be started from. See “Install to internal memory (NAND)”.',fw_going:'Switching — opening the recovery page…',
-    cancel:'Cancel',fl_title:'Install to internal memory (NAND)',
+    cancel:'Cancel',close:'Close',fl_title:'Install to internal memory (NAND)',
     fl_nand:'Internal memory (NAND)',fl_spare:'Spare copy',fl_runs:'Running from here',fl_lk:'Original LK firmware',
     fl_u_none:'Not plugged in',fl_u_start:'Plugged in. The controller starts from it.',fl_u_spare:'Plugged in as the spare',fl_s_what:'On the SD card or the USB stick',
     fl_note:'You can go on running from the stick. Only install if the controller should start without it.',
@@ -1273,7 +1248,6 @@ const I18N = {
     today:'today',none_cached:'No calendar cached yet — click “Update now”.',
     days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
     not_assoc:'Not connected',assoc:'Connected',
-    
     adapters:'Network adapters',adapters_list:'Adapters',
     adapters_note:'Every network interface on the controller. Wired adapters (such as a USB Ethernet dongle) can be enabled and set to automatic (DHCP) or a fixed address.',
     adtype_wired:'Wired',adtype_wifi:'WiFi',adtype_gadget:'USB link',adtype_loopback:'Loopback',
@@ -1437,20 +1411,15 @@ const I18N = {
     stk_title:'USB-stik',stk_part:'Controlleren bruger %s af dette stik på %d.',stk_all:'Controlleren bruger hele stikket (%d).',stk_grow:'Brug hele stikket',
     stk_busy:'Udvider: %p %. Lad stikket sidde, og lad controlleren være tændt.',stk_done:'Færdig. Controlleren kan nu bruge hele stikket.',
     stk_guide:'Controlleren bruger kun en lille del af dette stik. Det er nok til normal brug. Du kan lade den bruge hele stikket, nu eller senere under System → Opdatering og lager. Intet går tabt, og det tager et minut eller to.',
-    project_title:'IHC-projekt',proj_customer:'Kunde',proj_installer:'Installatør',
-    proj_resources:'Ressourcer',proj_programs:'Programmer',proj_filter_ph:'Filtrér på navn eller adresse…',
-    proj_none:'Ingen ressourcer i dette projekt.',proj_match:'%n fundet',proj_unnamed:'(uden navn)',
-    proj_edit_hint:'Klik på navnet på en ressource for at omdøbe den; rum har en knap til det. Navnene ændres i selve IHC-projektet og træder i kraft efter en genstart.',
+    
+    proj_none:'Ingen ressourcer i dette projekt.',proj_unnamed:'(uden navn)',
     proj_restart_note:'Gemt i projektfilen. Det bruges efter en genstart.',
-    proj_rename_tip:'Klik for at omdøbe',proj_room_ren:'Omdøb',proj_room_tip:'Omdøb rummet',proj_rename_fail:'Omdøbning mislykkedes:',
-    proj_expand:'Fold alle ud',proj_collapse:'Fold alle sammen',
-    proj_download:'Hent .vis',
+    
     proj_upload_confirm:'Erstat hele projektet med “%f”? Det nuværende gemmes som kopi. Huset styres ikke et øjeblik, mens programmet genstarter.',
     proj_uploading:'Uploader…',proj_upload_fail:'Upload mislykkedes:',
     network:'Netværk / WiFi',wifi_enable:'Aktivér WiFi',ssid:'Netværksnavn (SSID)',password:'Adgangskode',
     ipmode:'IP-tilstand',dhcp:'Automatisk (DHCP)',static:'Statisk',ipaddr:'IP-adresse',netmask:'Netmaske',
     gateway:'Gateway',dns:'DNS',disable_eth0:'Deaktivér kabelport (eth0)',
-    
     wo_title:'Kablede udgange',wo_single:'Send kun den udgang, der ændres',
     wo_note:'Fra: hver ændring sender tilstanden for alle 128 udgange, som den originale software gør. Til: en ændring sender kun den udgang, der skifter. Flere ændringer på én gang sendes stadig samlet.',
     time:'Tid (NTP)',ntp_enable:'Synkronisér uret via internettet',ntp_servers:'Servere',
@@ -1503,7 +1472,7 @@ const I18N = {
     fw_note:'Hvis noget ikke virker her, kan den originale LK-software tage over. Den bruger det samme projekt; der gemmes først en kopi af projektet. Huset styres ikke i cirka et minut. Home Assistant og denne webside er slukket, indtil du skifter tilbage på gendannelsessiden (port 8099).',
     fw_confirm:'Start original Java nu? Huset styres ikke i cirka et minut.',
     fw_missing:'Det er ikke gemt, hvor det kan startes fra. Se “Installer i intern hukommelse (NAND)”.',fw_going:'Skifter — åbner gendannelsessiden…',
-    cancel:'Annuller',fl_title:'Installer i intern hukommelse (NAND)',
+    cancel:'Annuller',close:'Luk',fl_title:'Installer i intern hukommelse (NAND)',
     fl_nand:'Intern hukommelse (NAND)',fl_spare:'Reservekopi',fl_runs:'Kører nu herfra',fl_lk:'Original LK-firmware',
     fl_u_none:'Sidder ikke i',fl_u_start:'Sidder i. Controlleren starter fra det.',fl_u_spare:'Sidder i som reserve',fl_s_what:'På SD-kortet eller USB-stikket',
     fl_note:'Du kan blive ved med at køre fra stikket. Installer kun, hvis controlleren skal starte uden det.',
@@ -1544,7 +1513,6 @@ const I18N = {
     today:'i dag',none_cached:'Ingen kalender hentet endnu — klik “Opdatér nu”.',
     days:['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'],
     not_assoc:'Ikke forbundet',assoc:'Forbundet',
-    
     adapters:'Netværksadaptere',adapters_list:'Adaptere',
     adapters_note:'Alle netværksgrænseflader på controlleren. Kabeladaptere (f.eks. en USB-Ethernet-dongle) kan aktiveres og sættes til automatisk (DHCP) eller en fast adresse.',
     adtype_wired:'Kabel',adtype_wifi:'WiFi',adtype_gadget:'USB-link',adtype_loopback:'Loopback',
@@ -1647,7 +1615,7 @@ function applyLang(){
   if (typeof TAB !== 'undefined' && TAB === 'wireless') loadWireless();
   if (typeof TAB !== 'undefined' && TAB === 'dashboard') loadMetrics();
   loadLeds();
-  if (typeof projData !== 'undefined' && projData) renderProjTree();
+  if (typeof projEd !== 'undefined' && projEd) projEd.changed(true);
   if (typeof ctlData !== 'undefined' && ctlData) { ctlSig=null; loadOutputs(); }
   if (typeof haData !== 'undefined' && haData) renderHAList();
   if (typeof adData !== 'undefined' && adData) renderAdapters();
@@ -1704,6 +1672,7 @@ function showTab(name){
   const other=name!==TAB; TAB=name; localStorage.setItem('ihc_tab',name);
   drawMenu(); openMenu(false); openBell(false);
   document.querySelectorAll('section[data-tab]').forEach(c=>{ c.hidden = c.dataset.tab!==name; });
+  document.body.classList.toggle('pe-on',name==='project');
   if(other) scrollTo(0,0);
   if(name==='wireless') loadWireless();
   if(name==='logs') refreshLogs();
@@ -1908,124 +1877,25 @@ TWIN_LEDS.forEach(id=>{ const el=$('led-'+id); if(el) el.addEventListener('click
 
 
 /* ---------- project ---------- */
-let projData=null;
-let projIndex={};   // decimal id -> resource or room object (shared with projData, so edits persist)
+// The editor is in files of its own, loaded when the page is opened.
+let projEd=null;
 async function loadProject(){
-  try{ projData = await getJSON('api/project'); }catch(e){ return; }
-  const v=projData;
-  $('proj_customer').textContent  = v.customer  || '—';
-  $('proj_installer').textContent = v.installer || '—';
-  $('proj_resources').textContent = v.resources || 0;
-  $('proj_programs').textContent  = v.programs  || 0;
-  projIndex={};
-  (v.rooms||[]).forEach(room=>{ projIndex[room.id]=room; (room.products||[]).forEach(p=>(p.resources||[]).forEach(r=>{ projIndex[r.id]=r; })); });
-  projDirty(!!v.changed);
-  renderProjTree();
-}
-function renderProjTree(){
-  if(!projData){ return; }
-  const q=plain(($('proj_filter').value||'').trim());
-  let shown=0;
-  const html=(projData.rooms||[]).map(room=>{
-    const whole=!q||plain(room.name||'').includes(q);
-    const prods=(room.products||[]).map(prod=>{
-      const res=(prod.resources||[]).filter(r=>{
-        if(whole) return true;
-        return plain(r.name||'').includes(q)
-            || (r.addr||'').toLowerCase().includes(q)
-            || (r.kind||'').toLowerCase().includes(q);
-      });
-      if(!res.length) return '';
-      shown+=res.length;
-      const rows=res.map(r=>{
-        const nm=r.name||'';
-        const cls='rn'+(nm?'':' empty');
-        const label=nm?esc(nm):t('proj_unnamed');
-        return `<div class="proj-res" data-id="${r.id}" data-name="${escAttr(nm)}">`
-          + `<span class="${cls}" tabindex="0" title="${escAttr(t('proj_rename_tip'))}">${label}</span>`
-          + `<span class="rk">${esc(r.kind)}</span>`
-          + (r.addr?`<span class="ra">${esc(r.addr)}</span>`:'')+`</div>`;
-      }).join('');
-      return `<div class="proj-prod"><div class="proj-prod-h">${esc(prod.name)||'—'}</div>${rows}</div>`;
-    }).join('');
-    if(!prods) return '';
-    const cnt=(room.products||[]).reduce((a,p)=>a+(p.resources||[]).length,0);
-    return `<details class="proj-room"${q?' open':''}><summary data-id="${room.id}" data-name="${escAttr(room.name||'')}"><span class="rname">${esc(room.name)||'—'}</span>`
-      + (room.id?`<button class="sec" data-room-ren title="${escAttr(t('proj_room_tip'))}">${t('proj_room_ren')}</button>`:'')
-      + `<span class="cnt">${cnt}</span></summary>${prods}</details>`;
-  }).join('');
-  $('proj_tree').innerHTML = html || `<div class="wl-feed-empty">${t('proj_none')}</div>`;
-  $('proj_count').textContent = q ? t('proj_match').replace('%n',shown) : '';
+  try{ projEd=projEd||await import('./assets/project.js'); await projEd.show($('proj_edit')); }
+  catch(e){ const m=$('proj_io_msg'); m.className='msg err'; m.textContent=t('failed')+(e.message||e); }
 }
 function projDirty(on=true){ $('proj_banner').hidden=!on; setNote('restart',on&&{text:()=>t('note_restart'),page:'project',btn:'up_show'}); }
-$('proj_filter').addEventListener('input', renderProjTree);
-$('proj_expand').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=true));
-$('proj_collapse').addEventListener('click', ()=>document.querySelectorAll('#proj_tree .proj-room').forEach(d=>d.open=false));
 
-// Inline rename: click a resource name to edit it. Rooms have a button, because a click on
-// their name opens them.
-$('proj_tree').addEventListener('click', e=>{
-  const sum=e.target.closest('summary');
-  if(sum){
-    const b=e.target.closest('[data-room-ren]');
-    if(b||e.target.closest('.rn-input')) e.preventDefault();
-    const name=sum.querySelector('.rname');
-    if(b&&name) startRename(sum, name);
-    return;
-  }
-  const span=e.target.closest('.rn'); if(!span) return;
-  const row=span.closest('.proj-res'); if(!row||row.querySelector('.rn-input')) return;
-  startRename(row, span);
-});
-function startRename(row, span){
-  const id=Number(row.dataset.id), cur=row.dataset.name||'', room=row.tagName==='SUMMARY';
-  const inp=document.createElement('input');
-  inp.className='rn-input'; inp.value=cur; inp.maxLength=120;
-  span.replaceWith(inp); inp.focus(); inp.select();
-  let done=false;
-  const finish=async(save)=>{
-    if(done) return; done=true;
-    const val=inp.value.trim();
-    const apply=(name)=>{ if(!room) span.classList.toggle('empty',!name);
-      span.textContent=name||t('proj_unnamed'); inp.replaceWith(span); };
-    if(save && val!==cur && (val||!room)){
-      const note=document.createElement('small'); note.className='msg'; note.textContent=t('saving');
-      inp.disabled=true; inp.after(note);
-      try{
-        const r=await fetch('api/project/rename',{method:'POST',headers:JH,body:JSON.stringify({id,name:val})});
-        if(!r.ok) throw new Error(await r.text());
-        row.dataset.name=val; if(projIndex[id]) projIndex[id].name=val;
-        if(!inp.isConnected) renderProjTree(); // the list was filtered meanwhile
-        apply(val); projDirty();
-      }catch(err){ apply(cur); $('proj_io_msg').textContent=t('proj_rename_fail')+' '+String(err.message||err); }
-      note.remove();
-    } else { apply(cur); }
-  };
-  inp.addEventListener('keyup',ev=>ev.stopPropagation());
-  inp.addEventListener('keydown',ev=>{
-    ev.stopPropagation(); // a space must not open the room
-    if(ev.key==='Enter'){ ev.preventDefault(); finish(true); }
-    else if(ev.key==='Escape'){ ev.preventDefault(); finish(false); }
-  });
-  inp.addEventListener('blur',()=>finish(true));
-}
-
-// Download the whole project as a .vis file.
-$('proj_download').addEventListener('click', ()=>{
-  const a=document.createElement('a'); a.href='api/project/download'; a.download='ihcproject.vis';
-  document.body.appendChild(a); a.click(); a.remove();
-});
 // Upload a .vis file to replace the project (validated + backed up server-side).
 $('proj_upload_btn').addEventListener('click', ()=>$('proj_upload').click());
 $('proj_upload').addEventListener('change', async ()=>{
   const f=$('proj_upload').files[0]; if(!f){ return; }
   if(!confirm(t('proj_upload_confirm').replace('%f',f.name))){ $('proj_upload').value=''; return; }
-  $('proj_io_msg').textContent=t('proj_uploading');
+  $('src_msg').textContent=t('proj_uploading');
   try{
     const r=await fetch('api/project/upload',{method:'POST',body:f});
     if(!r.ok) throw new Error(await r.text());
-    await restartDaemon($('proj_io_msg'));
-  }catch(err){ $('proj_io_msg').textContent=t('proj_upload_fail')+' '+String(err.message||err); }
+    await restartDaemon($('src_msg'));
+  }catch(err){ $('src_msg').textContent=t('proj_upload_fail')+' '+String(err.message||err); }
   $('proj_upload').value='';
 });
 
@@ -2075,11 +1945,11 @@ async function restarted(res,m){
     await sleep(2000);
     try{ if((await getJSON('api/status')).started_at!==before){
       m.className='msg ok'; m.textContent=t('proj_running'); projDirty(false);
-      if(booted){ loadStatus(); if(TAB==='project') loadProject(); } return; } }catch(e){}
+      if(booted){ $('proj_src_dlg').close(); loadStatus(); if(TAB==='project') loadProject(); } return; } }catch(e){}
   }
   throw new Error(t('proj_byhand'));
 }
-$('proj_load_btn').onclick=()=>{ const h=$('proj_src_home'); h.hidden=!h.hidden; if(!h.hidden) loadSources(); };
+$('proj_src_close').onclick=()=>$('proj_src_dlg').close();
 $('src_again').onclick=loadSources;
 $('proj_restart').onclick=async()=>{ $('proj_restart').disabled=true;
   try{ await restartDaemon($('proj_io_msg')); }catch(e){ $('proj_io_msg').textContent=t('failed')+(e.message||e); }
@@ -2374,7 +2244,7 @@ let hueData=null, hueBusy=false, hueMore=false, hueWait=null, hueEdit=null;
 async function loadHue(){
   if(hueBusy){ hueMore=true; return; } // one at a time, the newest state last
   hueBusy=true;
-  try{ hueData=await getJSON('api/hue'); renderHue(); if(TAB==='integrations') drawInteg(); }catch(e){}
+  try{ hueData=await getJSON('api/hue'); renderHue(); if(projEd) projEd.changed(); if(TAB==='integrations') drawInteg(); }catch(e){}
   hueBusy=false; if(hueMore){ hueMore=false; loadHue(); }
 }
 async function huePost(body){

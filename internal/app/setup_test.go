@@ -40,7 +40,6 @@ func TestStartWithoutProject(t *testing.T) {
 	if v := a.setupView(); v.Done || v.PasswordSet || v.Project.Loaded {
 		t.Errorf("%+v", v)
 	}
-	_ = a.projectView()
 	_ = a.outputs()
 	_ = a.haEntities()
 }
@@ -77,7 +76,9 @@ func TestLoadFromStick(t *testing.T) {
 	if raw, err := a.projectRaw(); err != nil || raw != small {
 		t.Errorf("%q, %v", raw, err)
 	}
-	if b, _ := os.ReadFile(old + ".bak"); string(b) != "old" {
+	if v := a.versions(); len(v) != 1 {
+		t.Errorf("%+v", v)
+	} else if b, _ := a.projectVersion(v[0].ID); string(b) != "old" {
 		t.Error("the old project was not kept")
 	}
 }

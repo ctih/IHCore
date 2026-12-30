@@ -108,9 +108,12 @@ func main() {
 	}
 	p, perr := loadProject(pp)
 	if perr != nil && !os.IsNotExist(perr) {
-		log.Printf("load project %s: %v; trying the copy from before the last change", pp, perr)
-		if q, err := loadProject(pp + ".bak"); err == nil {
-			p, perr = q, nil
+		log.Printf("load project %s: %v; trying the versions before it", pp, perr)
+		for _, old := range app.EarlierProjects(*storage) {
+			if q, err := loadProject(old); err == nil {
+				p, perr = q, nil
+				break
+			}
 		}
 	}
 	if perr != nil {
@@ -226,7 +229,7 @@ func loadProject(path string) (*project.Project, error) {
 		return nil, err
 	}
 	defer f.Close()
-	if strings.HasSuffix(strings.TrimSuffix(path, ".bak"), ".gz") {
+	if strings.HasSuffix(path, ".gz") || strings.HasSuffix(path, ".bak") {
 		return project.ParseGzip(f)
 	}
 	return project.Parse(f)

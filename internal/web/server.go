@@ -206,11 +206,21 @@ type Options struct {
 	WirelessCtrlFn   func(serial uint64, dimming, on bool, level int) error
 	WirelessRemoveFn func(serial uint64) error
 
-	// IHC project view, download/upload and per-resource rename. All optional.
-	ProjectFn       func() any                      // structured view (GET /api/project)
-	ProjectRawFn    func() (string, error)          // decompressed .vis (download)
-	ProjectSaveFn   func(xml string) error          // replace whole project (upload)
-	ProjectRenameFn func(id int, name string) error // rename one resource or room
+	// IHC project: download, upload and editor. All optional.
+	ProjectFileFn func() (gz []byte, rev string, err error) // the .vis file
+	ProjectSaveFn func(xml string) error                    // replace whole project (upload)
+	ProjectEditFn func(base string, body []byte) (ProjectEdit, error)
+
+	// Earlier versions of the project, the newest first.
+	ProjectVersionsFn func() any
+	ProjectVersionFn  func(id string) ([]byte, error) // gzip'd
+	ProjectRestoreFn  func(id string) error
+
+	// The library of function blocks.
+	BlocksFn      func() any
+	BlockFn       func(id string) ([]byte, error)
+	BlockAddFn    func(name string, b []byte) error
+	BlockRemoveFn func(id string) error
 
 	// First-start guide, loading a project from the controller or a stick, SSH key.
 	// All optional.
@@ -327,10 +337,17 @@ func New(opt Options) *Server {
 	mux.HandleFunc("/api/wireless/name", s.handleWirelessName)
 	mux.HandleFunc("/api/wireless/control", s.handleWirelessControl)
 	mux.HandleFunc("/api/wireless/remove", s.handleWirelessRemove)
-	mux.HandleFunc("/api/project", s.handleProject)
 	mux.HandleFunc("/api/project/download", s.handleProjectDownload)
 	mux.HandleFunc("/api/project/upload", s.handleProjectUpload)
-	mux.HandleFunc("/api/project/rename", s.handleProjectRename)
+	mux.HandleFunc("POST /api/project/save", s.handleProjectEdit)
+	mux.HandleFunc("GET /api/project/versions", func(w http.ResponseWriter, _ *http.Request) { jsonFromFn(w, s.opt.ProjectVersionsFn) })
+	mux.HandleFunc("GET /api/project/version", s.handleProjectVersion)
+	mux.HandleFunc("POST /api/project/version", s.handleProjectRestore)
+	mux.HandleFunc("GET /api/blocks", func(w http.ResponseWriter, _ *http.Request) { jsonFromFn(w, s.opt.BlocksFn) })
+	mux.HandleFunc("GET /api/blocks/file", s.handleBlock)
+	mux.HandleFunc("POST /api/blocks", s.handleBlockAdd)
+	mux.HandleFunc("DELETE /api/blocks", s.handleBlockRemove)
+	mux.HandleFunc("/assets/{file}", s.handleAsset)
 	mux.HandleFunc("/api/project/load", s.handleProjectLoad)
 	mux.HandleFunc("/api/setup", s.handleSetup)
 	mux.HandleFunc("/api/restart", s.handleRestart)
@@ -692,27 +709,6 @@ func (s *Server) handleWireless(w http.ResponseWriter, _ *http.Request) {
 	jsonFromFn(w, s.opt.WirelessFn)
 }
 
-func (s *Server) handleProject(w http.ResponseWriter, _ *http.Request) {
-	jsonFromFn(w, s.opt.ProjectFn)
-}
-
-// handleProjectDownload serves the decompressed project as a downloadable .vis
-// file (the plain utcs_project XML, in its original ISO-8859-1 encoding).
-func (s *Server) handleProjectDownload(w http.ResponseWriter, _ *http.Request) {
-	if s.opt.ProjectRawFn == nil {
-		http.Error(w, "unavailable", http.StatusNotImplemented)
-		return
-	}
-	xml, err := s.opt.ProjectRawFn()
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/xml; charset=iso-8859-1")
-	w.Header().Set("Content-Disposition", `attachment; filename="ihcproject.vis"`)
-	_, _ = w.Write([]byte(xml))
-}
-
 // handleProjectUpload replaces the whole project with an uploaded .vis file (raw
 // request body). The callback validates, backs up and stores it; it takes effect
 // when the daemon restarts (/api/restart).
@@ -731,31 +727,6 @@ func (s *Server) handleProjectUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.opt.ProjectSaveFn(string(body)); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true, "restart_required": true})
-}
-
-// handleProjectRename renames one resource or room (by decimal id) in the stored .vis.
-// The edit is saved to the file and applies on the next restart.
-func (s *Server) handleProjectRename(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var body struct {
-		ID   int    `json:"id"`
-		Name string `json:"name"`
-	}
-	if !decodeBody(w, r, &body) {
-		return
-	}
-	if s.opt.ProjectRenameFn == nil {
-		http.Error(w, "project read-only", http.StatusNotImplemented)
-		return
-	}
-	if err := s.opt.ProjectRenameFn(body.ID, body.Name); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

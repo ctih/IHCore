@@ -99,13 +99,15 @@ func checkProject(xml []byte) error {
 	return err
 }
 
+var errNothing = errors.New("not a usable IHC project: it has no inputs or outputs")
+
 func parseProject(xml string) (*project.Project, error) {
 	p, err := project.Parse(strings.NewReader(xml))
 	if err != nil {
 		return nil, fmt.Errorf("not a valid IHC project: %w", err)
 	}
 	if len(p.Resources) == 0 {
-		return nil, errors.New("not a usable IHC project: it has no inputs or outputs")
+		return nil, errNothing
 	}
 	return p, nil
 }

@@ -19,6 +19,7 @@ import (
 
 	"ihc-fw/internal/config"
 	"ihc-fw/internal/driver"
+	"ihc-fw/internal/fblib"
 	"ihc-fw/internal/flashinst"
 	"ihc-fw/internal/ha"
 	"ihc-fw/internal/holiday"
@@ -62,14 +63,19 @@ type App struct {
 	// on: outputs stay as they are. Set it before Start.
 	Restarted bool
 
-	mu      sync.Mutex // guards cfg, mq, stopNTP, renamed
+	mu      sync.Mutex // guards cfg, mq, stopNTP
 	cfg     *config.Config
 	cfgPath string
 	proj    *project.Project
 	storage string
 
-	projMu  sync.Mutex     // guards the project file
-	renamed map[int]string // names changed in the project file since the start
+	projMu           sync.Mutex // guards the project file and its versions
+	startRev, nowRev string     // of the project file: at the start, and now
+	projKnown        struct {   // what is wrong in the project of revision rev, and was before
+		rev  string
+		list []project.Problem
+	}
+	blocks fblib.Library
 
 	version string
 
@@ -137,6 +143,9 @@ const ioWait = 10 * time.Second
 func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version string, out driver.OutputDriver, in driver.InputSource, wl Wireless, logRing *logbuf.Ring) *App {
 	a := &App{cfg: cfg, cfgPath: cfgPath, proj: p, storage: storageDir, version: version, wl: wl, logRing: logRing,
 		mqttKick: make(chan struct{}, 1), sources: projsrc.Box(), restartFn: restartDaemon}
+	a.startRev = a.projectRev()
+	a.nowRev = a.startRev
+	a.blocks.Dir = filepath.Join(storageDir, "blocks")
 	a.stick.Dir = dataDir
 	a.stick.Done = func(i stick.Info, err error) {
 		log.Printf("stick: data area now %d of %d MB: %v", i.Size>>20, i.Disk>>20, err)
@@ -195,11 +204,8 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 		TrustedCIDRs: cfg.TrustedCIDRList(), Version: version,
 		Holiday: a.holiday,
 		StatusFn: func() web.Status {
-			a.mu.Lock()
-			changed := len(a.renamed) > 0
-			a.mu.Unlock()
 			return web.Status{
-				ProjectChanged: changed,
+				ProjectChanged: a.projectChanged(),
 				Serial:         serial,
 				WallClock:      a.rt.Eng.WallClock(),
 				Project:        p.Customer,
@@ -207,47 +213,53 @@ func Build(cfg *config.Config, p *project.Project, storageDir, cfgPath, version 
 				Programs:       len(p.Programs),
 			}
 		},
-		SettingsFn:       a.settingsView,
-		ApplySettingsFn:  a.applySettings,
-		NetworkStatusFn:  a.networkStatus,
-		MetricsFn:        a.metrics,
-		LogsFn:           a.logs,
-		IOEventsFn:       a.ioEvents,
-		LEDStateFn:       a.ledStateView,
-		WirelessFn:       a.wirelessView,
-		WirelessPairFn:   a.wirelessPair,
-		WirelessNameFn:   a.wirelessName,
-		WirelessCtrlFn:   a.wirelessControl,
-		WirelessRemoveFn: a.wirelessRemove,
-		ProjectFn:        a.projectView,
-		ProjectRawFn:     a.projectRaw,
-		ProjectSaveFn:    a.projectSave,
-		ProjectRenameFn:  a.projectRename,
-		ProjectSourcesFn: a.projectSources,
-		ProjectLoadFn:    a.projectLoad,
-		RestartFn:        a.restart,
-		SetupFn:          a.setupView,
-		SetupDoFn:        a.setupDo,
-		SSHFn:            a.sshView,
-		SSHSetFn:         a.sshSet,
-		OutputsFn:        a.outputs,
-		OutputSetFn:      a.setOutput,
-		HAEntitiesFn:     a.haEntities,
-		HABlocksFn:       a.haBlocks,
-		HAExposeFn:       a.haSetExpose,
-		HAUsualFn:        a.haUsual,
-		MatterFn:         a.matterView,
-		MatterDoFn:       a.matterDo,
-		HueFn:            a.hueView,
-		HueDoFn:          a.huePost,
-		HueFindFn:        a.hueFind,
-		HuePointsFn:      a.huePoints,
-		DriversFn:        a.driversView,
-		DriverTestFn:     a.driverTest,
-		DriverInstallFn:  a.driverInstall,
-		DriverRemoveFn:   a.driverRemove,
-		DriverRestoreFn:  a.driverRestore,
-		DriverPurgeFn:    a.driverPurge,
+		SettingsFn:        a.settingsView,
+		ApplySettingsFn:   a.applySettings,
+		NetworkStatusFn:   a.networkStatus,
+		MetricsFn:         a.metrics,
+		LogsFn:            a.logs,
+		IOEventsFn:        a.ioEvents,
+		LEDStateFn:        a.ledStateView,
+		WirelessFn:        a.wirelessView,
+		WirelessPairFn:    a.wirelessPair,
+		WirelessNameFn:    a.wirelessName,
+		WirelessCtrlFn:    a.wirelessControl,
+		WirelessRemoveFn:  a.wirelessRemove,
+		ProjectFileFn:     a.projectGz,
+		ProjectSaveFn:     a.projectSave,
+		ProjectEditFn:     a.projectEdit,
+		ProjectVersionsFn: a.projectVersions,
+		ProjectVersionFn:  a.projectVersion,
+		ProjectRestoreFn:  a.projectRestore,
+		BlocksFn:          func() any { return a.blocks.List() },
+		BlockFn:           a.blocks.Get,
+		BlockAddFn:        a.blocks.Add,
+		BlockRemoveFn:     a.blocks.Remove,
+		ProjectSourcesFn:  a.projectSources,
+		ProjectLoadFn:     a.projectLoad,
+		RestartFn:         a.restart,
+		SetupFn:           a.setupView,
+		SetupDoFn:         a.setupDo,
+		SSHFn:             a.sshView,
+		SSHSetFn:          a.sshSet,
+		OutputsFn:         a.outputs,
+		OutputSetFn:       a.setOutput,
+		HAEntitiesFn:      a.haEntities,
+		HABlocksFn:        a.haBlocks,
+		HAExposeFn:        a.haSetExpose,
+		HAUsualFn:         a.haUsual,
+		MatterFn:          a.matterView,
+		MatterDoFn:        a.matterDo,
+		HueFn:             a.hueView,
+		HueDoFn:           a.huePost,
+		HueFindFn:         a.hueFind,
+		HuePointsFn:       a.huePoints,
+		DriversFn:         a.driversView,
+		DriverTestFn:      a.driverTest,
+		DriverInstallFn:   a.driverInstall,
+		DriverRemoveFn:    a.driverRemove,
+		DriverRestoreFn:   a.driverRestore,
+		DriverPurgeFn:     a.driverPurge,
 		DriverUseVersionFn: func(name, id string) error {
 			return a.driverPublish(a.drv.UseVersion(name, id))
 		},

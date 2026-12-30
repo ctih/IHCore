@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"ihc-fw/internal/engine"
@@ -102,6 +103,22 @@ func (a *App) outputs() any {
 // setOutput drives one physical output on or off, or a dimmer to a level (percent;
 // nil = full light for "on"), on the engine goroutine (which pushes the change to
 // the hardware driver and republishes HA state).
+// resourceAddr is where a resource is connected, as people read it.
+func resourceAddr(r project.Resource) string {
+	switch {
+	case r.Dimmer != 0:
+		return fmt.Sprintf("RS485 %02X", r.Dimmer)
+	case (r.Measure != 0 || strings.HasPrefix(r.Kind, "dataline_")) && r.Addr > 0:
+		return fmt.Sprintf("Dataline #%d", r.Addr)
+	case strings.HasPrefix(r.Kind, "airlink_") && r.Serial != 0:
+		if r.Channel > 0 {
+			return fmt.Sprintf("RF %012X ch%d", r.Serial, r.Channel)
+		}
+		return fmt.Sprintf("RF %012X", r.Serial)
+	}
+	return ""
+}
+
 func (a *App) setOutput(id int, on bool, level *int) error {
 	r, ok := a.proj.ByID(id)
 	if !ok || !isOutput(*r) {

@@ -3,6 +3,20 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.9.0
+
+- The Project page is now an editor for the whole IHC project, on a computer or a phone. Add
+  products and function blocks, link them, move, copy, rename and delete, with drag and drop
+  or a right-click (a long press on a phone). Undo and redo are there too.
+- A library with products, our own function blocks (on and off, timed light, light with
+  motion, dimming, light with fan, short and long press) and the blocks you already use.
+  Function blocks from IHC Visual (`.ifb` files or the whole folder) can be imported.
+- Philips Hue devices are in the project tree and can be dragged onto inputs and outputs.
+- Nothing changes until you press Save. The controller checks the project first and tells what
+  is wrong, if anything. The last 10 versions are kept, and you can go back to each of them.
+- The inside of function blocks cannot be changed yet; that comes in a later version. The
+  project can still be opened in IHC Visual.
+
 ## 0.8.1
 
 - Philips Hue lamps: a lamp, a plug, a room, a zone or the whole house can follow an IHC

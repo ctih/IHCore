@@ -51,6 +51,8 @@ What is new in each version is on the
 ## What it does
 - **Runs your project**: links, function blocks, scenes, long presses, timers and the
   state after a power cut, from the `.vis` project that is already on the controller.
+- **Edits your project** (new): products, function blocks and links, on the web page with drag
+  and drop, and the last 10 versions to go back to; [more about it](docs/editor.md).
 - **Wired inputs and outputs, IHC Wireless and the RS485 LED dimmer.**
 - **Web page** in English and Danish: status, outputs, wireless products and pairing,
   network, drivers, logs, settings.
@@ -90,6 +92,7 @@ only the standard library.
 | `configs/` | example settings |
 | `deploy/` | installing `ihcd` on the stock Linux system, and undoing it |
 | [`docs/drivers.md`](docs/drivers.md) | drivers: what they are and how to add one |
+| [`docs/editor.md`](docs/editor.md) | the project editor: what it does, what it cannot do yet, and how it is built |
 | [`docs/hue.md`](docs/hue.md) | Philips Hue: what works, and what happens when something fails |
 | [`docs/matter.md`](docs/matter.md) | Matter: how it works, and how far it is |
 | [`docs/active.md`](docs/active.md) | how the active controllers are counted, and what is sent for it |

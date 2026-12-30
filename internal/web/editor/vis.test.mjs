@@ -121,12 +121,15 @@ test('a list of values comes with a block, once', () => {
 });
 
 test('every text of the page is there, in both languages', () => {
-  const src = readFileSync(new URL('project.js', import.meta.url), 'utf8') + readFileSync(new URL('vis.js', import.meta.url), 'utf8');
+  const src = ['project.js', 'program.js', 'vis.js', 'logic.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
   const used = [...src.matchAll(/\bT\('([a-z0-9_]+)'/g)].map(m => m[1]).filter(k => !k.endsWith('_'));
   for (const m of src.matchAll(/new VisError\('(\w+)'/g)) used.push('e_' + m[1]);
   const go = readFileSync(new URL('../../project/check.go', import.meta.url), 'utf8');
   for (const m of go.matchAll(/^\t(?:Bad|Dup)\w+\s*= "(\w+)"/gm)) used.push('p_' + m[1]);
-  assert.ok(used.length > 150);
+  for (const m of src.matchAll(/\bT\([^()']*\? '(\w+)' : '(\w+)'\)/g)) used.push(m[1], m[2]);
+  for (const p of ['inputs', 'outputs', 'settings', 'internalsettings']) used.push(p, 'about_' + p);
+  for (const p of ['event', 'condition', 'action']) used.push(p, 'q_' + p);
+  assert.ok(used.length > 250);
   assert.deepEqual([...new Set(used)].filter(k => !S[k]), []);
   for (const [k, x] of Object.entries(S)) {
     assert.ok(x.length === 2 && x[0] && x[1], k);

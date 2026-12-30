@@ -333,3 +333,252 @@ func TestBlockHold(t *testing.T) {
 		t.Errorf("long: %v", n)
 	}
 }
+
+// setTo gives a setting of a block another value, as the page or an app does.
+func (h *house2) setTo(block, name string, v Value) {
+	h.t.Helper()
+	id := h.id[block+"/"+name+"/"+project.Settings]
+	if id == 0 {
+		h.t.Fatalf("no %s in %s", name, block)
+	}
+	h.Request(id, v)
+}
+
+func TestBlockClock(t *testing.T) {
+	h := ownBlocks(t)
+	at := func(day, hour, min int) { // January 2026: the 5th is a Monday
+		now := h.WallClock()
+		h.Advance(time.Date(2026, 1, day, hour, min, 0, 0, time.UTC).Sub(now))
+	}
+	set, _, is := h.use("Clock timer")
+	h.PowerUp()
+	is("at noon", "Active", Off)
+	at(5, 17, 59)
+	is("before the time", "Active", Off)
+	at(5, 18, 1)
+	is("the time", "Active", On)
+	at(5, 23, 1)
+	is("the end", "Active", Off)
+
+	h.setTo("Clock timer", "Tuesday", Off)
+	at(6, 19, 0)
+	is("not on a Tuesday", "Active", Off)
+	at(7, 19, 0)
+	is("Wednesday", "Active", On)
+	set("Hold off", On)
+	is("held off", "Active", Off)
+	set("Hold off", Off)
+	is("no longer held off", "Active", On)
+
+	// over midnight, Monday and Wednesday to Sunday
+	h.setTo("Clock timer", "Goes off at", 6*3600)
+	is("still on in the evening", "Active", On)
+	at(8, 5, 0)
+	is("the next morning", "Active", On)
+	at(8, 6, 1)
+	is("the morning is over", "Active", Off)
+	at(8, 12, 0)
+	h.setTo("Clock timer", "Goes on at", 11*3600)
+	is("the time was moved to before now", "Active", On)
+}
+
+func TestBlockClockAfterRestart(t *testing.T) {
+	for _, c := range []struct {
+		day, hour int
+		was, want Value
+	}{
+		{5, 12, On, Off}, {5, 19, Off, On}, {5, 19, On, On}, {5, 23, On, Off}, {5, 2, On, Off},
+	} {
+		h := ownBlocks(t)
+		h.SetWallClock(time.Date(2026, 1, c.day, c.hour, 30, 0, 0, time.UTC))
+		h.Get(h.id["Clock timer/Active/"+project.Outputs]).value = c.was
+		h.PowerUp()
+		_, _, is := h.use("Clock timer")
+		is(time.Duration(c.hour).String(), "Active", c.want)
+	}
+}
+
+func TestBlockCalendar(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	_, _, is := h.use("Calendar")
+	days := func(month time.Month, day int) {
+		h.Advance(time.Date(2026, month, day, 12, 0, 0, 0, time.UTC).Sub(h.WallClock()))
+	}
+	is("5 January", "In the period", On) // 1 December to 6 January
+	is("5 January", "Outside the period", Off)
+	days(1, 6)
+	is("6 January", "In the period", On)
+	days(1, 7)
+	is("7 January", "In the period", Off)
+	is("7 January", "Outside the period", On)
+	days(11, 30)
+	is("30 November", "In the period", Off)
+	days(12, 1)
+	is("1 December", "In the period", On)
+	h.setTo("Calendar", "First day", 1210)
+	is("begins later", "In the period", Off)
+	h.setTo("Calendar", "First day", 301)
+	h.setTo("Calendar", "The day after the last", 1101)
+	is("March to October", "In the period", Off)
+	h.setTo("Calendar", "The day after the last", 1220)
+	is("to December", "In the period", On)
+}
+
+func TestBlockBlind(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Blind or awning")
+	motor := func(when string, up, down Value) {
+		t.Helper()
+		is(when+", up", "Motor up", up)
+		is(when+", down", "Motor down", down)
+	}
+	both := func(*Resource) {
+		if h.Get(h.id["Blind or awning/Motor up/"+project.Outputs]).Value() == On && h.Get(h.id["Blind or awning/Motor down/"+project.Outputs]).Value() == On {
+			t.Error("both at once")
+		}
+	}
+	for _, n := range []string{"up", "down"} {
+		h.Get(h.id["Blind or awning/Motor "+n+"/"+project.Outputs]).OnChange(both)
+	}
+	press("Up", short)
+	motor("at once", Off, Off)
+	h.Advance(time.Second)
+	motor("after the pause", On, Off)
+	h.Advance(time.Minute)
+	motor("all the way", Off, Off)
+
+	press("Down", short)
+	h.Advance(10 * time.Second)
+	motor("down", Off, On)
+	press("Up", short)
+	h.Advance(time.Second)
+	motor("a press on the way stops", Off, Off)
+	press("Up", short)
+	h.Advance(5 * time.Second)
+	press("All down", short)
+	motor("the other way", Off, Off)
+	h.Advance(time.Second)
+	motor("the other way after the pause", Off, On)
+	press("Stop", short)
+	motor("stop", Off, Off)
+
+	press("All down", short)
+	h.Advance(5 * time.Second)
+	set("Wind", On)
+	h.Advance(time.Second)
+	motor("wind", On, Off)
+	for _, b := range []string{"Up", "Down", "Stop", "All down"} {
+		press(b, short)
+		h.Advance(time.Second)
+		motor(b+" in the wind", On, Off)
+	}
+	h.Advance(time.Minute)
+	press("Down", short)
+	h.Advance(time.Second)
+	motor("down in the wind", Off, Off)
+	set("Wind", Off)
+	press("Down", short)
+	h.Advance(time.Second)
+	motor("after the wind", Off, On)
+
+	h = ownBlocks(t) // started again while it was moving, with the outputs kept
+	_, _, is = h.use("Blind or awning")
+	h.Get(h.id["Blind or awning/Motor up/"+project.Outputs]).value = On
+	h.PowerUp()
+	motor("after a restart", Off, Off)
+}
+
+func TestBlockSteps(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	_, press, is := h.use("Steps")
+	at := func(when string, n int) {
+		t.Helper()
+		for i, name := range []string{"Step 1", "Step 2", "Step 3"} {
+			is(when, name, map[bool]Value{true: On}[i+1 == n])
+		}
+	}
+	for i, n := range []int{1, 2, 3, 0, 1, 2} {
+		press("Next", short)
+		at("press "+string(rune('1'+i)), n)
+	}
+	press("Off", short)
+	at("off", 0)
+	h.setTo("Steps", "Number of steps", 2)
+	for _, n := range []int{1, 2, 0} {
+		press("Next", short)
+		at("of two", n)
+	}
+}
+
+func TestBlockDelay(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, press, is := h.use("Delay")
+	press("Input", 3*time.Second)
+	h.Advance(10 * time.Second)
+	is("too short", "Output", Off)
+	set("Input", On)
+	h.Advance(5100 * time.Millisecond)
+	is("long enough", "Output", On)
+	set("Input", Off)
+	h.Advance(3 * time.Second)
+	set("Input", On)
+	h.Advance(10 * time.Second)
+	is("a short gap", "Output", On)
+	set("Input", Off)
+	h.Advance(5100 * time.Millisecond)
+	is("off", "Output", Off)
+}
+
+func TestBlockBlink(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, _, is := h.use("Blinker")
+	set("Blink", On)
+	for i := range 4 {
+		is("blinks", "Light", On*Value(1-i%2))
+		h.Advance(1050 * time.Millisecond)
+	}
+	set("Blink", Off)
+	h.Advance(5 * time.Second)
+	is("ended", "Light", Off)
+}
+
+func TestBlockGather(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	set, _, is := h.use("Gather signals")
+	all := func(when string, some, none, enough Value) {
+		t.Helper()
+		is(when, "At least one", some)
+		is(when, "None", none)
+		is(when, "The number is reached", enough)
+	}
+	all("at the start", Off, On, Off)
+	set("Input 6", On)
+	all("one", On, Off, Off)
+	set("Input 2", On)
+	all("two", On, Off, On)
+	h.setTo("Gather signals", "Number", 3)
+	all("three are needed", On, Off, Off)
+	set("Input 6", Off)
+	set("Input 2", Off)
+	all("none", Off, On, Off)
+}
+
+func TestBlockCount(t *testing.T) {
+	h := ownBlocks(t)
+	h.PowerUp()
+	_, press, is := h.use("Counter")
+	for i := range 12 {
+		press("Count", short)
+		is("counting", "Number", Value(i+1))
+		is("counting", "Reached", map[bool]Value{true: On}[i >= 9])
+	}
+	press("Reset", short)
+	is("reset", "Number", 0)
+	is("reset", "Reached", Off)
+}

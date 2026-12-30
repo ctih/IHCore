@@ -7,6 +7,8 @@
 import { Vis, VisError, num, hex } from './vis.js';
 import { PRODUCTS, GROUPS } from './products.js';
 import { BLOCKS } from './blocks.js';
+import { blockOf, setPart } from './logic.js';
+import * as inner from './program.js';
 import { S } from './texts.js';
 
 const da = () => LANG === 'da';
@@ -21,6 +23,10 @@ let sheet = true; // on a phone the properties cover half the tree: a room shows
 const open = new Set();
 let lib = { tab: 'products', q: '', shown: false, mine: null, open: new Set() };
 let missing = false; // there is no project
+let inside = '', back0 = null; // the function block that is open, and what was selected before
+
+// what program.js uses
+export { doc, sel, inside, T, pick, F, act, say, ask, askText, choose, col, note, nameField, valueField, valueText, nameOf, place, select, item, openMenu1, svg, linkProps, put, draw, isOpen, setOpen };
 
 // ---- what the elements are ----------------------------------------------------
 
@@ -30,7 +36,7 @@ const isProduct = n => !!n && n.tag.startsWith('product_');
 const isRes = n => !!n && /^(resource_|dataline_(in|out)put$|airlink_|light_indication$|rs485_led_dimmer_error_)/.test(n.tag);
 const isThing = n => isBlock(n) || isProduct(n);
 const id10 = n => num(n.id);
-const sideOf = n => isRoom(n) ? side : isBlock(doc.owner(n)) ? 'b' : 'p';
+const sideOf = n => inside ? inner.sideOf(n) : isRoom(n) ? side : isBlock(doc.owner(n)) ? 'b' : 'p';
 
 function kids(n, s) {
   if (isRoom(n)) return n.kids.filter(k => s === 'b' ? isBlock(k) : isProduct(k));
@@ -68,6 +74,8 @@ const ICONS = {
   hue: '<path d="M4 13a8 8 0 0 1 16 0z"/><path d="M8 17v2M12 17v4M16 17v2"/>',
   more: '<circle cx="5" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-4"/>', redo: '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5 5 0 0 0 0 10h4"/>',
+  prog: '<path d="M4 6h10M4 12h16M4 18h12"/>', bolt: '<path d="M13 3 6 13h5l-1 8 8-11h-6z"/>', ask: '<path d="M12 3 21 12 12 21 3 12z"/>', play: '<path d="M7 5v14l11-7z"/>',
+  split: '<path d="M4 12h6l6-6h4M10 12l6 6h4"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   add: '<path d="M12 5v14M5 12h14"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
 const svg = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -140,13 +148,15 @@ async function load(force) {
 function frame() {
   const btn = (act, ic, key) => `<button class="sec pe-ib" data-act="${act}" title="${escAttr(T(act) + (key ? ` (${key})` : ''))}" aria-label="${escAttr(T(act))}">${svg(ic)}</button>`;
   const pane = (s, h) => `<section class="pe-pane" data-pane="${s}" aria-label="${escAttr(T(h))}"><h3>${T(h)}</h3><div class="pe-tree" role="tree" data-tree="${s}" aria-label="${escAttr(T(h))}"></div></section>`;
+  const two = inside ? [['v', 'vars'], ['g', 'progs']] : [['p', 'products'], ['b', 'blocks']];
   box.innerHTML = `<div class="pe" data-side="${side}">
     <div class="pe-bar"><button data-act="save" title="${escAttr(T('save'))} (Ctrl+S)">${T('save')}</button>${btn('undo', 'undo', 'Ctrl+Z')}${btn('redo', 'redo', 'Ctrl+Y')}
       <input type="text" class="pe-q" placeholder="${escAttr(T('search'))}" aria-label="${escAttr(T('search'))}" value="${escAttr(query)}">
       <button class="sec pe-lb" data-act="library" aria-expanded="false">${svg('add')}<span>${T('library')}</span></button>${btn('more', 'more')}
       <span class="pe-say msg" role="status"></span></div>
-    <div class="pe-tabs" role="tablist">${[['p', 'products'], ['b', 'blocks'], ['l', 'library']].map(([s, k]) => `<button role="tab" data-side="${s}">${T(k)}</button>`).join('')}</div>
-    <div class="pe-main">${pane('p', 'products')}${pane('b', 'blocks')}
+    <div class="pe-tabs" role="tablist">${[...two, ...(inside ? [] : [['l', 'library']])].map(([s, k]) => `<button role="tab" data-side="${s}">${T(k)}</button>`).join('')}</div>
+    <div class="pe-in" hidden></div>
+    <div class="pe-main">${two.map(([s, k]) => pane(s, k)).join('')}
       <section class="pe-pane pe-lib" data-pane="l" aria-label="${escAttr(T('library'))}"></section></div>
     <section class="pe-prop" aria-label="${escAttr(T('props'))}"></section>
     <div class="pe-none" hidden><p>${T('no_project')}</p><button data-act="other">${T('first')}</button></div></div>`;
@@ -158,15 +168,20 @@ let drawing = 0;
 function draw() { if (!drawing) drawing = setTimeout(() => { drawing = 0; paint(); }); }
 
 function paint() {
+  if (inside && !doc?.get(inside)) { inside = ''; side = 'b'; frame(); } // it is gone, by an undo for example
   const root = $1('.pe'), a = document.activeElement, key = a && box.contains(a) && a.dataset.f;
   const inTree = a?.closest?.('.pe-tree')?.dataset.tree;
-  root.dataset.side = side; root.classList.toggle('lib', lib.shown); root.classList.toggle('sel', !!sel && sheet);
+  root.dataset.side = side; root.classList.toggle('lib', lib.shown && !inside); root.classList.toggle('in', !!inside); root.classList.toggle('sel', !!sel && sheet);
   root.classList.toggle('empty', !doc); $1('.pe-none').hidden = !missing;
   $1('[data-act=save]').disabled = !unsaved(); $1('[data-act=undo]').disabled = !doc?.done.length; $1('[data-act=redo]').disabled = !doc?.undone.length;
   $1('.pe-lb').setAttribute('aria-expanded', lib.shown); $1('.pe-lb').disabled = !doc;
   box.querySelectorAll('.pe-tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.side === side));
   if (sel && doc && !doc.get(sel) && !hueNode(sel)) sel = '';
-  for (const s of ['p', 'b']) {
+  if (inside) {
+    const b = doc.get(inside), shut = inner.isLocked(b), bar = $1('.pe-in'); bar.hidden = false;
+    bar.innerHTML = `<button class="sec" data-act="leave" data-f="leave">${svg('back')}<span>${T('back')}</span></button><b>${esc(place(b))}</b>${shut ? `<span class="pe-lock">${svg('lock')}${T('is_locked_info')}</span><button class="sec" data-act="unlock" data-f="unlock">${T('unlock')}</button>` : `<button class="sec" data-act="newprogram" data-f="newprogram" title="${escAttr(T('new_program'))}" aria-label="${escAttr(T('new_program'))}">${svg('add')}<span>${T('new_program')}</span></button>`}`;
+  }
+  for (const s of inside ? ['v', 'g'] : ['p', 'b']) {
     const el = $1(`[data-tree=${s}]`), top = el.scrollTop;
     el.innerHTML = doc ? tree(s) : ''; el.scrollTop = top;
   }
@@ -184,30 +199,31 @@ function text(n) { return plain([doc.name(n), isThing(n) ? doc.title(n) : '', do
 
 function tree(s) {
   const q = words(query), out = [], first = { done: false };
-  const linked = new Set(sel && isRes(doc.get(sel)) ? doc.links(doc.get(sel)).map(l => l.other?.id) : []);
+  const list = inside ? inner.roots(s) : doc.rooms(), kidsOf = inside ? inner.kids : n => kids(n, s), textOf = inside ? inner.text : text;
+  const linked = inside ? inner.near() : new Set(sel && isRes(doc.get(sel)) ? doc.links(doc.get(sel)).map(l => l.other?.id) : []);
   // A search shows what has all words in its path, and the way to it.
   const visit = (n, lv, path) => {
-    const mine = q.length ? path + ' ' + text(n) : '', hit = !q.length || q.every(w => mine.includes(w));
+    const mine = q.length ? path + ' ' + textOf(n) : '', hit = !q.length || q.every(w => mine.includes(w));
     const at = out.length; out.push('');
     let some = false, part = '';
-    const ks = kids(n, s), shut = hit && !open.has(n.id);
+    const ks = kidsOf(n), shut = hit && !isOpen(n);
     if (!shut || !hit) for (const k of ks) {
-      if (isBlock(n) && k.up.tag !== part) { part = k.up.tag; if (!q.length || hit) out.push(`<div class="pe-part" role="presentation">${T(part)}</div>`); }
+      if (!inside && isBlock(n) && k.up.tag !== part) { part = k.up.tag; if (!q.length || hit) out.push(`<div class="pe-part" role="presentation">${T(part)}</div>`); }
       some = visit(k, lv + 1, mine) || some;
     }
     if (!hit && !some) { out.length = at; return false; }
-    out[at] = row(n, lv, ks.length ? !shut : null, linked, first, ks.length);
+    out[at] = inside ? inner.row(n, lv, ks.length ? !shut : null, linked, first, iconOf) : row(n, lv, ks.length ? !shut : null, linked, first, ks.length);
     return true;
   };
-  for (const r of doc.rooms()) visit(r, 1, '');
+  for (const r of list) visit(r, 1, '');
   if (s === 'p') out.push(hueTree(q, first));
-  return out.join('') || `<p class="pe-empty">${T(query ? 'nothing' : 'no_rooms')}</p>`;
+  return out.join('') || `<p class="pe-empty">${T(query ? 'nothing' : s === 'g' ? 'no_programs' : 'no_rooms')}</p>`;
 }
 
 function item(id, lv, exp, ic, name, sub, right, cls, first) {
   const on = id === sel, tab = on || !sel && !first.done; first.done = first.done || tab;
   return `<div role="treeitem" class="pe-row ${cls}" data-id="${escAttr(id)}" style="--lv:${lv}" aria-level="${lv}"${exp === null ? '' : ` aria-expanded="${exp}"`} aria-selected="${on}" tabindex="${tab ? 0 : -1}"${fine.matches ? ' draggable="true"' : ''}>`
-    + `<span class="tw"></span>${svg(ic)}<span class="nm">${name}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${right || ''}</div>`;
+    + `<span class="tw"></span>${ic ? svg(ic) : ''}<span class="nm">${name}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${right || ''}</div>`;
 }
 const fine = matchMedia('(pointer:fine)');
 
@@ -235,10 +251,14 @@ function row(n, lv, exp, linked, first, count) {
 function select(id, { reveal = false, focus = false, s } = {}) {
   sel = id;
   const n = doc.get(id); sheet = !isRoom(n) && id !== 'hue';
+  if (reveal && n) {
+    const b = blockOf(doc, n), deep = b && n !== b && doc.up(n, x => x.tag === 'programs' || x.tag === 'internalsettings');
+    if (inside && (b?.id !== inside || n === b)) goOut(false); else if (!inside && deep) enter(b.id, false);
+  }
   if (s) side = s;
   if (reveal && n) {
     if (!isRoom(n)) side = sideOf(n);
-    for (let x = n.up; x; x = x.up) if (x.id) open.add(x.id);
+    for (let x = n.up; x; x = x.up) if (x.id) setOpen(x, true);
     if (query && !rowOf(id)) { query = ''; $1('.pe-q').value = ''; }
   }
   paint();
@@ -246,7 +266,22 @@ function select(id, { reveal = false, focus = false, s } = {}) {
   if (focus) r?.focus({ preventScroll: true });
 }
 
-function toggle(id, on = !open.has(id)) { open[on ? 'add' : 'delete'](id); draw(); }
+// What is in a program is open from the start, everything else is closed.
+const FROM_START = new Set(['inputs', 'outputs', 'settings', 'internalsettings', 'events', 'actions', 'program_sub', 'program_case', 'case_action', 'conditions']);
+const isOpen = n => FROM_START.has(n.tag) ? !open.has('!' + n.id) : open.has(n.id);
+function setOpen(n, on) { if (FROM_START.has(n.tag)) open[on ? 'delete' : 'add']('!' + n.id); else open[on ? 'add' : 'delete'](n.id); }
+function toggle(id, on) { const n = doc.get(id); if (n) setOpen(n, on ?? !isOpen(n)); else open[on ?? !open.has(id) ? 'add' : 'delete'](id); draw(); }
+
+// enter opens a function block, leave goes back to the rooms.
+function enter(id, show = true) {
+  const b = doc.get(id), list = doc.kid(b, 'programs')?.kids || []; back0 = { side, query };
+  inside = id; side = narrow1.matches ? 'g' : 'v'; query = ''; if (show) { sel = ''; sheet = false; } if (list.length <= 6) for (const p of list) open.add(p.id);
+  frame(); if (show) { paint(); focusRow(side); }
+}
+function goOut(show = true) {
+  const id = inside; inside = ''; side = back0?.side || 'b'; query = back0?.query || ''; frame();
+  if (show) { sel = id; side = 'b'; for (let x = doc.get(id).up; x; x = x.up) if (x.id) setOpen(x, true); select(id, { focus: true }); rowOf(id)?.scrollIntoView({ block: 'center' }); }
+}
 
 // ---- Philips Hue in the tree ----------------------------------------------------
 // The devices of the bridge are not in the project file. Connecting them opens the same
@@ -316,9 +351,10 @@ const F = {
     fields.set(k, el => { const x = Number(el.value); if (el.value === '' || !Number.isFinite(x) || x < min || x > max) { say(T('range', { a: min, b: max }), 'err'); draw(); } else set(x); });
     return wrap(k, label, `<span class="pe-un"><input type="number" data-f="${k}" id="pe-${k}" value="${v}" min="${min}" max="${max}" step="${step}">${unit}</span>`, hint);
   },
-  pick(k, label, v, opts, set, hint = '') { // opts: [value, text, disabled]
-    fields.set(k, el => set(el.value));
-    return wrap(k, label, `<select data-f="${k}" id="pe-${k}">${opts.map(([x, name, off]) => `<option value="${escAttr(x)}"${x === v ? ' selected' : ''}${off ? ' disabled' : ''}>${esc(name)}</option>`).join('')}</select>`, hint);
+  pick(k, label, v, opts, set, hint = '') { // opts: [value, text, disabled, group]
+    fields.set(k, el => set(el.value)); let was = '';
+    const group = g => { if ((g || '') === was) return ''; const s = (was ? '</optgroup>' : '') + (g ? `<optgroup label="${escAttr(g)}">` : ''); was = g || ''; return s; };
+    return wrap(k, label, `<select data-f="${k}" id="pe-${k}">${opts.map(([x, name, off, g]) => `${group(g)}<option value="${escAttr(x)}"${x === v ? ' selected' : ''}${off ? ' disabled' : ''}>${esc(name)}</option>`).join('')}${group('')}</select>`, hint);
   },
   check(k, label, v, set) {
     fields.set(k, el => set(el.checked));
@@ -333,7 +369,7 @@ const F = {
   },
 };
 const wrap = (k, label, html, hint) => `<div class="pe-f"><label for="pe-${k}">${esc(label)}</label><div>${html}${hint ? `<small>${esc(hint)}</small>` : ''}</div></div>`;
-const put = (n, v) => act(() => { doc.set(n, v); });
+const put = (n, v) => act(() => { if (inside) setPart(doc, n, v); else doc.set(n, v); });
 const attrText = (k, label, n, a, o) => F.text(k, label, doc.attr(n, a), v => put(n, { [a]: v || null }), o);
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -376,10 +412,11 @@ function valueText(n) {
 
 function props() {
   const el = $1('.pe-prop'), top = el.scrollTop; fields = new Map();
-  const n = doc && sel ? doc.get(sel) : null, h = doc && sel && !n ? hueNode(sel) : null;
+  const n = doc && (sel || inside) ? doc.get(sel || inside) : null, h = doc && sel && !n ? hueNode(sel) : null;
   if (!n && !h) { el.innerHTML = doc ? `<p class="pe-empty">${T('pick_one')}</p>` : ''; el.dataset.for = ''; return; }
   const head = (kind, title) => `<div class="pe-ph"><span><small>${esc(kind)}</small><b>${esc(title)}</b></span>${h ? '' : `<button class="sec pe-ib" data-act="menu" aria-haspopup="menu" title="${escAttr(T('actions'))}" aria-label="${escAttr(T('actions'))}">${svg('more')}</button>`}<button class="sec pe-ib pe-x" data-act="unsel" title="${escAttr(T('close'))}" aria-label="${escAttr(T('close'))}">${svg('close')}</button></div>`;
-  el.innerHTML = h ? hueProps(h, head) : isRoom(n) ? roomProps(n, head) : isBlock(n) ? blockProps(n, head) : isRes(n) ? resProps(n, head) : productProps(n, head);
+  el.innerHTML = h ? hueProps(h, head) : isRoom(n) ? roomProps(n, head) : inside && n.id !== inside ? inner.props(n, head) : isBlock(n) ? blockProps(n, head) : isRes(n) ? resProps(n, head) : productProps(n, head);
+  if (inside && inner.isLocked(doc.get(inside))) el.querySelectorAll('[data-f],[data-unlink],[data-act=linkto],[data-act=hueto]').forEach(f => { f.disabled = true; });
   if (el.dataset.for === sel) el.scrollTop = top; else { el.dataset.for = sel; el.scrollTop = 0; }
 }
 
@@ -393,11 +430,11 @@ function roomProps(n, head) {
 }
 
 function blockProps(n, head) {
-  const settings = (doc.kid(n, 'settings')?.kids || []).filter(isRes);
+  const settings = inside ? [] : (doc.kid(n, 'settings')?.kids || []).filter(isRes);
   const v = ['master_type', 'master_name'].map(a => doc.attr(n, a)).filter(Boolean)[0] || '';
   const about = [v && T('based_on', { n: v }), doc.attr(n, 'master_version') && T('version', { v: doc.attr(n, 'master_version') }), doc.attr(n, 'master_programmer'),
     T('programs', { n: doc.kid(n, 'programs')?.kids.length || 0 }), doc.attr(n, 'locked') === 'yes' && T('locked')].filter(Boolean).join(' \u00b7 ');
-  return head(T('block'), nameOf(n)) + `<div class="pe-cols">${col('', nameField(n), note(n), `<p class="pe-info">${esc(about)}</p>`)}
+  return head(T('block'), nameOf(n)) + `<div class="pe-cols">${col('', nameField(n), note(n), `<p class="pe-info">${esc(about)}</p>`, inside ? '' : `<div class="actions pe-adds"><button class="sec" data-act="enter">${T('open_block')}</button></div>`)}
     ${col(settings.length ? T('settings') : '', ...settings.map(s => valueField(s, nameOf(s)) + (doc.attr(s, 'note') ? `<p class="pe-hint">${esc(doc.attr(s, 'note'))}</p>` : '')))}</div>`;
 }
 
@@ -510,18 +547,19 @@ function used() {
 // entries of the library: { key, group, name, sub, add(room, at) }
 function entries() {
   if (lib.tab === 'products') return PRODUCTS.map((p, i) => ({ key: 'p' + i, group: pick(GROUPS.find(g => g[0] === p.group).slice(1)), name: pick(p.name), add: (room, at) => doc.addProduct(room, p, pick, {}, at) }));
+  const none = { key: 'new', group: 'IHCore', name: T('empty_block'), sub: T('empty_block_sub'), add: inner.newBlock };
   const own = BLOCKS.map((b, i) => ({ key: 'o' + i, group: 'IHCore', name: pick(b.name), sub: pick(b.note), add: (room, at) => doc.addBlock(room, b, pick, at) }));
   const mine = (lib.mine || []).map(b => ({ key: 'm' + b.id, id: b.id, group: b.folder ? `${T('imported')}: ${b.folder}` : T('imported'), name: b.name + (b.version ? ` (${b.version})` : ''), sub: b.note,
     add: async (room, at) => { const r = await fetch('api/blocks/file?id=' + encodeURIComponent(b.id)); if (!r.ok) throw new Error(await r.text()); return doc.insert(room, Vis.fromBytes(await r.arrayBuffer()).text(), { at }); } }));
   const here = used().map(b => ({ key: 'u' + b.id, group: T('from_project'), name: nameOf(b), sub: place(b), add: (room, at) => doc.insert(room, doc.clip(b), { copy: true, at }) }));
-  return [...own, ...mine, ...here];
+  return [none, ...own, ...mine, ...here];
 }
 
 const target = () => { const n = sel && doc.get(sel); return n ? doc.room(n) : null; };
 
 function library() {
   const el = $1('.pe-lib');
-  if (!doc || !lib.shown && side !== 'l') { el.innerHTML = ''; el._h = ''; return; }
+  if (!doc || inside || !lib.shown && side !== 'l') { el.innerHTML = ''; el._h = ''; return; }
   if (lib.tab === 'blocks' && !lib.mine) loadMine();
   if (!el.querySelector('.pe-lq') || el._l !== LANG) {
     el._l = LANG; el._h = '';
@@ -544,7 +582,8 @@ function library() {
 async function add(entry, room = target(), at) {
   room = room || await pickRoom(T('add_where', { n: entry.name })); if (!room) return;
   try {
-    const n = await entry.add(room, at);
+    const n = await entry.add(room, at); if (!n) return;
+    if (entry.key === 'new') { select(n.id, { reveal: true }); enter(n.id); return; }
     open.add(room.id); open.add(n.id);
     select(n.id, { reveal: true }); say(T('added', { n: nameOf(n), r: nameOf(room) }), 'ok');
     if (isProduct(n) && fine.matches) box.querySelector('[data-f=position]')?.focus();
@@ -689,17 +728,20 @@ const goEnd = o => select(o.id, { reveal: true, focus: true });
 function menuFor(id) {
   const h = hueNode(id), n = doc.get(id);
   if (h) return [h.kind === 'p' || h.kind === 'l' ? [T('connect'), hueConnect] : [T('hue_page'), () => goTo('hue')]];
+  if (inside) return inner.menu(n).map(i => i && i[1] === 'rename' ? [i[0], () => startRename(n), i[2]] : i);
   if (!n) return [[T('new_room'), () => newRoom()]];
   const m = [];
   if (isRoom(n)) {
-    m.push([T('add_product'), () => toLibrary('products')], [T('add_block'), () => toLibrary('blocks')], [T('new_room'), () => newRoom(n)], null, [T('rename'), () => startRename(n), 'F2']);
+    m.push([T('add_product'), () => toLibrary('products')], [T('add_block'), () => toLibrary('blocks')], [T('new_block'), () => add(entries().find(e => e.key === 'new') || { key: 'new', add: inner.newBlock }, n)], [T('new_room'), () => newRoom(n)], null, [T('rename'), () => startRename(n), 'F2']);
     if (narrow1.matches) m.push([T('props'), () => { sheet = true; draw(); }]);
     if (copied) m.push([T('paste_n', { n: copied.name }), () => paste(n), 'Ctrl+V']);
     m.push([T('up'), () => shift(n, -1)], [T('down'), () => shift(n, 1)]);
   } else if (isThing(n)) {
+    if (isBlock(n)) m.push([T('open_block'), () => enter(n.id), 'F3'], null);
     m.push([T('rename'), () => startRename(n), 'F2'], [T('copy'), () => copy(n), 'Ctrl+C'], [T('duplicate'), () => duplicate(n), 'Ctrl+D']);
     if (copied) m.push([T('paste_n', { n: copied.name }), () => paste(n.up), 'Ctrl+V']);
     m.push([T('moveto'), () => moveTo(n)], [T('up'), () => shift(n, -1)], [T('down'), () => shift(n, 1)]);
+    if (isBlock(n)) m.push(null, [T('save_ifb'), () => { const f = ifb(n); saveFile(f.bytes, f.name); }], [T('to_library'), () => intoLibrary(n)], inner.isLocked(n) ? [T('unlock') + '\u2026', () => inner.setLock(n, false)] : [T('lock'), () => inner.setLock(n, true)]);
   } else {
     const l = isRes(n) ? doc.links(n) : [];
     if (isRes(n) && doc.role(n)) m.push([T('linkto'), () => linkTo(n)]);
@@ -726,16 +768,18 @@ const narrow1 = matchMedia('(max-width:860px)');
 
 // ---- the menu on an element -----------------------------------------------------------
 
-let menuEl = null, menuBack = null;
+let menuEl = null, menuBack = null, menuAt = [];
+const scrolled = () => [...box.querySelectorAll('.pe-tree')].map(e => e.scrollTop);
 function closeMenu(back) { if (!menuEl) return; menuEl.remove(); menuEl = null; if (!back) return; if (menuBack?.isConnected) menuBack.focus({ preventScroll: true }); else focusRow(side); }
 function openMenu1(list, x, y, back) {
-  closeMenu(); menuBack = back;
+  closeMenu(); if (!list.length) return; menuBack = back;
   const m = menuEl = document.createElement('div'); m.className = 'pe-menu'; m.setAttribute('role', 'menu');
   m.innerHTML = list.map((i, k) => i ? `<button role="menuitem" tabindex="-1" data-i="${k}"${i[3] ? ' class="danger"' : ''}><span>${esc(i[0])}</span>${i[2] && fine.matches ? `<kbd>${i[2]}</kbd>` : ''}</button>` : '<hr>').join('');
   document.body.appendChild(m);
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px'; m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
   const b = [...m.querySelectorAll('button')]; b[0]?.focus();
+  menuAt = scrolled();
   m.addEventListener('click', e => { const i = e.target.closest('[data-i]'); if (i) { const f = list[i.dataset.i][1]; closeMenu(true); f(); } });
   m.addEventListener('keydown', e => {
     const at = b.indexOf(document.activeElement), to = { ArrowDown: (at + 1) % b.length, ArrowUp: (at - 1 + b.length) % b.length, Home: 0, End: b.length - 1 }[e.key];
@@ -761,6 +805,7 @@ function markDrag() {
 }
 // fits reports whether the thing that is being dragged can be dropped right on n.
 function fits(n) {
+  if (inside) return !!inner.spot(drag.n, n, false);
   if (drag.hue) return fitsHue(drag.hue, n);
   if (drag.n && isRes(drag.n)) return isRes(n) && !!doc.canLink(drag.n, n);
   if (drag.n && isRoom(drag.n)) return isRoom(n) && n !== drag.n;
@@ -769,6 +814,7 @@ function fits(n) {
 // spot tells what dropping here would do, or null.
 function spot(r, y) {
   const n = r && doc.get(r.dataset.id); if (!n) return null;
+  if (inside) return inner.spot(drag.n, n, low(r, y));
   if (fits(n)) return isRoom(n) && drag.n && isRoom(drag.n) ? { room: n.up, near: n, after: low(r, y) } : isRoom(n) ? { room: n } : { on: n };
   if (drag.hue || drag.n && isRes(drag.n)) { // on a closed product or block: the user picks what in it
     const o = isThing(n) ? n : null, list = o ? [...doc.walk(o)].filter(x => isRes(x) && fits(x)) : [];
@@ -785,6 +831,7 @@ function clearDrop() { box.querySelectorAll('.drop,.before,.after').forEach(x =>
 function endDrag() { drag = null; clearTimeout(dragOpen); clearDrop(); $1('.pe').classList.remove('dragging'); box.querySelectorAll('.can').forEach(x => x.classList.remove('can')); }
 
 async function drop(p, d) {
+  if (p.in) { inner.drop(p, d.n); return; }
   if (p.some) { const x = p.some.length === 1 ? p.some[0] : await choose(T('which'), p.some.map(v => ({ value: v, name: nameOf(v), sub: T(kindName(v)) }))); if (!x) return; p = { on: x }; }
   if (p.on) { if (d.hue) connectHue(d.hue, p.on); else await connect(d.n, p.on); return; }
   if (d.entry) { add(d.entry, p.room, atOf(p)); return; }
@@ -803,15 +850,27 @@ function describe(c) {
     case 'link': return T('c_link', { a: n(c.a), b: n(c.b) });
     case 'unlink': return T('c_unlink', { a: n(c.a), b: n(c.b) });
     case 'unlinkall': return T('c_unlinkall', { a: n(c.id) });
+    case 'prog': return T('c_prog', { a: q(c.name), b: n(c.in) });
   }
+  if (c.name) return T('c_set', { a: q(c.name) });
   const x = doc.get(c.id), r = x && (isRes(x) || isRoom(x) || isThing(x) ? x : doc.up(x, y => isRes(y) || isThing(y)));
   return T('c_set', { a: esc(place(r)) });
+}
+
+// worth leaves out what was done inside something that is new itself.
+function worth(list) {
+  const fresh = new Set(list.filter(c => c.op === 'add').map(c => c.id));
+  return list.filter(c => {
+    if (!c.id || c.op === 'remove') return true;
+    for (let x = doc.get(c.id), y = c.op === 'add' ? x?.up : x; y; y = y.up) if (fresh.has(y.id)) return false;
+    return true;
+  });
 }
 
 async function save() {
   if (!unsaved()) return;
   document.activeElement?.blur?.(); // takes over what is in the field
-  const list = doc.changes(), lines = [...new Set((list || []).map(describe))];
+  const list = doc.changes(), lines = [...new Set(worth(list || []).map(describe))];
   const ok = await ask(T('save_title'), (list ? `<ul class="pe-changes">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p>${T('changes_unknown')}</p>`) + `<p class="pe-info">${T('save_note')}</p>`, [['yes', T('save')], ['no', T('cancel'), 'sec']]);
   if (ok) await send(rev);
 }
@@ -835,7 +894,7 @@ async function send(base) {
 
 async function refused(list) {
   const by = i => [...doc.ids.values()].find(x => id10(x) === i);
-  const show = x => { for (; x; x = x.up) if (isRes(x) || isThing(x) || isRoom(x)) return x; return null; };
+  const show = x => { for (; x; x = x.up) if (isThing(x) || isRoom(x) || inner.belongs(x) || isRes(x) && isProduct(doc.owner(x))) return x; return null; };
   let go = null;
   await ask(T('refused'), `<ul class="pe-links">${list.slice(0, 20).map((p, i) => `<li><div><span>${esc(T('p_' + p.code, { w: p.what || '' }))}<small>${esc(p.where || '')}</small></span>${show(by(p.id)) ? `<button class="sec" data-p="${i}">${T('goto')}</button>` : ''}</div></li>`).join('')}</ul>`, [['no', T('close'), 'sec']],
     (d, end) => d.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { go = show(by(list[b.dataset.p].id)); end(''); } }));
@@ -849,8 +908,15 @@ async function conflict() {
   if (r === 'mine') { const h = await fetch('api/project/download'); await send(h.headers.get('X-Project-Rev') || ''); }
 }
 
-function downloadMine() {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc.toBytes()], { type: 'application/xml' })); a.download = 'ihcproject.vis';
+const ifb = b => ({ name: nameOf(b).replace(/[\\/:*?"<>|\s]+/g, ' ').trim() + '.ifb', bytes: inner.blockFile(b).toBytes() });
+async function intoLibrary(b) {
+  const f = ifb(b);
+  try { const r = await fetch('api/blocks?name=' + encodeURIComponent(f.name), { method: 'POST', body: f.bytes }); if (!r.ok) throw new Error(await r.text()); if (lib.mine) await loadMine(); say(T('in_library', { n: nameOf(b) }), 'ok'); } catch (e) { say(errText(e), 'err'); }
+}
+
+const downloadMine = () => saveFile(doc.toBytes(), 'ihcproject.vis');
+function saveFile(bytes, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/xml' })); a.download = name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
@@ -868,8 +934,8 @@ async function versions() {
 }
 
 function moreMenu(b) {
-  const r = b.getBoundingClientRect(), all = (on) => () => { open.clear(); if (on) for (const n of doc.rooms()) open.add(n.id); draw(); };
-  openMenu1([...(doc ? [[T('new_room'), () => newRoom()], [T('open_all'), all(true)], [T('close_all'), all(false)], null, [T('download_vis'), downloadMine]] : []),
+  const r = b.getBoundingClientRect(), all = (on) => () => { open.clear(); if (on) for (const n of inside ? inner.roots('g') : doc.rooms()) open.add(n.id); draw(); };
+  openMenu1([...(doc ? [...(inside ? [] : [[T('new_room'), () => newRoom()]]), [T(inside ? 'open_progs' : 'open_all'), all(true)], [T('close_all'), all(false)], null, [T('lists') + '\u2026', inner.lists], [T('download_vis'), downloadMine]] : []),
     [T('versions'), versions], [T('other'), other]], r.right - 240, r.bottom + 4, b);
 }
 async function other() { if (await leave()) { $('proj_src_home').appendChild($('proj_src')); $('proj_src_dlg').showModal(); loadSources(); } }
@@ -879,7 +945,8 @@ async function other() { if (await leave()) { $('proj_src_home').appendChild($('
 const ACTS = {
   save, undo: () => back('undo'), redo: () => back('redo'),
   library: () => { lib.shown = !lib.shown; paint(); if (lib.shown) $1('.pe-lq')?.focus(); }, more: b => moreMenu(b), other, unsel: () => { sel = ''; draw(); },
-  menu: b => { const r = b.getBoundingClientRect(); openMenu1(menuFor(sel), r.left - 180, r.bottom + 4, b); },
+  menu: b => { const r = b.getBoundingClientRect(); openMenu1(menuFor(sel || inside), r.left - 180, r.bottom + 4, b); },
+  enter: () => enter(sel), leave: () => goOut(), unlock: () => inner.setLock(doc.get(inside), false), lists: () => inner.lists(), newprogram: () => inner.newProgram(),
   addproduct: () => toLibrary('products'), addblock: () => toLibrary('blocks'), linkto: () => linkTo(doc.get(sel)), hueto: () => hueTo1(doc.get(sel)), hueconnect: hueConnect,
   import: b => { const r = b.getBoundingClientRect(); openMenu1([[T('imp_files'), () => $1('.pe-files').click()], [T('imp_folder'), () => $1('.pe-folder').click()]], r.left, r.top - 90, b); },
 };
@@ -895,6 +962,8 @@ function listen() {
   box.addEventListener('click', async e => {
     const el = e.target, b = el.closest('button');
     if (b?.dataset.act) { ACTS[b.dataset.act](b); return; }
+    if (b?.dataset.plus) { const id = b.dataset.plus, p = b.getBoundingClientRect(); select(id, { s: b.closest('[data-tree]').dataset.tree }); openMenu1(inner.addMenu(doc.get(id)), p.right - 200, p.bottom + 2, rowOf(id)); return; }
+    if (b?.dataset.new) { inner.pressNew(b.dataset.new); return; }
     if (b?.dataset.side) { side = b.dataset.side; if (side === 'l' && !lib.q) lib.shown = true; paint(); return; }
     if (b?.dataset.lib) { lib.tab = b.dataset.lib; draw(); return; }
     if (b?.dataset.add) { const x = entries().find(i => i.key === b.dataset.add); if (x) add(x); return; }
@@ -910,11 +979,11 @@ function listen() {
       const id = r.dataset.id, s = r.closest('[data-tree]').dataset.tree;
       if (el.closest('.tw') && r.hasAttribute('aria-expanded')) { sel = id; side = s; toggle(id); paint(); rowOf(id, s)?.focus({ preventScroll: true }); return; }
       const again = id === sel && s === side; side = s;
-      if (r.hasAttribute('aria-expanded') && (isRoom(doc.get(id)) || id === 'hue' || again)) toggle(id);
+      if (r.hasAttribute('aria-expanded') && (isRoom(doc.get(id)) || id === 'hue' || again || inside && doc.get(id).tag === 'program_simple')) toggle(id);
       select(id, { s, focus: true });
     }
   });
-  box.addEventListener('dblclick', e => { const r = e.target.closest('.nm')?.closest('[role=treeitem]'), n = r && doc.get(r.dataset.id); if (n && !isRoom(n)) startRename(n); });
+  box.addEventListener('dblclick', e => { const r = e.target.closest('.nm')?.closest('[role=treeitem]'), n = r && doc.get(r.dataset.id); if (inside ? n && inner.canRename(n) : n && isBlock(n)) { if (inside) startRename(n); else enter(n.id); } else if (!inside && n && !isRoom(n)) startRename(n); });
   box.addEventListener('change', e => {
     const f = e.target.dataset.f;
     if (f) { fields.get(f)?.(e.target); return; }
@@ -936,12 +1005,13 @@ function listen() {
   box.addEventListener('click', e => { if (Date.now() - held < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
   addEventListener('resize', () => closeMenu());
-  box.addEventListener('scroll', () => closeMenu(), true);
+  box.addEventListener('scroll', () => { if (menuEl && scrolled().some((y, i) => y !== menuAt[i])) closeMenu(); }, true); // drawing the rows anew also tells of scrolling
 
   box.addEventListener('dragstart', e => {
     const r = e.target.closest?.('[role=treeitem],[data-add]'); if (!r || e.target.closest('input')) return;
     const entry = r.dataset.add && entries().find(i => i.key === r.dataset.add), h = hueNode(r.dataset.id || ''), n = r.dataset.id && doc.get(r.dataset.id);
-    if (h && h.kind !== 'p' && h.kind !== 'l' || n && isRes(n) && !doc.role(n) || n && !isRes(n) && !isThing(n) && !isRoom(n)) { e.preventDefault(); return; }
+    if (inside && !inner.canDrag(n)) { e.preventDefault(); return; }
+    if (inside) ; else if (h && h.kind !== 'p' && h.kind !== 'l' || n && isRes(n) && !doc.role(n) || n && !isRes(n) && !isThing(n) && !isRoom(n)) { e.preventDefault(); return; }
     drag = entry ? { entry } : h ? { hue: h } : { n };
     e.dataTransfer.effectAllowed = 'all'; e.dataTransfer.setData('text/plain', entry ? entry.name : n ? nameOf(n) : 'Hue');
     setTimeout(markDrag); // the picture under the pointer is taken before the page changes
@@ -949,7 +1019,7 @@ function listen() {
   box.addEventListener('dragover', e => {
     if (!drag) return;
     const r = e.target.closest('[role=treeitem]'), p = spot(r, e.clientY), id = r?.dataset.id || '';
-    if (id !== dragAt) { dragAt = id; clearTimeout(dragOpen); if (r?.getAttribute('aria-expanded') === 'false') dragOpen = setTimeout(() => { if (drag) { open.add(id); paint(); } }, 650); }
+    if (id !== dragAt) { dragAt = id; clearTimeout(dragOpen); if (r?.getAttribute('aria-expanded') === 'false') dragOpen = setTimeout(() => { if (drag) { const n = doc.get(id); if (n) setOpen(n, true); else open.add(id); paint(); } }, 650); }
     clearDrop(); if (!p) return;
     e.preventDefault(); e.dataTransfer.dropEffect = p.on || p.some ? 'link' : drag.entry ? 'copy' : 'move';
     r.classList.add(p.near ? p.after ? 'after' : 'before' : 'drop');
@@ -978,7 +1048,7 @@ function treeKey(e) {
   let used1 = true;
   if (e.ctrlKey || e.metaKey) {
     const k = e.key.toLowerCase();
-    if (k === 'c' && n && isThing(n)) copy(n); else if (k === 'd' && n && isThing(n)) duplicate(n); else if (k === 'v') paste(n && doc.room(n)); else used1 = false;
+    if (inside) { if (k === 'd' && n) inner.duplicate(n); else used1 = false; } else if (k === 'c' && n && isThing(n)) copy(n); else if (k === 'd' && n && isThing(n)) duplicate(n); else if (k === 'v') paste(n && doc.room(n)); else used1 = false;
   } else switch (e.key) {
     case 'ArrowDown': to(all[at + 1]); break;
     case 'ArrowUp': to(all[at - 1]); break;
@@ -987,8 +1057,11 @@ function treeKey(e) {
     case 'ArrowRight': if (exp === 'false') { side = s; toggle(id, true); } else if (exp === 'true') to(all[at + 1]); break;
     case 'ArrowLeft': if (exp === 'true') { side = s; toggle(id, false); } else to(all.slice(0, at).reverse().find(x => Number(x.getAttribute('aria-level')) < lv)); break;
     case 'Enter': case ' ': select(id, { s }); if (e.key === ' ' && exp !== null) toggle(id); else $1('.pe-prop [data-f]')?.focus(); break;
-    case 'F2': if (n) { side = s; startRename(n); } break;
-    case 'Delete': if (n && (isThing(n) || isRoom(n))) { side = s; remove(n); } break;
+    case 'F2': if (n && (!inside || inner.canRename(n))) { side = s; startRename(n); } break;
+    case 'F3': if (!inside && n && isBlock(n)) enter(id); break;
+    case 'Escape': if (inside) goOut(); else used1 = false; break;
+    case 'Insert': if (inside && n) { const b = r.getBoundingClientRect(); side = s; openMenu1(inner.insertMenu(n), b.left + 40, b.bottom, r); } break;
+    case 'Delete': if (inside) { side = s; if (n) inner.remove(n); } else if (n && (isThing(n) || isRoom(n))) { side = s; remove(n); } break;
     case 'ContextMenu': rowMenu(r); break;
     case 'F10': if (e.shiftKey) rowMenu(r); else used1 = false; break;
     default: used1 = false;

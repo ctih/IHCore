@@ -115,7 +115,7 @@ const DECL = {
 
 const isId = v => /^_0x[0-9a-f]{3,}$/i.test(v || '');
 const REFS = new Set(['link', 'link1', 'link2', 'scene_resource', 'typedef', 'variable', 'value', 'inivalue']);
-const PARTNER = new Set(['link_to_resource', 'link_from_resource', 'scene_link', 'scene_relay', 'scene_dimmer']);
+export const PARTNER = new Set(['link_to_resource', 'link_from_resource', 'scene_link', 'scene_relay', 'scene_dimmer']);
 const STEP = '   ';
 
 export class VisError extends Error {
@@ -338,7 +338,7 @@ export class Vis {
       this._tx = null;
       throw e;
     }
-    const t = this._tx; this._tx = null;
+    const t = this._tx; this._tx = null; if (label?.op === 'add' && res?.id) label.id = res.id;
     if (t.ops.length) {
       if (this.saved > this.done.length) this.saved = -1;
       this.done.push(t); this.undone = [];
@@ -493,15 +493,16 @@ export class Vis {
     });
   }
 
-  move(n, up, at = up.kids.length) {
+  move(n, up, at = up.kids.length, label = { op: 'move', id: n.id, name: this.title(n) }) {
     if (n.up === up && (at === up.kids.indexOf(n) || at === up.kids.indexOf(n) + 1)) return;
-    this.tx({ op: 'move', id: n.id, name: this.title(n) }, () => {
+    this.tx(label, () => {
       if (n.up === up && at > up.kids.indexOf(n)) at--;
-      const pre = n.pre;
-      this._do({ do: 'del', n });
+      const deep = x => { let d = 0; for (; x.up; x = x.up) d++; return d; }, was = deep(n);
+      this._del(n);
       if (up.end === null) this._text(up, { open: up.open.replace(/\s*\/>$/, '>'), end: up.pre + `</${up.tag}>` });
       this._do({ do: 'add', n, up, at });
-      if (n.pre !== pre) this._text(n, { pre });
+      const by = deep(n) - was, shift = s => by > 0 ? s.replace(/(\n[ \t]*)/, '$1' + STEP.repeat(by)) : s.replace(/(\n[ \t]*)/, x => x.slice(0, Math.max(1, x.length + by * STEP.length)));
+      if (by) for (const x of [...this.walk(n)]) this._text(x, { pre: shift(x.pre), end: x.end && shift(x.end) });
     });
   }
 

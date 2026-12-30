@@ -2,32 +2,35 @@
 // turns one into the element that a project has. Names and notes are [Danish, English].
 //
 // The numbers of events, conditions and actions are those of the controller's logic
-// (internal/engine). The tests in internal/engine/blocks_test.go run every block.
+// (methods.js). The tests in internal/engine/blocks_test.go run every block.
 
-// ---- events, conditions, actions: [text, resource, number, value to compare with] ----
+import { method, valueOf } from './methods.js';
 
-const on = r => ['%P = ON', r, 10], off = r => ['%P = OFF', r, 20];
-const turnsOn = r => ['%P -> ON', r, 10], turnsOff = r => ['%P -> OFF', r, 20];
-const ends = r => ['%P -> 0', r, 10], changes = r => [['%P ændres', '%P changes'], r, 150];
-const isOn = on, isOff = off, runs = r => [['%P tæller ned', '%P counts down'], r, 210];
-const above = (r, n) => ['%P > %S', r, 50, n];
-const toggle = r => [['Skift %P', 'Toggle %P'], r, 35];
-const start = r => [['Start %P forfra', 'Start %P from the beginning'], r, 190], stop = r => [['Stop %P', 'Stop %P'], r, 220];
-const recall = r => [['Brug %P', 'Use %P'], r, 10];
-const dimUp = r => [['%P: skru op', '%P: dim up'], r, 50], dimDown = r => [['%P: skru ned', '%P: dim down'], r, 60];
-const dimStop = r => [['%P: stop', '%P: stop'], r, 70];
-const when = (conds, then, other = [], or = false) => ({ if: conds, then, else: other, or });
+// ---- events, conditions, actions: [resource, number, value]. The value is one as valueOf
+// takes it, or of('...') for another resource of the block. ----
+
+const on = r => [r, 10], off = r => [r, 20], turnsOn = on, turnsOff = off, isOn = on, isOff = off;
+const ends = r => [r, 10], zero = ends, isNow = ends, changes = r => [r, 150];
+const above = (r, v) => [r, 50, v], below = (r, v) => [r, 60, v], least = (r, v) => [r, 70, v], add = (r, v) => [r, 90, v];
+const before = r => [r, 55], since = r => [r, 65]; // now, compared with a time or a date
+const toggle = r => [r, 35], start = r => [r, 190], stop = r => [r, 220];
+const recall = r => [r, 10], dimUp = r => [r, 50], dimDown = r => [r, 60], dimStop = r => [r, 70];
+const of = r => ({ of: r });
+const when = (conds, then, other = []) => ({ if: conds, then, else: other });
+const any = (conds, then, other) => ({ ...when(conds, then, other), or: true });
+const choose = (r, cases, other = []) => ({ by: r, cases, else: other });
 const POWER = 'power';
 
 // ---- resources ----
 
-const input = (da, en, note) => ({ tag: 'resource_input', name: [da, en], note, set: { icon: '_0x36' } });
-const output = (da, en, note) => ({ tag: 'resource_output', name: [da, en], note, set: { icon: '_0x39' } });
-const flag = (da, en, note) => ({ tag: 'resource_flag', name: [da, en], note, set: { icon: '_0x33' } });
-const scene = (da, en, note) => ({ tag: 'resource_scene', name: [da, en], note, set: {} });
-const level = (da, en, note) => ({ tag: 'resource_light_level', name: [da, en], note, set: {} });
-const timer = (da, en, sec, note, ms = 0) => ({ tag: 'resource_timer', name: [da, en], note,
-  set: { icon: '_0x43', hour: `${Math.floor(sec / 3600)}`, minute: `${Math.floor(sec / 60) % 60}`, second: `${sec % 60}`, millisecond: `${ms}` } });
+const res = (tag, da, en, v, note, more) => ({ tag, name: [da, en], note, set: { ...valueOf(tag, v), ...more } });
+const input = (da, en, note) => res('resource_input', da, en, false, note);
+const output = (da, en, note, more) => res('resource_output', da, en, false, note, more);
+const flag = (da, en, note, v = false) => res('resource_flag', da, en, v, note);
+const scene = (da, en, note) => res('resource_scene', da, en, undefined, note);
+const level = (da, en, note) => res('resource_light_level', da, en, 0, note);
+const timer = (da, en, sec, note) => res('resource_timer', da, en, sec, note);
+const KEEP = { backup: 'yes' };
 
 // ---- the blocks ----
 
@@ -119,7 +122,7 @@ export const BLOCKS = [
       soff: scene('Sluk', 'Off', ['Lysniveau 0', 'Level 0']),
       lit: output('Lyset er tændt', 'The light is on'),
     },
-    settings: { hold: timer('Langt tryk efter', 'A long press after', 0, undefined, 500) },
+    settings: { hold: timer('Langt tryk efter', 'A long press after', 0.5) },
     internal: { dims: flag('Dæmper', 'Dimming'), rise: flag('Sidst op', 'Last time up') },
     programs: [
       { name: ['Tryk', 'Button'], on: [turnsOn('press')], do: [start('hold')] },
@@ -174,12 +177,163 @@ export const BLOCKS = [
       'Makes two buttons of one: Short gives a pulse when you let go quickly. Long is ON from the end of the time until you let go.'],
     inputs: { press: input('Tryk', 'Button') },
     outputs: { short: output('Kort', 'Short'), long: output('Langt', 'Long') },
-    settings: { time: timer('Langt tryk efter', 'A long press after', 0, undefined, 800) },
+    settings: { time: timer('Langt tryk efter', 'A long press after', 0.8) },
     programs: [
       { name: ['Tryk', 'Button'], on: [turnsOn('press')], do: [start('time')] },
       { name: ['Tiden er gået', 'Time is up'], on: [ends('time')], do: [on('long')] },
       { name: ['Slip', 'Let go'], on: [turnsOff('press')], do: [stop('time'),
         when([isOn('long')], [off('long')], [on('short'), off('short')])] },
+    ],
+  },
+  {
+    key: 'clock', group: 'time', version: '1.0', date: [2026, 12, 30],
+    name: ['Ur', 'Clock timer'],
+    note: ['Tænder og slukker på faste klokkeslæt, på de dage du vælger. Slukker den efter midnat, er det dagen, hvor den tænder, der tæller.',
+      'Switches on and off at fixed times, on the days you choose. If it goes off after midnight, the day on which it goes on counts.'],
+    inputs: { hold: input('Spær', 'Hold off', ['Uret er slukket, så længe den er ON', 'The timer is off as long as this is ON']) },
+    outputs: { active: output('Aktiv', 'Active', undefined, KEEP) },
+    settings: {
+      from: res('resource_time', 'Tænder kl.', 'Goes on at', '18:00'), to: res('resource_time', 'Slukker kl.', 'Goes off at', '23:00'),
+      monday: flag('Mandag', 'Monday', undefined, true), tuesday: flag('Tirsdag', 'Tuesday', undefined, true), wednesday: flag('Onsdag', 'Wednesday', undefined, true),
+      thursday: flag('Torsdag', 'Thursday', undefined, true), friday: flag('Fredag', 'Friday', undefined, true), saturday: flag('Lørdag', 'Saturday', undefined, true),
+      sunday: flag('Søndag', 'Sunday', undefined, true),
+    },
+    internal: { day: res('resource_weekday', 'I dag', 'Today'), go: flag('Skal tænde', 'Is to go on') },
+    programs: [
+      { name: ['Tid at tænde', 'Time to go on'], on: [isNow('from')], do: [when([isOff('hold')], [on('go')])] },
+      { name: ['Er det en af dagene?', 'Is it one of the days?'], on: [turnsOn('go')], do: [isNow('day'), choose('day',
+        ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map(d => [d, [when([isOn(d)], [on('active')], [off('active')])]])), off('go')] },
+      { name: ['Tid at slukke', 'Time to go off'], on: [isNow('to')], do: [off('active')] },
+      { name: ['Spærret', 'Held off'], on: [turnsOn('hold')], do: [off('active')] },
+      { name: ['Efter en genstart, og når tiderne ændres', 'After a restart, and when the times change'], on: [POWER, changes('from'), changes('to'), turnsOff('hold')], do: [
+        when([isOff('hold')], [when([below('from', of('to'))],
+          [when([since('from'), before('to')], [on('go')], [off('active')])],
+          [when([since('from')], [on('go')], [when([since('to')], [off('active')])])])])] },
+    ],
+  },
+  {
+    key: 'calendar', group: 'time', version: '1.0', date: [2026, 12, 30],
+    name: ['Kalender', 'Calendar'],
+    note: ['Aktiv i en del af året, fx til julelys eller havevanding. Forbind Uden for perioden til Spær på et ur, så virker uret kun i perioden.',
+      'Active for a part of the year, for example for Christmas lights or watering. Connect Outside the period to Hold off of a clock timer, and the timer only works in the period.'],
+    inputs: {},
+    outputs: { active: output('I perioden', 'In the period', undefined, KEEP), outside: output('Uden for perioden', 'Outside the period', undefined, KEEP) },
+    settings: { from: res('resource_date', 'Første dag', 'First day', '12-1'), to: res('resource_date', 'Dagen efter den sidste', 'The day after the last', '1-7') },
+    programs: [
+      { name: ['Perioden begynder', 'The period begins'], on: [isNow('from')], do: [on('active')] },
+      { name: ['Perioden er slut', 'The period is over'], on: [isNow('to')], do: [off('active')] },
+      { name: ['Efter en genstart, og når datoerne ændres', 'After a restart, and when the dates change'], on: [POWER, changes('from'), changes('to')], do: [
+        when([below('from', of('to'))], [when([since('from'), before('to')], [on('active')], [off('active')])],
+          [any([since('from'), before('to')], [on('active')], [off('active')])]),
+        ['outside', 40, of('active')]] },
+      { name: ['Det modsatte', 'The opposite'], on: [changes('active')], do: [['outside', 40, of('active')]] },
+    ],
+  },
+  {
+    key: 'blind', group: 'blind', version: '1.0', date: [2026, 12, 30],
+    name: ['Persienne eller markise', 'Blind or awning'],
+    note: ['To udgange til en motor, aldrig begge på samme tid. Et tryk kører hele vejen, et tryk undervejs stopper. Ved vind køres den op og bliver der.',
+      'Two outputs for a motor, never both at once. A press goes all the way, a press on the way stops. In wind it goes up and stays there.'],
+    inputs: {
+      up: input('Op', 'Up'), down: input('Ned', 'Down'), stop: input('Stop', 'Stop'),
+      allup: input('Alle op', 'All up', ['Kan deles med de andre persienner', 'Can be shared with the other blinds']), alldown: input('Alle ned', 'All down'),
+      wind: input('Vind', 'Wind', ['ON: kører op, og trykkene virker ikke', 'ON: goes up, and the buttons do not work']),
+    },
+    outputs: { rise: output('Motor op', 'Motor up'), fall: output('Motor ned', 'Motor down') },
+    settings: {
+      run: timer('Køretid', 'Running time', 60, ['Lidt længere end hele turen tager', 'A little longer than the whole way takes']),
+      rest: timer('Pause før start', 'Pause before starting', 0.5, ['Skåner motoren, når den skifter retning', 'Spares the motor when it changes direction']),
+    },
+    internal: { goup: flag('Skal op', 'Is to go up'), godown: flag('Skal ned', 'Is to go down'), halt: flag('Skal stoppe', 'Is to stop') },
+    programs: [
+      { name: ['Op', 'Up'], on: [turnsOn('up')], do: [when([isOff('wind')], [any([isOn('goup'), isOn('godown')], [on('halt')], [on('goup')])])] },
+      { name: ['Ned', 'Down'], on: [turnsOn('down')], do: [when([isOff('wind')], [any([isOn('goup'), isOn('godown')], [on('halt')], [on('godown')])])] },
+      { name: ['Stop', 'Stop'], on: [turnsOn('stop')], do: [when([isOff('wind')], [on('halt')])] },
+      { name: ['Alle op', 'All up'], on: [turnsOn('allup')], do: [when([isOff('wind')], [on('goup')])] },
+      { name: ['Alle ned', 'All down'], on: [turnsOn('alldown')], do: [when([isOff('wind')], [on('godown')])] },
+      { name: ['Vind', 'Wind'], on: [turnsOn('wind')], do: [on('goup')] },
+      { name: ['Begynd op', 'Begin up'], on: [turnsOn('goup')], do: [off('godown'), off('fall'), stop('run'), start('rest')] },
+      { name: ['Begynd ned', 'Begin down'], on: [turnsOn('godown')], do: [off('goup'), off('rise'), stop('run'), start('rest')] },
+      { name: ['Pausen er slut', 'The pause has ended'], on: [ends('rest')], do: [
+        when([isOn('goup')], [on('rise'), start('run')]), when([isOn('godown')], [on('fall'), start('run')])] },
+      { name: ['Hele vejen', 'All the way'], on: [ends('run')], do: [on('halt')] },
+      { name: ['Stands', 'Halt'], on: [turnsOn('halt'), POWER], do: [stop('rest'), stop('run'), off('rise'), off('fall'), off('goup'), off('godown'), off('halt')] },
+    ],
+  },
+  {
+    key: 'steps', group: 'special', version: '1.0', date: [2026, 12, 30],
+    name: ['Trin', 'Steps'],
+    note: ['Hvert tryk går et trin videre og til sidst til slukket. Fx til en ventilator med flere hastigheder.',
+      'Each press goes one step on, and to off in the end. For example for a fan with several speeds.'],
+    inputs: { next: input('Næste', 'Next'), off: input('Sluk', 'Off') },
+    outputs: { one: output('Trin 1', 'Step 1'), two: output('Trin 2', 'Step 2'), three: output('Trin 3', 'Step 3') },
+    settings: { count: res('resource_integer', 'Antal trin', 'Number of steps', 3, ['1 til 3', '1 to 3']) },
+    internal: { at: res('resource_integer', 'Nu på trin', 'Now at step', 0, undefined, KEEP) },
+    programs: [
+      { name: ['Næste', 'Next'], on: [turnsOn('next')], do: [when([least('at', of('count'))], [zero('at')], [add('at', 1)])] },
+      { name: ['Sluk', 'Off'], on: [turnsOn('off')], do: [zero('at')] },
+      { name: ['Vis trinnet', 'Show the step'], on: [changes('at'), POWER], do: [choose('at', [
+        [1, [off('two'), off('three'), on('one')]], [2, [off('one'), off('three'), on('two')]], [3, [off('one'), off('two'), on('three')]],
+      ], [off('one'), off('two'), off('three')])] },
+    ],
+  },
+  {
+    key: 'delay', group: 'special', version: '1.0', date: [2026, 12, 30],
+    name: ['Forsinkelse', 'Delay'],
+    note: ['Udgangen følger indgangen, men først når den har været ON eller OFF i den valgte tid.', 'The output follows the input, but only when that has been ON or OFF for the chosen time.'],
+    inputs: { from: input('Indgang', 'Input') },
+    outputs: { to: output('Udgang', 'Output') },
+    settings: { don: timer('ON efter', 'ON after', 5), doff: timer('OFF efter', 'OFF after', 5) },
+    programs: [
+      { name: ['Indgangen bliver ON', 'The input goes ON'], on: [turnsOn('from')], do: [stop('doff'), when([isOff('to')], [start('don')])] },
+      { name: ['Indgangen bliver OFF', 'The input goes OFF'], on: [turnsOff('from')], do: [stop('don'), when([isOn('to')], [start('doff')])] },
+      { name: ['Tid til ON', 'Time for ON'], on: [ends('don')], do: [on('to')] },
+      { name: ['Tid til OFF', 'Time for OFF'], on: [ends('doff')], do: [off('to')] },
+      { name: ['Efter en genstart', 'After a restart'], on: [POWER], do: [
+        when([isOn('from'), isOff('to')], [start('don')]), when([isOff('from'), isOn('to')], [start('doff')])] },
+    ],
+  },
+  {
+    key: 'blink', group: 'special', version: '1.0', date: [2026, 12, 30],
+    name: ['Blink', 'Blinker'],
+    note: ['Blinker, så længe indgangen er ON.', 'Blinks as long as the input is ON.'],
+    inputs: { run: input('Blink', 'Blink') },
+    outputs: { light: output('Lys', 'Light') },
+    settings: { lit: timer('Tændt i', 'On for', 1), dark: timer('Slukket i', 'Off for', 1) },
+    programs: [
+      { name: ['Begynd', 'Begin'], on: [turnsOn('run'), POWER], do: [when([isOn('run')], [on('light'), start('lit')])] },
+      { name: ['Sluk', 'Off'], on: [ends('lit')], do: [off('light'), start('dark')] },
+      { name: ['Tænd igen', 'On again'], on: [ends('dark')], do: [on('light'), start('lit')] },
+      { name: ['Stop', 'Stop'], on: [turnsOff('run')], do: [stop('lit'), stop('dark'), off('light')] },
+    ],
+  },
+  {
+    key: 'gather', group: 'special', version: '1.0', date: [2026, 12, 30],
+    name: ['Saml flere signaler', 'Gather signals'],
+    note: ['Fortæller, om mindst én af indgangene er ON, om ingen er, og om et vist antal er. Fx til vinduer og døre.',
+      'Tells whether at least one of the inputs is ON, whether none is, and whether a certain number is. For example for windows and doors.'],
+    inputs: Object.fromEntries([1, 2, 3, 4, 5, 6].map(i => ['in' + i, input('Indgang ' + i, 'Input ' + i)])),
+    outputs: { some: output('Mindst én', 'At least one'), none: output('Ingen', 'None'), enough: output('Antallet er nået', 'The number is reached') },
+    settings: { need: res('resource_integer', 'Antal', 'Number', 2) },
+    internal: { sum: res('resource_integer', 'Så mange er ON', 'So many are ON') },
+    programs: [
+      { name: ['Tæl', 'Count'], on: [...[1, 2, 3, 4, 5, 6].map(i => changes('in' + i)), changes('need'), POWER], do: [zero('sum'),
+        ...[1, 2, 3, 4, 5, 6].map(i => when([isOn('in' + i)], [add('sum', 1)])),
+        when([above('sum', 0)], [off('none'), on('some')], [off('some'), on('none')]),
+        when([least('sum', of('need'))], [on('enough')], [off('enough')])] },
+    ],
+  },
+  {
+    key: 'count', group: 'special', version: '1.0', date: [2026, 12, 30],
+    name: ['Tæller', 'Counter'],
+    note: ['Tæller, hvor mange gange indgangen er blevet ON, og melder, når et antal er nået.', 'Counts how often the input has gone ON, and tells when a number is reached.'],
+    inputs: { pulse: input('Tæl', 'Count'), clear: input('Nulstil', 'Reset') },
+    outputs: { reached: output('Nået', 'Reached'), sum: res('resource_counter', 'Antal', 'Number', 0, undefined, KEEP) },
+    settings: { limit: res('resource_integer', 'Meld ved', 'Tell at', 10) },
+    programs: [
+      { name: ['Tæl', 'Count'], on: [turnsOn('pulse')], do: [['sum', 84]] },
+      { name: ['Nulstil', 'Reset'], on: [turnsOn('clear')], do: [zero('sum')] },
+      { name: ['Er det nået?', 'Is it reached?'], on: [changes('sum'), changes('limit'), POWER], do: [when([least('sum', of('limit'))], [on('reached')], [off('reached')])] },
     ],
   },
 ];
@@ -192,7 +346,6 @@ const PARTS = {
 // block builds a function block. make(tag, values, kids) makes an element, id(tag) gives a
 // new id, pick chooses the language.
 export function block(b, make, id, pick) {
-  const text = x => Array.isArray(x) ? pick(x) : x;
   const ids = {}, tags = {}, programs = [];
   const part = (key, list) => {
     const [icon, ...name] = PARTS[key];
@@ -202,17 +355,22 @@ export function block(b, make, id, pick) {
     }));
   };
   const parts = ['inputs', 'outputs', 'settings', 'internal'].map(k => part(k, b[k]));
-  const line = (tag, icon, [name, r, method, value]) => {
-    if (!ids[r]) throw new Error(b.key + ': ' + r);
-    const v = { name: text(name), icon, link1: ids[r], method: '_0x' + method.toString(16) };
-    if (value === undefined) return make(tag, v);
+  const line = (tag, icon, [r, num, value]) => {
+    const m = tags[r] && method(tag, tags[r], num); if (!m) throw new Error(`${b.key}: ${tag} ${r} ${num}`);
+    const v = { name: pick(m.text), icon, link1: ids[r], method: '_0x' + num.toString(16) };
+    if (!m.op) return make(tag, v);
+    if (value?.of) return make(tag, { ...v, link2: ids[value.of] });
     v.link2 = id(tags[r]);
-    return make(tag, v, [make(tags[r], { id: v.link2, name: String(value), inivalue: String(value) })]);
+    return make(tag, v, [make(tags[r], { id: v.link2, name: String(value), ...valueOf(tags[r], value) })]);
   };
-  const actions = (list, type, da, en) => make('actions', { name: pick([da, en]), icon: '_0x8', type }, list.map(a => !a.if ? line('action', '_0x9', a) :
-    make('program_sub', { name: pick(['Hvis', 'If']), icon: '_0x7' }, [
-      make('conditions', { name: pick(['Betingelser', 'Conditions']), icon: '_0x16', type: a.or ? 'or' : 'and' }, a.if.map(c => line('condition', '_0x1a', c))),
-      actions(a.then, '_0x1', 'Så', 'Then'), actions(a.else, '_0x0', 'Ellers', 'Otherwise')])));
+  const sub = a => make('program_sub', { name: pick(['Hvis', 'If']), icon: '_0x7' }, [
+    make('conditions', { name: pick(['Betingelser', 'Conditions']), icon: '_0x16', type: a.or ? 'or' : 'and' }, a.if.map(c => line('condition', '_0x1a', c))),
+    actions(a.then, '_0x1', 'Så', 'Then'), actions(a.else, '_0x0', 'Ellers', 'Otherwise')]);
+  const list = l => l.map(a => a.if ? sub(a) : a.by ? make('program_case', { name: 'Case (%LT)', icon: '_0x7', link: ids[a.by] }, [
+    ...a.cases.map(([v, l2]) => { const value = id(tags[a.by]);
+      return make('case_action', { name: 'Case', icon: '_0x8', variable: ids[a.by], value }, [make(tags[a.by], { id: value, name: String(v), ...valueOf(tags[a.by], v) }), ...list(l2)]); }),
+    actions(a.else, '_0x1', 'Ellers', 'Otherwise')]) : line('action', '_0x9', a));
+  const actions = (l, type, da, en) => make('actions', { name: pick([da, en]), icon: '_0x8', type }, list(l));
   for (const p of b.programs) {
     programs.push(make('program_simple', { name: pick(p.name), icon: '_0x7' }, [
       make('events', { name: pick(['Hændelser', 'Events']), icon: '_0xb' }, p.on.map(e => e === POWER ?
@@ -220,7 +378,7 @@ export function block(b, make, id, pick) {
       actions(p.do, '_0x2', 'Kommandoer', 'Actions')]));
   }
   return make('functionblock', {
-    name: pick(b.name), note: pick(b.note), icon: '_0xe', master_name: pick(b.name), master_version: b.version, master_programmer: 'IHCore',
+    name: pick(b.name), note: pick(b.note), icon: '_0xf', master_name: pick(b.name), master_version: b.version, master_programmer: 'IHCore',
     master_date_year: String(b.date[0]), master_date_month: String(b.date[1]), master_date_day: String(b.date[2]),
   }, [...parts, make('programs', { name: pick(['Programmer', 'Programs']), icon: '_0x19' }, programs)]);
 }

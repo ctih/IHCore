@@ -190,6 +190,68 @@
                hide_dialog (yes | no) "no"
                note-2 CDATA ""
                udf CDATA "">
+   <!ELEMENT resource_time ANY>
+   <!ATTLIST resource_time id ID #REQUIRED
+               name CDATA ""
+               backup (yes | no) "no"
+               icon CDATA "_0x0"
+               note CDATA ""
+               hour CDATA #REQUIRED
+               minute CDATA #REQUIRED
+               second CDATA #REQUIRED
+               note-2 CDATA ""
+               udf CDATA "">
+   <!ELEMENT resource_weekday ANY>
+   <!ATTLIST resource_weekday id ID #REQUIRED
+               name CDATA ""
+               backup (yes | no) "no"
+               icon CDATA "_0x0"
+               note CDATA ""
+               inivalue (monday | tuesday | wednesday | thursday | friday | saturday | sunday) "monday"
+               note-2 CDATA ""
+               udf CDATA "">
+   <!ELEMENT case_action ANY>
+   <!ATTLIST case_action id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               variable IDREF #REQUIRED
+               value IDREF #REQUIRED
+               udf CDATA "">
+   <!ELEMENT program_case ANY>
+   <!ATTLIST program_case id ID #REQUIRED
+               name CDATA ""
+               icon CDATA "_0x0"
+               note CDATA ""
+               link IDREF #IMPLIED
+               udf CDATA "">
+   <!ELEMENT resource_date ANY>
+   <!ATTLIST resource_date id ID #REQUIRED
+               name CDATA ""
+               backup (yes | no) "no"
+               icon CDATA "_0x0"
+               note CDATA ""
+               year CDATA #REQUIRED
+               month CDATA #REQUIRED
+               day CDATA #REQUIRED
+               note-2 CDATA ""
+               udf CDATA "">
+   <!ELEMENT resource_integer ANY>
+   <!ATTLIST resource_integer id ID #REQUIRED
+               name CDATA ""
+               backup (yes | no) "no"
+               note CDATA ""
+               inivalue CDATA "0"
+               note-2 CDATA ""
+               udf CDATA "">
+   <!ELEMENT resource_counter ANY>
+   <!ATTLIST resource_counter id ID #REQUIRED
+               name CDATA ""
+               backup (yes | no) "no"
+               note CDATA ""
+               inivalue CDATA "0"
+               note-2 CDATA ""
+               udf CDATA "">
    <!ELEMENT dataline_input ANY>
    <!ATTLIST dataline_input id ID #REQUIRED
                name CDATA ""
@@ -339,20 +401,20 @@
                link IDREF #REQUIRED
                udf CDATA "">
 ]>
-<utcs_project version_major="4" version_minor="0" id1="_0x5a3c1e01" id2="_0x5a3c1e02" last_unique_id="_0x1f3">
+<utcs_project version_major="4" version_minor="0" id1="_0x5a3c1e01" id2="_0x5a3c1e02" last_unique_id="_0x45c">
    <groups id="_0x131" name="Rooms">
       <group id="_0x232" name="Hall" icon="_0x15" note="Hall">
-         <functionblock id="_0x1c28" name="On and off" master_version="1.0" master_name="On and off" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xe" note="A light or outlet with push buttons. Toggle switches on and off with one button; On and Off are for buttons that do only one of them.">
+         <functionblock id="_0x1c28" name="On and off" master_version="1.0" master_name="On and off" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="A light or outlet with push buttons. Toggle switches on and off with one button; On and Off are for buttons that do only one of them.">
             <inputs id="_0x723" name="Inputs" icon="_0x4">
                <resource_input id="_0x411" name="Toggle" icon="_0x36" note="One press switches on, the next one off">
-                  <link_to_resource id="_0x1bb2c" name="Følg Link" icon="_0x4a" link="_0x1ba2d"/>
+                  <link_to_resource id="_0x4242c" name="Følg Link" icon="_0x4a" link="_0x4232d"/>
                </resource_input>
                <resource_input id="_0x511" name="On" icon="_0x36"/>
                <resource_input id="_0x611" name="Off" icon="_0x36" note="Can be shared with other blocks, for example to switch everything off"/>
             </inputs>
             <outputs id="_0x924" name="Outputs" icon="_0x14">
                <resource_output id="_0x812" name="Light" icon="_0x39">
-                  <link_from_resource id="_0x1bf2d" name="Følg Link" icon="_0x47" link="_0x1c02c"/>
+                  <link_from_resource id="_0x4282d" name="Følg Link" icon="_0x47" link="_0x4292c"/>
                </resource_output>
             </outputs>
             <settings id="_0xa25" name="Settings" icon="_0xd"/>
@@ -384,17 +446,17 @@
                </program_simple>
             </programs>
          </functionblock>
-         <functionblock id="_0x6428" name="Timed light" master_version="1.0" master_name="Timed light" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xe" note="For stairs, halls and storerooms: a press switches on, and the light goes off by itself. Another press starts the time again.">
+         <functionblock id="_0x6428" name="Timed light" master_version="1.0" master_name="Timed light" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="For stairs, halls and storerooms: a press switches on, and the light goes off by itself. Another press starts the time again.">
             <inputs id="_0x2023" name="Inputs" icon="_0x4">
                <resource_input id="_0x1d11" name="Button" icon="_0x36">
-                  <link_to_resource id="_0x1c42c" name="Følg Link" icon="_0x4a" link="_0x1c32d"/>
+                  <link_to_resource id="_0x42d2c" name="Følg Link" icon="_0x4a" link="_0x42c2d"/>
                </resource_input>
                <resource_input id="_0x1e11" name="Off" icon="_0x36"/>
                <resource_input id="_0x1f11" name="Stay on" icon="_0x36" note="The light is on as long as this input is, for example from a door contact"/>
             </inputs>
             <outputs id="_0x2224" name="Outputs" icon="_0x14">
                <resource_output id="_0x2112" name="Light" icon="_0x39">
-                  <link_from_resource id="_0x1c82d" name="Følg Link" icon="_0x47" link="_0x1c92c"/>
+                  <link_from_resource id="_0x4312d" name="Følg Link" icon="_0x47" link="_0x4322c"/>
                </resource_output>
             </outputs>
             <settings id="_0x2425" name="Settings" icon="_0xd">
@@ -498,17 +560,17 @@
                </program_simple>
             </programs>
          </functionblock>
-         <functionblock id="_0xce28" name="Light with motion" master_version="1.0" master_name="Light with motion" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xe" note="Motion switches the light on. The time only starts when the motion has ended. If you switch off with the button, it stays off until it has been quiet for the pause.">
+         <functionblock id="_0xce28" name="Light with motion" master_version="1.0" master_name="Light with motion" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Motion switches the light on. The time only starts when the motion has ended. If you switch off with the button, it stays off until it has been quiet for the pause.">
             <inputs id="_0x6823" name="Inputs" icon="_0x4">
                <resource_input id="_0x6511" name="Motion" icon="_0x36" note="Several sensors can be connected to the same input">
-                  <link_to_resource id="_0x1cd2c" name="Følg Link" icon="_0x4a" link="_0x1cc2d"/>
+                  <link_to_resource id="_0x4362c" name="Følg Link" icon="_0x4a" link="_0x4352d"/>
                </resource_input>
                <resource_input id="_0x6611" name="Button" icon="_0x36" note="Switches on and off"/>
                <resource_input id="_0x6711" name="Bright enough" icon="_0x36" note="ON: motion does not switch on. Leave it empty without a light sensor"/>
             </inputs>
             <outputs id="_0x6a24" name="Outputs" icon="_0x14">
                <resource_output id="_0x6912" name="Light" icon="_0x39">
-                  <link_from_resource id="_0x1d12d" name="Følg Link" icon="_0x47" link="_0x1d22c"/>
+                  <link_from_resource id="_0x43a2d" name="Følg Link" icon="_0x47" link="_0x43b2c"/>
                </resource_output>
             </outputs>
             <settings id="_0x6d25" name="Settings" icon="_0xd">
@@ -663,7 +725,7 @@
                </program_simple>
             </programs>
          </functionblock>
-         <functionblock id="_0x1b728" name="Short and long press" master_version="1.0" master_name="Short and long press" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xe" note="Makes two buttons of one: Short gives a pulse when you let go quickly. Long is ON from the end of the time until you let go.">
+         <functionblock id="_0x1b728" name="Short and long press" master_version="1.0" master_name="Short and long press" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Makes two buttons of one: Short gives a pulse when you let go quickly. Long is ON from the end of the time until you let go.">
             <inputs id="_0x19823" name="Inputs" icon="_0x4">
                <resource_input id="_0x19711" name="Button" icon="_0x36"/>
             </inputs>
@@ -714,42 +776,970 @@
                </program_simple>
             </programs>
          </functionblock>
-         <product_dataline id="_0x1b953" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Door">
-            <dataline_input id="_0x1b85a" name="Button" address_dataline="_0x1">
-               <link_from_resource id="_0x1ba2d" name="Følg Link" icon="_0x47" link="_0x1bb2c"/>
+         <functionblock id="_0x24a28" name="Clock timer" master_version="1.0" master_name="Clock timer" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Switches on and off at fixed times, on the days you choose. If it goes off after midnight, the day on which it goes on counts.">
+            <inputs id="_0x1b923" name="Inputs" icon="_0x4">
+               <resource_input id="_0x1b811" name="Hold off" icon="_0x36" note="The timer is off as long as this is ON"/>
+            </inputs>
+            <outputs id="_0x1bb24" name="Outputs" icon="_0x14">
+               <resource_output id="_0x1ba12" name="Active" backup="yes" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x1c525" name="Settings" icon="_0xd">
+               <resource_time id="_0x1bc0d" name="Goes on at" icon="_0x2f" hour="18" minute="0" second="0"/>
+               <resource_time id="_0x1bd0d" name="Goes off at" icon="_0x2f" hour="23" minute="0" second="0"/>
+               <resource_flag id="_0x1be0a" name="Monday" icon="_0x33" inivalue="on"/>
+               <resource_flag id="_0x1bf0a" name="Tuesday" icon="_0x33" inivalue="on"/>
+               <resource_flag id="_0x1c00a" name="Wednesday" icon="_0x33" inivalue="on"/>
+               <resource_flag id="_0x1c10a" name="Thursday" icon="_0x33" inivalue="on"/>
+               <resource_flag id="_0x1c20a" name="Friday" icon="_0x33" inivalue="on"/>
+               <resource_flag id="_0x1c30a" name="Saturday" icon="_0x33" inivalue="on"/>
+               <resource_flag id="_0x1c40a" name="Sunday" icon="_0x33" inivalue="on"/>
+            </settings>
+            <internalsettings id="_0x1c829" name="Internal" icon="_0x13">
+               <resource_weekday id="_0x1c609" name="Today" icon="_0x2c"/>
+               <resource_flag id="_0x1c70a" name="Is to go on" icon="_0x33"/>
+            </internalsettings>
+            <programs id="_0x24926" name="Programs" icon="_0x19">
+               <program_simple id="_0x1d21e" name="Time to go on" icon="_0x7">
+                  <events id="_0x1ca64" name="Events" icon="_0xb">
+                     <event id="_0x1c9c8" name="The time becomes %P" icon="_0xc" link1="_0x1bc0d" method="_0xa"/>
+                  </events>
+                  <actions id="_0x1d166" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x1d01f" name="If" icon="_0x7">
+                        <conditions id="_0x1cc65" name="Conditions" icon="_0x16">
+                           <condition id="_0x1cbc9" name="%P = OFF" icon="_0x1a" link1="_0x1b811" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x1ce66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x1cdca" name="%P = ON" icon="_0x9" link1="_0x1c70a" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x1cf66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2191e" name="Is it one of the days?" icon="_0x7">
+                  <events id="_0x1d464" name="Events" icon="_0xb">
+                     <event id="_0x1d3c8" name="%P -&gt; ON" icon="_0xc" link1="_0x1c70a" method="_0xa"/>
+                  </events>
+                  <actions id="_0x21866" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x1d5ca" name="%P = the day today" icon="_0x9" link1="_0x1c609" method="_0xa"/>
+                     <program_case id="_0x21621" name="Case (%LT)" icon="_0x7" link="_0x1c609">
+                        <case_action id="_0x1de66" name="Case" icon="_0x8" variable="_0x1c609" value="_0x1d609">
+                           <resource_weekday id="_0x1d609" name="monday" icon="_0x2c"/>
+                           <program_sub id="_0x1dd1f" name="If" icon="_0x7">
+                              <conditions id="_0x1d865" name="Conditions" icon="_0x16">
+                                 <condition id="_0x1d7c9" name="%P = ON" icon="_0x1a" link1="_0x1be0a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x1da66" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x1d9ca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x1dc66" name="Otherwise" icon="_0x8">
+                                 <action id="_0x1dbca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <case_action id="_0x1e766" name="Case" icon="_0x8" variable="_0x1c609" value="_0x1df09">
+                           <resource_weekday id="_0x1df09" name="tuesday" icon="_0x2c" inivalue="tuesday"/>
+                           <program_sub id="_0x1e61f" name="If" icon="_0x7">
+                              <conditions id="_0x1e165" name="Conditions" icon="_0x16">
+                                 <condition id="_0x1e0c9" name="%P = ON" icon="_0x1a" link1="_0x1bf0a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x1e366" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x1e2ca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x1e566" name="Otherwise" icon="_0x8">
+                                 <action id="_0x1e4ca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <case_action id="_0x1f066" name="Case" icon="_0x8" variable="_0x1c609" value="_0x1e809">
+                           <resource_weekday id="_0x1e809" name="wednesday" icon="_0x2c" inivalue="wednesday"/>
+                           <program_sub id="_0x1ef1f" name="If" icon="_0x7">
+                              <conditions id="_0x1ea65" name="Conditions" icon="_0x16">
+                                 <condition id="_0x1e9c9" name="%P = ON" icon="_0x1a" link1="_0x1c00a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x1ec66" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x1ebca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x1ee66" name="Otherwise" icon="_0x8">
+                                 <action id="_0x1edca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <case_action id="_0x1f966" name="Case" icon="_0x8" variable="_0x1c609" value="_0x1f109">
+                           <resource_weekday id="_0x1f109" name="thursday" icon="_0x2c" inivalue="thursday"/>
+                           <program_sub id="_0x1f81f" name="If" icon="_0x7">
+                              <conditions id="_0x1f365" name="Conditions" icon="_0x16">
+                                 <condition id="_0x1f2c9" name="%P = ON" icon="_0x1a" link1="_0x1c10a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x1f566" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x1f4ca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x1f766" name="Otherwise" icon="_0x8">
+                                 <action id="_0x1f6ca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <case_action id="_0x20266" name="Case" icon="_0x8" variable="_0x1c609" value="_0x1fa09">
+                           <resource_weekday id="_0x1fa09" name="friday" icon="_0x2c" inivalue="friday"/>
+                           <program_sub id="_0x2011f" name="If" icon="_0x7">
+                              <conditions id="_0x1fc65" name="Conditions" icon="_0x16">
+                                 <condition id="_0x1fbc9" name="%P = ON" icon="_0x1a" link1="_0x1c20a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x1fe66" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x1fdca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x20066" name="Otherwise" icon="_0x8">
+                                 <action id="_0x1ffca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <case_action id="_0x20b66" name="Case" icon="_0x8" variable="_0x1c609" value="_0x20309">
+                           <resource_weekday id="_0x20309" name="saturday" icon="_0x2c" inivalue="saturday"/>
+                           <program_sub id="_0x20a1f" name="If" icon="_0x7">
+                              <conditions id="_0x20565" name="Conditions" icon="_0x16">
+                                 <condition id="_0x204c9" name="%P = ON" icon="_0x1a" link1="_0x1c30a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x20766" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x206ca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x20966" name="Otherwise" icon="_0x8">
+                                 <action id="_0x208ca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <case_action id="_0x21466" name="Case" icon="_0x8" variable="_0x1c609" value="_0x20c09">
+                           <resource_weekday id="_0x20c09" name="sunday" icon="_0x2c" inivalue="sunday"/>
+                           <program_sub id="_0x2131f" name="If" icon="_0x7">
+                              <conditions id="_0x20e65" name="Conditions" icon="_0x16">
+                                 <condition id="_0x20dc9" name="%P = ON" icon="_0x1a" link1="_0x1c40a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x21066" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x20fca" name="%P = ON" icon="_0x9" link1="_0x1ba12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x21266" name="Otherwise" icon="_0x8">
+                                 <action id="_0x211ca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </case_action>
+                        <actions id="_0x21566" name="Otherwise" icon="_0x8" type="_0x1"/>
+                     </program_case>
+                     <action id="_0x217ca" name="%P = OFF" icon="_0x9" link1="_0x1c70a" method="_0x14"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x21e1e" name="Time to go off" icon="_0x7">
+                  <events id="_0x21b64" name="Events" icon="_0xb">
+                     <event id="_0x21ac8" name="The time becomes %P" icon="_0xc" link1="_0x1bd0d" method="_0xa"/>
+                  </events>
+                  <actions id="_0x21d66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x21cca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2231e" name="Held off" icon="_0x7">
+                  <events id="_0x22064" name="Events" icon="_0xb">
+                     <event id="_0x21fc8" name="%P -&gt; ON" icon="_0xc" link1="_0x1b811" method="_0xa"/>
+                  </events>
+                  <actions id="_0x22266" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x221ca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2481e" name="After a restart, and when the times change" icon="_0x7">
+                  <events id="_0x22864" name="Events" icon="_0xb">
+                     <event_power id="_0x224c8" name="At start" icon="_0xc"/>
+                     <event id="_0x225c8" name="%P changes" icon="_0xc" link1="_0x1bc0d" method="_0x96"/>
+                     <event id="_0x226c8" name="%P changes" icon="_0xc" link1="_0x1bd0d" method="_0x96"/>
+                     <event id="_0x227c8" name="%P -&gt; OFF" icon="_0xc" link1="_0x1b811" method="_0x14"/>
+                  </events>
+                  <actions id="_0x24766" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2461f" name="If" icon="_0x7">
+                        <conditions id="_0x22a65" name="Conditions" icon="_0x16">
+                           <condition id="_0x229c9" name="%P = OFF" icon="_0x1a" link1="_0x1b811" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x24466" name="Then" icon="_0x8" type="_0x1">
+                           <program_sub id="_0x2431f" name="If" icon="_0x7">
+                              <conditions id="_0x22c65" name="Conditions" icon="_0x16">
+                                 <condition id="_0x22bc9" name="%P &lt; %S" icon="_0x1a" link1="_0x1bc0d" link2="_0x1bd0d" method="_0x3c"/>
+                              </conditions>
+                              <actions id="_0x23566" name="Then" icon="_0x8" type="_0x1">
+                                 <program_sub id="_0x2341f" name="If" icon="_0x7">
+                                    <conditions id="_0x22f65" name="Conditions" icon="_0x16">
+                                       <condition id="_0x22dc9" name="The time is %P or later" icon="_0x1a" link1="_0x1bc0d" method="_0x41"/>
+                                       <condition id="_0x22ec9" name="The time is before %P" icon="_0x1a" link1="_0x1bd0d" method="_0x37"/>
+                                    </conditions>
+                                    <actions id="_0x23166" name="Then" icon="_0x8" type="_0x1">
+                                       <action id="_0x230ca" name="%P = ON" icon="_0x9" link1="_0x1c70a" method="_0xa"/>
+                                    </actions>
+                                    <actions id="_0x23366" name="Otherwise" icon="_0x8">
+                                       <action id="_0x232ca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                                    </actions>
+                                 </program_sub>
+                              </actions>
+                              <actions id="_0x24266" name="Otherwise" icon="_0x8">
+                                 <program_sub id="_0x2411f" name="If" icon="_0x7">
+                                    <conditions id="_0x23765" name="Conditions" icon="_0x16">
+                                       <condition id="_0x236c9" name="The time is %P or later" icon="_0x1a" link1="_0x1bc0d" method="_0x41"/>
+                                    </conditions>
+                                    <actions id="_0x23966" name="Then" icon="_0x8" type="_0x1">
+                                       <action id="_0x238ca" name="%P = ON" icon="_0x9" link1="_0x1c70a" method="_0xa"/>
+                                    </actions>
+                                    <actions id="_0x24066" name="Otherwise" icon="_0x8">
+                                       <program_sub id="_0x23f1f" name="If" icon="_0x7">
+                                          <conditions id="_0x23b65" name="Conditions" icon="_0x16">
+                                             <condition id="_0x23ac9" name="The time is %P or later" icon="_0x1a" link1="_0x1bd0d" method="_0x41"/>
+                                          </conditions>
+                                          <actions id="_0x23d66" name="Then" icon="_0x8" type="_0x1">
+                                             <action id="_0x23cca" name="%P = OFF" icon="_0x9" link1="_0x1ba12" method="_0x14"/>
+                                          </actions>
+                                          <actions id="_0x23e66" name="Otherwise" icon="_0x8"/>
+                                       </program_sub>
+                                    </actions>
+                                 </program_sub>
+                              </actions>
+                           </program_sub>
+                        </actions>
+                        <actions id="_0x24566" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x27f28" name="Calendar" master_version="1.0" master_name="Calendar" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Active for a part of the year, for example for Christmas lights or watering. Connect Outside the period to Hold off of a clock timer, and the timer only works in the period.">
+            <inputs id="_0x24b23" name="Inputs" icon="_0x4"/>
+            <outputs id="_0x24e24" name="Outputs" icon="_0x14">
+               <resource_output id="_0x24c12" name="In the period" backup="yes" icon="_0x39"/>
+               <resource_output id="_0x24d12" name="Outside the period" backup="yes" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x25125" name="Settings" icon="_0xd">
+               <resource_date id="_0x24f0e" name="First day" icon="_0x29" year="2026" month="12" day="1"/>
+               <resource_date id="_0x2500e" name="The day after the last" icon="_0x29" year="2026" month="1" day="7"/>
+            </settings>
+            <internalsettings id="_0x25229" name="Internal" icon="_0x13"/>
+            <programs id="_0x27e26" name="Programs" icon="_0x19">
+               <program_simple id="_0x2571e" name="The period begins" icon="_0x7">
+                  <events id="_0x25464" name="Events" icon="_0xb">
+                     <event id="_0x253c8" name="The date becomes %P" icon="_0xc" link1="_0x24f0e" method="_0xa"/>
+                  </events>
+                  <actions id="_0x25666" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x255ca" name="%P = ON" icon="_0x9" link1="_0x24c12" method="_0xa"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x25c1e" name="The period is over" icon="_0x7">
+                  <events id="_0x25964" name="Events" icon="_0xb">
+                     <event id="_0x258c8" name="The date becomes %P" icon="_0xc" link1="_0x2500e" method="_0xa"/>
+                  </events>
+                  <actions id="_0x25b66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x25aca" name="%P = OFF" icon="_0x9" link1="_0x24c12" method="_0x14"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2781e" name="After a restart, and when the dates change" icon="_0x7">
+                  <events id="_0x26064" name="Events" icon="_0xb">
+                     <event_power id="_0x25dc8" name="At start" icon="_0xc"/>
+                     <event id="_0x25ec8" name="%P changes" icon="_0xc" link1="_0x24f0e" method="_0x96"/>
+                     <event id="_0x25fc8" name="%P changes" icon="_0xc" link1="_0x2500e" method="_0x96"/>
+                  </events>
+                  <actions id="_0x27766" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2751f" name="If" icon="_0x7">
+                        <conditions id="_0x26265" name="Conditions" icon="_0x16">
+                           <condition id="_0x261c9" name="%P &lt; %S" icon="_0x1a" link1="_0x24f0e" link2="_0x2500e" method="_0x3c"/>
+                        </conditions>
+                        <actions id="_0x26b66" name="Then" icon="_0x8" type="_0x1">
+                           <program_sub id="_0x26a1f" name="If" icon="_0x7">
+                              <conditions id="_0x26565" name="Conditions" icon="_0x16">
+                                 <condition id="_0x263c9" name="The date is %P or later" icon="_0x1a" link1="_0x24f0e" method="_0x41"/>
+                                 <condition id="_0x264c9" name="The date is before %P" icon="_0x1a" link1="_0x2500e" method="_0x37"/>
+                              </conditions>
+                              <actions id="_0x26766" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x266ca" name="%P = ON" icon="_0x9" link1="_0x24c12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x26966" name="Otherwise" icon="_0x8">
+                                 <action id="_0x268ca" name="%P = OFF" icon="_0x9" link1="_0x24c12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </actions>
+                        <actions id="_0x27466" name="Otherwise" icon="_0x8">
+                           <program_sub id="_0x2731f" name="If" icon="_0x7">
+                              <conditions id="_0x26e65" name="Conditions" icon="_0x16" type="or">
+                                 <condition id="_0x26cc9" name="The date is %P or later" icon="_0x1a" link1="_0x24f0e" method="_0x41"/>
+                                 <condition id="_0x26dc9" name="The date is before %P" icon="_0x1a" link1="_0x2500e" method="_0x37"/>
+                              </conditions>
+                              <actions id="_0x27066" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x26fca" name="%P = ON" icon="_0x9" link1="_0x24c12" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x27266" name="Otherwise" icon="_0x8">
+                                 <action id="_0x271ca" name="%P = OFF" icon="_0x9" link1="_0x24c12" method="_0x14"/>
+                              </actions>
+                           </program_sub>
+                        </actions>
+                     </program_sub>
+                     <action id="_0x276ca" name="%P = the opposite of %S" icon="_0x9" link1="_0x24d12" link2="_0x24c12" method="_0x28"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x27d1e" name="The opposite" icon="_0x7">
+                  <events id="_0x27a64" name="Events" icon="_0xb">
+                     <event id="_0x279c8" name="%P changes" icon="_0xc" link1="_0x24c12" method="_0x96"/>
+                  </events>
+                  <actions id="_0x27c66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x27bca" name="%P = the opposite of %S" icon="_0x9" link1="_0x24d12" link2="_0x24c12" method="_0x28"/>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x30a28" name="Blind or awning" master_version="1.0" master_name="Blind or awning" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Two outputs for a motor, never both at once. A press goes all the way, a press on the way stops. In wind it goes up and stays there.">
+            <inputs id="_0x28623" name="Inputs" icon="_0x4">
+               <resource_input id="_0x28011" name="Up" icon="_0x36"/>
+               <resource_input id="_0x28111" name="Down" icon="_0x36"/>
+               <resource_input id="_0x28211" name="Stop" icon="_0x36"/>
+               <resource_input id="_0x28311" name="All up" icon="_0x36" note="Can be shared with the other blinds"/>
+               <resource_input id="_0x28411" name="All down" icon="_0x36"/>
+               <resource_input id="_0x28511" name="Wind" icon="_0x36" note="ON: goes up, and the buttons do not work"/>
+            </inputs>
+            <outputs id="_0x28924" name="Outputs" icon="_0x14">
+               <resource_output id="_0x28712" name="Motor up" icon="_0x39"/>
+               <resource_output id="_0x28812" name="Motor down" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x28c25" name="Settings" icon="_0xd">
+               <resource_timer id="_0x28a10" name="Running time" icon="_0x43" note="A little longer than the whole way takes" hour="0" minute="1" second="0" millisecond="0"/>
+               <resource_timer id="_0x28b10" name="Pause before starting" icon="_0x43" note="Spares the motor when it changes direction" hour="0" minute="0" second="0" millisecond="500"/>
+            </settings>
+            <internalsettings id="_0x29029" name="Internal" icon="_0x13">
+               <resource_flag id="_0x28d0a" name="Is to go up" icon="_0x33"/>
+               <resource_flag id="_0x28e0a" name="Is to go down" icon="_0x33"/>
+               <resource_flag id="_0x28f0a" name="Is to stop" icon="_0x33"/>
+            </internalsettings>
+            <programs id="_0x30926" name="Programs" icon="_0x19">
+               <program_simple id="_0x2a11e" name="Up" icon="_0x7">
+                  <events id="_0x29264" name="Events" icon="_0xb">
+                     <event id="_0x291c8" name="%P -&gt; ON" icon="_0xc" link1="_0x28011" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2a066" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x29f1f" name="If" icon="_0x7">
+                        <conditions id="_0x29465" name="Conditions" icon="_0x16">
+                           <condition id="_0x293c9" name="%P = OFF" icon="_0x1a" link1="_0x28511" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x29d66" name="Then" icon="_0x8" type="_0x1">
+                           <program_sub id="_0x29c1f" name="If" icon="_0x7">
+                              <conditions id="_0x29765" name="Conditions" icon="_0x16" type="or">
+                                 <condition id="_0x295c9" name="%P = ON" icon="_0x1a" link1="_0x28d0a" method="_0xa"/>
+                                 <condition id="_0x296c9" name="%P = ON" icon="_0x1a" link1="_0x28e0a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x29966" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x298ca" name="%P = ON" icon="_0x9" link1="_0x28f0a" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x29b66" name="Otherwise" icon="_0x8">
+                                 <action id="_0x29aca" name="%P = ON" icon="_0x9" link1="_0x28d0a" method="_0xa"/>
+                              </actions>
+                           </program_sub>
+                        </actions>
+                        <actions id="_0x29e66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2b21e" name="Down" icon="_0x7">
+                  <events id="_0x2a364" name="Events" icon="_0xb">
+                     <event id="_0x2a2c8" name="%P -&gt; ON" icon="_0xc" link1="_0x28111" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2b166" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2b01f" name="If" icon="_0x7">
+                        <conditions id="_0x2a565" name="Conditions" icon="_0x16">
+                           <condition id="_0x2a4c9" name="%P = OFF" icon="_0x1a" link1="_0x28511" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x2ae66" name="Then" icon="_0x8" type="_0x1">
+                           <program_sub id="_0x2ad1f" name="If" icon="_0x7">
+                              <conditions id="_0x2a865" name="Conditions" icon="_0x16" type="or">
+                                 <condition id="_0x2a6c9" name="%P = ON" icon="_0x1a" link1="_0x28d0a" method="_0xa"/>
+                                 <condition id="_0x2a7c9" name="%P = ON" icon="_0x1a" link1="_0x28e0a" method="_0xa"/>
+                              </conditions>
+                              <actions id="_0x2aa66" name="Then" icon="_0x8" type="_0x1">
+                                 <action id="_0x2a9ca" name="%P = ON" icon="_0x9" link1="_0x28f0a" method="_0xa"/>
+                              </actions>
+                              <actions id="_0x2ac66" name="Otherwise" icon="_0x8">
+                                 <action id="_0x2abca" name="%P = ON" icon="_0x9" link1="_0x28e0a" method="_0xa"/>
+                              </actions>
+                           </program_sub>
+                        </actions>
+                        <actions id="_0x2af66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2bc1e" name="Stop" icon="_0x7">
+                  <events id="_0x2b464" name="Events" icon="_0xb">
+                     <event id="_0x2b3c8" name="%P -&gt; ON" icon="_0xc" link1="_0x28211" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2bb66" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2ba1f" name="If" icon="_0x7">
+                        <conditions id="_0x2b665" name="Conditions" icon="_0x16">
+                           <condition id="_0x2b5c9" name="%P = OFF" icon="_0x1a" link1="_0x28511" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x2b866" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x2b7ca" name="%P = ON" icon="_0x9" link1="_0x28f0a" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x2b966" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2c61e" name="All up" icon="_0x7">
+                  <events id="_0x2be64" name="Events" icon="_0xb">
+                     <event id="_0x2bdc8" name="%P -&gt; ON" icon="_0xc" link1="_0x28311" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2c566" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2c41f" name="If" icon="_0x7">
+                        <conditions id="_0x2c065" name="Conditions" icon="_0x16">
+                           <condition id="_0x2bfc9" name="%P = OFF" icon="_0x1a" link1="_0x28511" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x2c266" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x2c1ca" name="%P = ON" icon="_0x9" link1="_0x28d0a" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x2c366" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2d01e" name="All down" icon="_0x7">
+                  <events id="_0x2c864" name="Events" icon="_0xb">
+                     <event id="_0x2c7c8" name="%P -&gt; ON" icon="_0xc" link1="_0x28411" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2cf66" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2ce1f" name="If" icon="_0x7">
+                        <conditions id="_0x2ca65" name="Conditions" icon="_0x16">
+                           <condition id="_0x2c9c9" name="%P = OFF" icon="_0x1a" link1="_0x28511" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x2cc66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x2cbca" name="%P = ON" icon="_0x9" link1="_0x28e0a" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x2cd66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2d51e" name="Wind" icon="_0x7">
+                  <events id="_0x2d264" name="Events" icon="_0xb">
+                     <event id="_0x2d1c8" name="%P -&gt; ON" icon="_0xc" link1="_0x28511" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2d466" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x2d3ca" name="%P = ON" icon="_0x9" link1="_0x28d0a" method="_0xa"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2dd1e" name="Begin up" icon="_0x7">
+                  <events id="_0x2d764" name="Events" icon="_0xb">
+                     <event id="_0x2d6c8" name="%P -&gt; ON" icon="_0xc" link1="_0x28d0a" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2dc66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x2d8ca" name="%P = OFF" icon="_0x9" link1="_0x28e0a" method="_0x14"/>
+                     <action id="_0x2d9ca" name="%P = OFF" icon="_0x9" link1="_0x28812" method="_0x14"/>
+                     <action id="_0x2daca" name="Stop %P" icon="_0x9" link1="_0x28a10" method="_0xdc"/>
+                     <action id="_0x2dbca" name="Start %P from the beginning" icon="_0x9" link1="_0x28b10" method="_0xbe"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2e51e" name="Begin down" icon="_0x7">
+                  <events id="_0x2df64" name="Events" icon="_0xb">
+                     <event id="_0x2dec8" name="%P -&gt; ON" icon="_0xc" link1="_0x28e0a" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2e466" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x2e0ca" name="%P = OFF" icon="_0x9" link1="_0x28d0a" method="_0x14"/>
+                     <action id="_0x2e1ca" name="%P = OFF" icon="_0x9" link1="_0x28712" method="_0x14"/>
+                     <action id="_0x2e2ca" name="Stop %P" icon="_0x9" link1="_0x28a10" method="_0xdc"/>
+                     <action id="_0x2e3ca" name="Start %P from the beginning" icon="_0x9" link1="_0x28b10" method="_0xbe"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2f71e" name="The pause has ended" icon="_0x7">
+                  <events id="_0x2e764" name="Events" icon="_0xb">
+                     <event id="_0x2e6c8" name="%P -&gt; 0" icon="_0xc" link1="_0x28b10" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2f666" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x2ee1f" name="If" icon="_0x7">
+                        <conditions id="_0x2e965" name="Conditions" icon="_0x16">
+                           <condition id="_0x2e8c9" name="%P = ON" icon="_0x1a" link1="_0x28d0a" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x2ec66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x2eaca" name="%P = ON" icon="_0x9" link1="_0x28712" method="_0xa"/>
+                           <action id="_0x2ebca" name="Start %P from the beginning" icon="_0x9" link1="_0x28a10" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x2ed66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x2f51f" name="If" icon="_0x7">
+                        <conditions id="_0x2f065" name="Conditions" icon="_0x16">
+                           <condition id="_0x2efc9" name="%P = ON" icon="_0x1a" link1="_0x28e0a" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x2f366" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x2f1ca" name="%P = ON" icon="_0x9" link1="_0x28812" method="_0xa"/>
+                           <action id="_0x2f2ca" name="Start %P from the beginning" icon="_0x9" link1="_0x28a10" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x2f466" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x2fc1e" name="All the way" icon="_0x7">
+                  <events id="_0x2f964" name="Events" icon="_0xb">
+                     <event id="_0x2f8c8" name="%P -&gt; 0" icon="_0xc" link1="_0x28a10" method="_0xa"/>
+                  </events>
+                  <actions id="_0x2fb66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x2faca" name="%P = ON" icon="_0x9" link1="_0x28f0a" method="_0xa"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x3081e" name="Halt" icon="_0x7">
+                  <events id="_0x2ff64" name="Events" icon="_0xb">
+                     <event id="_0x2fdc8" name="%P -&gt; ON" icon="_0xc" link1="_0x28f0a" method="_0xa"/>
+                     <event_power id="_0x2fec8" name="At start" icon="_0xc"/>
+                  </events>
+                  <actions id="_0x30766" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x300ca" name="Stop %P" icon="_0x9" link1="_0x28b10" method="_0xdc"/>
+                     <action id="_0x301ca" name="Stop %P" icon="_0x9" link1="_0x28a10" method="_0xdc"/>
+                     <action id="_0x302ca" name="%P = OFF" icon="_0x9" link1="_0x28712" method="_0x14"/>
+                     <action id="_0x303ca" name="%P = OFF" icon="_0x9" link1="_0x28812" method="_0x14"/>
+                     <action id="_0x304ca" name="%P = OFF" icon="_0x9" link1="_0x28d0a" method="_0x14"/>
+                     <action id="_0x305ca" name="%P = OFF" icon="_0x9" link1="_0x28e0a" method="_0x14"/>
+                     <action id="_0x306ca" name="%P = OFF" icon="_0x9" link1="_0x28f0a" method="_0x14"/>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x34128" name="Steps" master_version="1.0" master_name="Steps" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Each press goes one step on, and to off in the end. For example for a fan with several speeds.">
+            <inputs id="_0x30d23" name="Inputs" icon="_0x4">
+               <resource_input id="_0x30b11" name="Next" icon="_0x36"/>
+               <resource_input id="_0x30c11" name="Off" icon="_0x36"/>
+            </inputs>
+            <outputs id="_0x31124" name="Outputs" icon="_0x14">
+               <resource_output id="_0x30e12" name="Step 1" icon="_0x39"/>
+               <resource_output id="_0x30f12" name="Step 2" icon="_0x39"/>
+               <resource_output id="_0x31012" name="Step 3" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x31325" name="Settings" icon="_0xd">
+               <resource_integer id="_0x3120b" name="Number of steps" note="1 to 3" inivalue="3"/>
+            </settings>
+            <internalsettings id="_0x31529" name="Internal" icon="_0x13">
+               <resource_integer id="_0x3140b" name="Now at step" backup="yes"/>
+            </internalsettings>
+            <programs id="_0x34026" name="Programs" icon="_0x19">
+               <program_simple id="_0x3211e" name="Next" icon="_0x7">
+                  <events id="_0x31764" name="Events" icon="_0xb">
+                     <event id="_0x316c8" name="%P -&gt; ON" icon="_0xc" link1="_0x30b11" method="_0xa"/>
+                  </events>
+                  <actions id="_0x32066" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x31f1f" name="If" icon="_0x7">
+                        <conditions id="_0x31965" name="Conditions" icon="_0x16">
+                           <condition id="_0x318c9" name="%P &gt;= %S" icon="_0x1a" link1="_0x3140b" link2="_0x3120b" method="_0x46"/>
+                        </conditions>
+                        <actions id="_0x31b66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x31aca" name="%P = 0" icon="_0x9" link1="_0x3140b" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x31e66" name="Otherwise" icon="_0x8">
+                           <action id="_0x31dca" name="Add %S to %P" icon="_0x9" link1="_0x3140b" link2="_0x31c0b" method="_0x5a">
+                              <resource_integer id="_0x31c0b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x3261e" name="Off" icon="_0x7">
+                  <events id="_0x32364" name="Events" icon="_0xb">
+                     <event id="_0x322c8" name="%P -&gt; ON" icon="_0xc" link1="_0x30c11" method="_0xa"/>
+                  </events>
+                  <actions id="_0x32566" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x324ca" name="%P = 0" icon="_0x9" link1="_0x3140b" method="_0xa"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x33f1e" name="Show the step" icon="_0x7">
+                  <events id="_0x32964" name="Events" icon="_0xb">
+                     <event id="_0x327c8" name="%P changes" icon="_0xc" link1="_0x3140b" method="_0x96"/>
+                     <event_power id="_0x328c8" name="At start" icon="_0xc"/>
+                  </events>
+                  <actions id="_0x33e66" name="Actions" icon="_0x8" type="_0x2">
+                     <program_case id="_0x33d21" name="Case (%LT)" icon="_0x7" link="_0x3140b">
+                        <case_action id="_0x32e66" name="Case" icon="_0x8" variable="_0x3140b" value="_0x32a0b">
+                           <resource_integer id="_0x32a0b" name="1" inivalue="1"/>
+                           <action id="_0x32bca" name="%P = OFF" icon="_0x9" link1="_0x30f12" method="_0x14"/>
+                           <action id="_0x32cca" name="%P = OFF" icon="_0x9" link1="_0x31012" method="_0x14"/>
+                           <action id="_0x32dca" name="%P = ON" icon="_0x9" link1="_0x30e12" method="_0xa"/>
+                        </case_action>
+                        <case_action id="_0x33366" name="Case" icon="_0x8" variable="_0x3140b" value="_0x32f0b">
+                           <resource_integer id="_0x32f0b" name="2" inivalue="2"/>
+                           <action id="_0x330ca" name="%P = OFF" icon="_0x9" link1="_0x30e12" method="_0x14"/>
+                           <action id="_0x331ca" name="%P = OFF" icon="_0x9" link1="_0x31012" method="_0x14"/>
+                           <action id="_0x332ca" name="%P = ON" icon="_0x9" link1="_0x30f12" method="_0xa"/>
+                        </case_action>
+                        <case_action id="_0x33866" name="Case" icon="_0x8" variable="_0x3140b" value="_0x3340b">
+                           <resource_integer id="_0x3340b" name="3" inivalue="3"/>
+                           <action id="_0x335ca" name="%P = OFF" icon="_0x9" link1="_0x30e12" method="_0x14"/>
+                           <action id="_0x336ca" name="%P = OFF" icon="_0x9" link1="_0x30f12" method="_0x14"/>
+                           <action id="_0x337ca" name="%P = ON" icon="_0x9" link1="_0x31012" method="_0xa"/>
+                        </case_action>
+                        <actions id="_0x33c66" name="Otherwise" icon="_0x8" type="_0x1">
+                           <action id="_0x339ca" name="%P = OFF" icon="_0x9" link1="_0x30e12" method="_0x14"/>
+                           <action id="_0x33aca" name="%P = OFF" icon="_0x9" link1="_0x30f12" method="_0x14"/>
+                           <action id="_0x33bca" name="%P = OFF" icon="_0x9" link1="_0x31012" method="_0x14"/>
+                        </actions>
+                     </program_case>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x37d28" name="Delay" master_version="1.0" master_name="Delay" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="The output follows the input, but only when that has been ON or OFF for the chosen time.">
+            <inputs id="_0x34323" name="Inputs" icon="_0x4">
+               <resource_input id="_0x34211" name="Input" icon="_0x36"/>
+            </inputs>
+            <outputs id="_0x34524" name="Outputs" icon="_0x14">
+               <resource_output id="_0x34412" name="Output" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x34825" name="Settings" icon="_0xd">
+               <resource_timer id="_0x34610" name="ON after" icon="_0x43" hour="0" minute="0" second="5" millisecond="0"/>
+               <resource_timer id="_0x34710" name="OFF after" icon="_0x43" hour="0" minute="0" second="5" millisecond="0"/>
+            </settings>
+            <internalsettings id="_0x34929" name="Internal" icon="_0x13"/>
+            <programs id="_0x37c26" name="Programs" icon="_0x19">
+               <program_simple id="_0x3541e" name="The input goes ON" icon="_0x7">
+                  <events id="_0x34b64" name="Events" icon="_0xb">
+                     <event id="_0x34ac8" name="%P -&gt; ON" icon="_0xc" link1="_0x34211" method="_0xa"/>
+                  </events>
+                  <actions id="_0x35366" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x34cca" name="Stop %P" icon="_0x9" link1="_0x34710" method="_0xdc"/>
+                     <program_sub id="_0x3521f" name="If" icon="_0x7">
+                        <conditions id="_0x34e65" name="Conditions" icon="_0x16">
+                           <condition id="_0x34dc9" name="%P = OFF" icon="_0x1a" link1="_0x34412" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x35066" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x34fca" name="Start %P from the beginning" icon="_0x9" link1="_0x34610" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x35166" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x35f1e" name="The input goes OFF" icon="_0x7">
+                  <events id="_0x35664" name="Events" icon="_0xb">
+                     <event id="_0x355c8" name="%P -&gt; OFF" icon="_0xc" link1="_0x34211" method="_0x14"/>
+                  </events>
+                  <actions id="_0x35e66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x357ca" name="Stop %P" icon="_0x9" link1="_0x34610" method="_0xdc"/>
+                     <program_sub id="_0x35d1f" name="If" icon="_0x7">
+                        <conditions id="_0x35965" name="Conditions" icon="_0x16">
+                           <condition id="_0x358c9" name="%P = ON" icon="_0x1a" link1="_0x34412" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x35b66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x35aca" name="Start %P from the beginning" icon="_0x9" link1="_0x34710" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x35c66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x3641e" name="Time for ON" icon="_0x7">
+                  <events id="_0x36164" name="Events" icon="_0xb">
+                     <event id="_0x360c8" name="%P -&gt; 0" icon="_0xc" link1="_0x34610" method="_0xa"/>
+                  </events>
+                  <actions id="_0x36366" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x362ca" name="%P = ON" icon="_0x9" link1="_0x34412" method="_0xa"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x3691e" name="Time for OFF" icon="_0x7">
+                  <events id="_0x36664" name="Events" icon="_0xb">
+                     <event id="_0x365c8" name="%P -&gt; 0" icon="_0xc" link1="_0x34710" method="_0xa"/>
+                  </events>
+                  <actions id="_0x36866" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x367ca" name="%P = OFF" icon="_0x9" link1="_0x34412" method="_0x14"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x37b1e" name="After a restart" icon="_0x7">
+                  <events id="_0x36b64" name="Events" icon="_0xb">
+                     <event_power id="_0x36ac8" name="At start" icon="_0xc"/>
+                  </events>
+                  <actions id="_0x37a66" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x3721f" name="If" icon="_0x7">
+                        <conditions id="_0x36e65" name="Conditions" icon="_0x16">
+                           <condition id="_0x36cc9" name="%P = ON" icon="_0x1a" link1="_0x34211" method="_0xa"/>
+                           <condition id="_0x36dc9" name="%P = OFF" icon="_0x1a" link1="_0x34412" method="_0x14"/>
+                        </conditions>
+                        <actions id="_0x37066" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x36fca" name="Start %P from the beginning" icon="_0x9" link1="_0x34610" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x37166" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3791f" name="If" icon="_0x7">
+                        <conditions id="_0x37565" name="Conditions" icon="_0x16">
+                           <condition id="_0x373c9" name="%P = OFF" icon="_0x1a" link1="_0x34211" method="_0x14"/>
+                           <condition id="_0x374c9" name="%P = ON" icon="_0x1a" link1="_0x34412" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x37766" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x376ca" name="Start %P from the beginning" icon="_0x9" link1="_0x34710" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x37866" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x3a628" name="Blinker" master_version="1.0" master_name="Blinker" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Blinks as long as the input is ON.">
+            <inputs id="_0x37f23" name="Inputs" icon="_0x4">
+               <resource_input id="_0x37e11" name="Blink" icon="_0x36"/>
+            </inputs>
+            <outputs id="_0x38124" name="Outputs" icon="_0x14">
+               <resource_output id="_0x38012" name="Light" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x38425" name="Settings" icon="_0xd">
+               <resource_timer id="_0x38210" name="On for" icon="_0x43" hour="0" minute="0" second="1" millisecond="0"/>
+               <resource_timer id="_0x38310" name="Off for" icon="_0x43" hour="0" minute="0" second="1" millisecond="0"/>
+            </settings>
+            <internalsettings id="_0x38529" name="Internal" icon="_0x13"/>
+            <programs id="_0x3a526" name="Programs" icon="_0x19">
+               <program_simple id="_0x3911e" name="Begin" icon="_0x7">
+                  <events id="_0x38864" name="Events" icon="_0xb">
+                     <event id="_0x386c8" name="%P -&gt; ON" icon="_0xc" link1="_0x37e11" method="_0xa"/>
+                     <event_power id="_0x387c8" name="At start" icon="_0xc"/>
+                  </events>
+                  <actions id="_0x39066" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x38f1f" name="If" icon="_0x7">
+                        <conditions id="_0x38a65" name="Conditions" icon="_0x16">
+                           <condition id="_0x389c9" name="%P = ON" icon="_0x1a" link1="_0x37e11" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x38d66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x38bca" name="%P = ON" icon="_0x9" link1="_0x38012" method="_0xa"/>
+                           <action id="_0x38cca" name="Start %P from the beginning" icon="_0x9" link1="_0x38210" method="_0xbe"/>
+                        </actions>
+                        <actions id="_0x38e66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x3971e" name="Off" icon="_0x7">
+                  <events id="_0x39364" name="Events" icon="_0xb">
+                     <event id="_0x392c8" name="%P -&gt; 0" icon="_0xc" link1="_0x38210" method="_0xa"/>
+                  </events>
+                  <actions id="_0x39666" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x394ca" name="%P = OFF" icon="_0x9" link1="_0x38012" method="_0x14"/>
+                     <action id="_0x395ca" name="Start %P from the beginning" icon="_0x9" link1="_0x38310" method="_0xbe"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x39d1e" name="On again" icon="_0x7">
+                  <events id="_0x39964" name="Events" icon="_0xb">
+                     <event id="_0x398c8" name="%P -&gt; 0" icon="_0xc" link1="_0x38310" method="_0xa"/>
+                  </events>
+                  <actions id="_0x39c66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x39aca" name="%P = ON" icon="_0x9" link1="_0x38012" method="_0xa"/>
+                     <action id="_0x39bca" name="Start %P from the beginning" icon="_0x9" link1="_0x38210" method="_0xbe"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x3a41e" name="Stop" icon="_0x7">
+                  <events id="_0x39f64" name="Events" icon="_0xb">
+                     <event id="_0x39ec8" name="%P -&gt; OFF" icon="_0xc" link1="_0x37e11" method="_0x14"/>
+                  </events>
+                  <actions id="_0x3a366" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x3a0ca" name="Stop %P" icon="_0x9" link1="_0x38210" method="_0xdc"/>
+                     <action id="_0x3a1ca" name="Stop %P" icon="_0x9" link1="_0x38310" method="_0xdc"/>
+                     <action id="_0x3a2ca" name="%P = OFF" icon="_0x9" link1="_0x38012" method="_0x14"/>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x3fe28" name="Gather signals" master_version="1.0" master_name="Gather signals" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Tells whether at least one of the inputs is ON, whether none is, and whether a certain number is. For example for windows and doors.">
+            <inputs id="_0x3ad23" name="Inputs" icon="_0x4">
+               <resource_input id="_0x3a711" name="Input 1" icon="_0x36"/>
+               <resource_input id="_0x3a811" name="Input 2" icon="_0x36"/>
+               <resource_input id="_0x3a911" name="Input 3" icon="_0x36"/>
+               <resource_input id="_0x3aa11" name="Input 4" icon="_0x36"/>
+               <resource_input id="_0x3ab11" name="Input 5" icon="_0x36"/>
+               <resource_input id="_0x3ac11" name="Input 6" icon="_0x36"/>
+            </inputs>
+            <outputs id="_0x3b124" name="Outputs" icon="_0x14">
+               <resource_output id="_0x3ae12" name="At least one" icon="_0x39"/>
+               <resource_output id="_0x3af12" name="None" icon="_0x39"/>
+               <resource_output id="_0x3b012" name="The number is reached" icon="_0x39"/>
+            </outputs>
+            <settings id="_0x3b325" name="Settings" icon="_0xd">
+               <resource_integer id="_0x3b20b" name="Number" inivalue="2"/>
+            </settings>
+            <internalsettings id="_0x3b529" name="Internal" icon="_0x13">
+               <resource_integer id="_0x3b40b" name="So many are ON"/>
+            </internalsettings>
+            <programs id="_0x3fd26" name="Programs" icon="_0x19">
+               <program_simple id="_0x3fc1e" name="Count" icon="_0x7">
+                  <events id="_0x3be64" name="Events" icon="_0xb">
+                     <event id="_0x3b6c8" name="%P changes" icon="_0xc" link1="_0x3a711" method="_0x96"/>
+                     <event id="_0x3b7c8" name="%P changes" icon="_0xc" link1="_0x3a811" method="_0x96"/>
+                     <event id="_0x3b8c8" name="%P changes" icon="_0xc" link1="_0x3a911" method="_0x96"/>
+                     <event id="_0x3b9c8" name="%P changes" icon="_0xc" link1="_0x3aa11" method="_0x96"/>
+                     <event id="_0x3bac8" name="%P changes" icon="_0xc" link1="_0x3ab11" method="_0x96"/>
+                     <event id="_0x3bbc8" name="%P changes" icon="_0xc" link1="_0x3ac11" method="_0x96"/>
+                     <event id="_0x3bcc8" name="%P changes" icon="_0xc" link1="_0x3b20b" method="_0x96"/>
+                     <event_power id="_0x3bdc8" name="At start" icon="_0xc"/>
+                  </events>
+                  <actions id="_0x3fb66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x3bfca" name="%P = 0" icon="_0x9" link1="_0x3b40b" method="_0xa"/>
+                     <program_sub id="_0x3c61f" name="If" icon="_0x7">
+                        <conditions id="_0x3c165" name="Conditions" icon="_0x16">
+                           <condition id="_0x3c0c9" name="%P = ON" icon="_0x1a" link1="_0x3a711" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x3c466" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3c3ca" name="Add %S to %P" icon="_0x9" link1="_0x3b40b" link2="_0x3c20b" method="_0x5a">
+                              <resource_integer id="_0x3c20b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                        <actions id="_0x3c566" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3cd1f" name="If" icon="_0x7">
+                        <conditions id="_0x3c865" name="Conditions" icon="_0x16">
+                           <condition id="_0x3c7c9" name="%P = ON" icon="_0x1a" link1="_0x3a811" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x3cb66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3caca" name="Add %S to %P" icon="_0x9" link1="_0x3b40b" link2="_0x3c90b" method="_0x5a">
+                              <resource_integer id="_0x3c90b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                        <actions id="_0x3cc66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3d41f" name="If" icon="_0x7">
+                        <conditions id="_0x3cf65" name="Conditions" icon="_0x16">
+                           <condition id="_0x3cec9" name="%P = ON" icon="_0x1a" link1="_0x3a911" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x3d266" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3d1ca" name="Add %S to %P" icon="_0x9" link1="_0x3b40b" link2="_0x3d00b" method="_0x5a">
+                              <resource_integer id="_0x3d00b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                        <actions id="_0x3d366" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3db1f" name="If" icon="_0x7">
+                        <conditions id="_0x3d665" name="Conditions" icon="_0x16">
+                           <condition id="_0x3d5c9" name="%P = ON" icon="_0x1a" link1="_0x3aa11" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x3d966" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3d8ca" name="Add %S to %P" icon="_0x9" link1="_0x3b40b" link2="_0x3d70b" method="_0x5a">
+                              <resource_integer id="_0x3d70b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                        <actions id="_0x3da66" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3e21f" name="If" icon="_0x7">
+                        <conditions id="_0x3dd65" name="Conditions" icon="_0x16">
+                           <condition id="_0x3dcc9" name="%P = ON" icon="_0x1a" link1="_0x3ab11" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x3e066" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3dfca" name="Add %S to %P" icon="_0x9" link1="_0x3b40b" link2="_0x3de0b" method="_0x5a">
+                              <resource_integer id="_0x3de0b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                        <actions id="_0x3e166" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3e91f" name="If" icon="_0x7">
+                        <conditions id="_0x3e465" name="Conditions" icon="_0x16">
+                           <condition id="_0x3e3c9" name="%P = ON" icon="_0x1a" link1="_0x3ac11" method="_0xa"/>
+                        </conditions>
+                        <actions id="_0x3e766" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3e6ca" name="Add %S to %P" icon="_0x9" link1="_0x3b40b" link2="_0x3e50b" method="_0x5a">
+                              <resource_integer id="_0x3e50b" name="1" inivalue="1"/>
+                           </action>
+                        </actions>
+                        <actions id="_0x3e866" name="Otherwise" icon="_0x8"/>
+                     </program_sub>
+                     <program_sub id="_0x3f31f" name="If" icon="_0x7">
+                        <conditions id="_0x3ec65" name="Conditions" icon="_0x16">
+                           <condition id="_0x3ebc9" name="%P &gt; %S" icon="_0x1a" link1="_0x3b40b" link2="_0x3ea0b" method="_0x32">
+                              <resource_integer id="_0x3ea0b" name="0"/>
+                           </condition>
+                        </conditions>
+                        <actions id="_0x3ef66" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3edca" name="%P = OFF" icon="_0x9" link1="_0x3af12" method="_0x14"/>
+                           <action id="_0x3eeca" name="%P = ON" icon="_0x9" link1="_0x3ae12" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x3f266" name="Otherwise" icon="_0x8">
+                           <action id="_0x3f0ca" name="%P = OFF" icon="_0x9" link1="_0x3ae12" method="_0x14"/>
+                           <action id="_0x3f1ca" name="%P = ON" icon="_0x9" link1="_0x3af12" method="_0xa"/>
+                        </actions>
+                     </program_sub>
+                     <program_sub id="_0x3fa1f" name="If" icon="_0x7">
+                        <conditions id="_0x3f565" name="Conditions" icon="_0x16">
+                           <condition id="_0x3f4c9" name="%P &gt;= %S" icon="_0x1a" link1="_0x3b40b" link2="_0x3b20b" method="_0x46"/>
+                        </conditions>
+                        <actions id="_0x3f766" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x3f6ca" name="%P = ON" icon="_0x9" link1="_0x3b012" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x3f966" name="Otherwise" icon="_0x8">
+                           <action id="_0x3f8ca" name="%P = OFF" icon="_0x9" link1="_0x3b012" method="_0x14"/>
+                        </actions>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <functionblock id="_0x42028" name="Counter" master_version="1.0" master_name="Counter" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="Counts how often the input has gone ON, and tells when a number is reached.">
+            <inputs id="_0x40123" name="Inputs" icon="_0x4">
+               <resource_input id="_0x3ff11" name="Count" icon="_0x36"/>
+               <resource_input id="_0x40011" name="Reset" icon="_0x36"/>
+            </inputs>
+            <outputs id="_0x40424" name="Outputs" icon="_0x14">
+               <resource_output id="_0x40212" name="Reached" icon="_0x39"/>
+               <resource_counter id="_0x4030c" name="Number" backup="yes"/>
+            </outputs>
+            <settings id="_0x40625" name="Settings" icon="_0xd">
+               <resource_integer id="_0x4050b" name="Tell at" inivalue="10"/>
+            </settings>
+            <internalsettings id="_0x40729" name="Internal" icon="_0x13"/>
+            <programs id="_0x41f26" name="Programs" icon="_0x19">
+               <program_simple id="_0x40c1e" name="Count" icon="_0x7">
+                  <events id="_0x40964" name="Events" icon="_0xb">
+                     <event id="_0x408c8" name="%P -&gt; ON" icon="_0xc" link1="_0x3ff11" method="_0xa"/>
+                  </events>
+                  <actions id="_0x40b66" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x40aca" name="%P + 1" icon="_0x9" link1="_0x4030c" method="_0x54"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x4111e" name="Reset" icon="_0x7">
+                  <events id="_0x40e64" name="Events" icon="_0xb">
+                     <event id="_0x40dc8" name="%P -&gt; ON" icon="_0xc" link1="_0x40011" method="_0xa"/>
+                  </events>
+                  <actions id="_0x41066" name="Actions" icon="_0x8" type="_0x2">
+                     <action id="_0x40fca" name="%P = 0" icon="_0x9" link1="_0x4030c" method="_0xa"/>
+                  </actions>
+               </program_simple>
+               <program_simple id="_0x41e1e" name="Is it reached?" icon="_0x7">
+                  <events id="_0x41564" name="Events" icon="_0xb">
+                     <event id="_0x412c8" name="%P changes" icon="_0xc" link1="_0x4030c" method="_0x96"/>
+                     <event id="_0x413c8" name="%P changes" icon="_0xc" link1="_0x4050b" method="_0x96"/>
+                     <event_power id="_0x414c8" name="At start" icon="_0xc"/>
+                  </events>
+                  <actions id="_0x41d66" name="Actions" icon="_0x8" type="_0x2">
+                     <program_sub id="_0x41c1f" name="If" icon="_0x7">
+                        <conditions id="_0x41765" name="Conditions" icon="_0x16">
+                           <condition id="_0x416c9" name="%P &gt;= %S" icon="_0x1a" link1="_0x4030c" link2="_0x4050b" method="_0x46"/>
+                        </conditions>
+                        <actions id="_0x41966" name="Then" icon="_0x8" type="_0x1">
+                           <action id="_0x418ca" name="%P = ON" icon="_0x9" link1="_0x40212" method="_0xa"/>
+                        </actions>
+                        <actions id="_0x41b66" name="Otherwise" icon="_0x8">
+                           <action id="_0x41aca" name="%P = OFF" icon="_0x9" link1="_0x40212" method="_0x14"/>
+                        </actions>
+                     </program_sub>
+                  </actions>
+               </program_simple>
+            </programs>
+         </functionblock>
+         <product_dataline id="_0x42253" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Door">
+            <dataline_input id="_0x4215a" name="Button" address_dataline="_0x1">
+               <link_from_resource id="_0x4232d" name="Følg Link" icon="_0x47" link="_0x4242c"/>
             </dataline_input>
          </product_dataline>
-         <product_dataline id="_0x1be53" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Ceiling">
-            <dataline_output id="_0x1bc5b" name="Output" backup="yes" address_dataline="_0x1">
-               <link_to_resource id="_0x1c02c" name="Følg Link" icon="_0x4a" link="_0x1bf2d"/>
+         <product_dataline id="_0x42753" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Ceiling">
+            <dataline_output id="_0x4255b" name="Output" backup="yes" address_dataline="_0x1">
+               <link_to_resource id="_0x4292c" name="Følg Link" icon="_0x4a" link="_0x4282d"/>
             </dataline_output>
-            <scenes id="_0x1bd49" name="Scenes" scene_resource="_0x1bc5b"/>
+            <scenes id="_0x42649" name="Scenes" scene_resource="_0x4255b"/>
          </product_dataline>
-         <product_dataline id="_0x1c253" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Stairs">
-            <dataline_input id="_0x1c15a" name="Button" address_dataline="_0x2">
-               <link_from_resource id="_0x1c32d" name="Følg Link" icon="_0x47" link="_0x1c42c"/>
+         <product_dataline id="_0x42b53" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Stairs">
+            <dataline_input id="_0x42a5a" name="Button" address_dataline="_0x2">
+               <link_from_resource id="_0x42c2d" name="Følg Link" icon="_0x47" link="_0x42d2c"/>
             </dataline_input>
          </product_dataline>
-         <product_dataline id="_0x1c753" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Stairs">
-            <dataline_output id="_0x1c55b" name="Output" backup="yes" address_dataline="_0x2">
-               <link_to_resource id="_0x1c92c" name="Følg Link" icon="_0x4a" link="_0x1c82d"/>
+         <product_dataline id="_0x43053" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Stairs">
+            <dataline_output id="_0x42e5b" name="Output" backup="yes" address_dataline="_0x2">
+               <link_to_resource id="_0x4322c" name="Følg Link" icon="_0x4a" link="_0x4312d"/>
             </dataline_output>
-            <scenes id="_0x1c649" name="Scenes" scene_resource="_0x1c55b"/>
+            <scenes id="_0x42f49" name="Scenes" scene_resource="_0x42e5b"/>
          </product_dataline>
-         <product_dataline id="_0x1cb53" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Motion">
-            <dataline_input id="_0x1ca5a" name="Button" address_dataline="_0x3">
-               <link_from_resource id="_0x1cc2d" name="Følg Link" icon="_0x47" link="_0x1cd2c"/>
+         <product_dataline id="_0x43453" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Motion">
+            <dataline_input id="_0x4335a" name="Button" address_dataline="_0x3">
+               <link_from_resource id="_0x4352d" name="Følg Link" icon="_0x47" link="_0x4362c"/>
             </dataline_input>
          </product_dataline>
-         <product_dataline id="_0x1d053" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Wall">
-            <dataline_output id="_0x1ce5b" name="Output" backup="yes" address_dataline="_0x3">
-               <link_to_resource id="_0x1d22c" name="Følg Link" icon="_0x4a" link="_0x1d12d"/>
+         <product_dataline id="_0x43953" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Wall">
+            <dataline_output id="_0x4375b" name="Output" backup="yes" address_dataline="_0x3">
+               <link_to_resource id="_0x43b2c" name="Følg Link" icon="_0x4a" link="_0x43a2d"/>
             </dataline_output>
-            <scenes id="_0x1cf49" name="Scenes" scene_resource="_0x1ce5b"/>
+            <scenes id="_0x43849" name="Scenes" scene_resource="_0x4375b"/>
          </product_dataline>
       </group>
       <group id="_0x332" name="Bath æøå" icon="_0x15" note="Bath æøå">
-         <functionblock id="_0x13928" name="Dimming" master_version="1.0" master_name="Dimming" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xe" note="A short press switches on and off, holding dims until you let go. The next hold goes the other way. Connect On and Off to the dimmer, each with its level, and the light level of the dimmer to Light level.">
+         <functionblock id="_0x13928" name="Dimming" master_version="1.0" master_name="Dimming" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="A short press switches on and off, holding dims until you let go. The next hold goes the other way. Connect On and Off to the dimmer, each with its level, and the light level of the dimmer to Light level.">
             <inputs id="_0xd523" name="Inputs" icon="_0x4">
                <resource_input id="_0xcf11" name="Button" icon="_0x36" note="Short: on and off. Long: dim"/>
                <resource_input id="_0xd011" name="On" icon="_0x36"/>
@@ -757,15 +1747,15 @@
                <resource_input id="_0xd211" name="Up" icon="_0x36" note="Dims up as long as it is ON"/>
                <resource_input id="_0xd311" name="Down" icon="_0x36" note="Dims down as long as it is ON"/>
                <resource_light_level id="_0xd413" name="Light level" note="From the dimmer">
-                  <link_to_resource id="_0x1f32c" name="Følg Link" icon="_0x4a" link="_0x1f22d"/>
+                  <link_to_resource id="_0x45c2c" name="Følg Link" icon="_0x4a" link="_0x45b2d"/>
                </resource_light_level>
             </inputs>
             <outputs id="_0xd924" name="Outputs" icon="_0x14">
                <resource_scene id="_0xd64a" name="On" note="The level when it is switched on">
-                  <scene_link id="_0x1ee4b" name="Scenarie link" icon="_0x47" link="_0x1ef4c"/>
+                  <scene_link id="_0x4574b" name="Scenarie link" icon="_0x47" link="_0x4584c"/>
                </resource_scene>
                <resource_scene id="_0xd74a" name="Off" note="Level 0">
-                  <scene_link id="_0x1f04b" name="Scenarie link" icon="_0x47" link="_0x1f14c"/>
+                  <scene_link id="_0x4594b" name="Scenarie link" icon="_0x47" link="_0x45a4c"/>
                </resource_scene>
                <resource_output id="_0xd812" name="The light is on" icon="_0x39"/>
             </outputs>
@@ -915,10 +1905,10 @@
                </program_simple>
             </programs>
          </functionblock>
-         <functionblock id="_0x19628" name="Light with fan" master_version="1.0" master_name="Light with fan" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xe" note="For bathrooms and toilets: the fan starts when the light has been on for a while, and runs on after it goes off. A short visit does not start it.">
+         <functionblock id="_0x19628" name="Light with fan" master_version="1.0" master_name="Light with fan" master_programmer="IHCore" master_date_year="2026" master_date_month="12" master_date_day="30" icon="_0xf" note="For bathrooms and toilets: the fan starts when the light has been on for a while, and runs on after it goes off. A short visit does not start it.">
             <inputs id="_0x13e23" name="Inputs" icon="_0x4">
                <resource_input id="_0x13a11" name="Light button" icon="_0x36">
-                  <link_to_resource id="_0x1d62c" name="Følg Link" icon="_0x4a" link="_0x1d52d"/>
+                  <link_to_resource id="_0x43f2c" name="Følg Link" icon="_0x4a" link="_0x43e2d"/>
                </resource_input>
                <resource_input id="_0x13b11" name="Fan button" icon="_0x36" note="Switches the fan on and off. Without light it stops by itself"/>
                <resource_input id="_0x13c11" name="Light on" icon="_0x36" note="For example from a block with motion"/>
@@ -926,10 +1916,10 @@
             </inputs>
             <outputs id="_0x14124" name="Outputs" icon="_0x14">
                <resource_output id="_0x13f12" name="Light" icon="_0x39">
-                  <link_from_resource id="_0x1da2d" name="Følg Link" icon="_0x47" link="_0x1db2c"/>
+                  <link_from_resource id="_0x4432d" name="Følg Link" icon="_0x47" link="_0x4442c"/>
                </resource_output>
                <resource_output id="_0x14012" name="Fan" icon="_0x39">
-                  <link_from_resource id="_0x1df2d" name="Følg Link" icon="_0x47" link="_0x1e02c"/>
+                  <link_from_resource id="_0x4482d" name="Følg Link" icon="_0x47" link="_0x4492c"/>
                </resource_output>
             </outputs>
             <settings id="_0x14425" name="Settings" icon="_0xd">
@@ -1061,41 +2051,41 @@
                </program_simple>
             </programs>
          </functionblock>
-         <product_dataline id="_0x1d453" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Door">
-            <dataline_input id="_0x1d35a" name="Button" address_dataline="_0x4">
-               <link_from_resource id="_0x1d52d" name="Følg Link" icon="_0x47" link="_0x1d62c"/>
+         <product_dataline id="_0x43d53" product_identifier="_0x104" name="Mini module, 1 button" locked="yes" enduser_report="yes" icon="_0x85" position="Door">
+            <dataline_input id="_0x43c5a" name="Button" address_dataline="_0x4">
+               <link_from_resource id="_0x43e2d" name="Følg Link" icon="_0x47" link="_0x43f2c"/>
             </dataline_input>
          </product_dataline>
-         <product_dataline id="_0x1d953" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Ceiling">
-            <dataline_output id="_0x1d75b" name="Output" backup="yes" address_dataline="_0x4">
-               <link_to_resource id="_0x1db2c" name="Følg Link" icon="_0x4a" link="_0x1da2d"/>
+         <product_dataline id="_0x44253" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Ceiling">
+            <dataline_output id="_0x4405b" name="Output" backup="yes" address_dataline="_0x4">
+               <link_to_resource id="_0x4442c" name="Følg Link" icon="_0x4a" link="_0x4432d"/>
             </dataline_output>
-            <scenes id="_0x1d849" name="Scenes" scene_resource="_0x1d75b"/>
+            <scenes id="_0x44149" name="Scenes" scene_resource="_0x4405b"/>
          </product_dataline>
-         <product_dataline id="_0x1de53" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Fan">
-            <dataline_output id="_0x1dc5b" name="Output" backup="yes" address_dataline="_0x5">
-               <link_to_resource id="_0x1e02c" name="Følg Link" icon="_0x4a" link="_0x1df2d"/>
+         <product_dataline id="_0x44753" product_identifier="_0x2202" name="Lamp outlet" locked="yes" icon="_0x86" position="Fan">
+            <dataline_output id="_0x4455b" name="Output" backup="yes" address_dataline="_0x5">
+               <link_to_resource id="_0x4492c" name="Følg Link" icon="_0x4a" link="_0x4482d"/>
             </dataline_output>
-            <scenes id="_0x1dd49" name="Scenes" scene_resource="_0x1dc5b"/>
+            <scenes id="_0x44649" name="Scenes" scene_resource="_0x4455b"/>
          </product_dataline>
-         <product_airlink id="_0x1ed54" product_identifier="_0x4306" device_type="_0x080a" name="Wireless dimmer, universal" serialnumber="_0x6f0000000001" locked="yes" position="Mirror" icon="_0x86">
-            <airlink_dimmer_increase id="_0x1e15f" name="On / up" address_channel="_0x01"/>
-            <airlink_dimmer_decrease id="_0x1e260" name="Off / down" address_channel="_0x01"/>
-            <airlink_dimming id="_0x1e35d" name="Light level" address_channel="_0x01">
-               <link_from_resource id="_0x1f22d" name="Følg Link" icon="_0x47" link="_0x1f32c"/>
+         <product_airlink id="_0x45654" product_identifier="_0x4306" device_type="_0x080a" name="Wireless dimmer, universal" serialnumber="_0x6f0000000001" locked="yes" position="Mirror" icon="_0x86">
+            <airlink_dimmer_increase id="_0x44a5f" name="On / up" address_channel="_0x01"/>
+            <airlink_dimmer_decrease id="_0x44b60" name="Off / down" address_channel="_0x01"/>
+            <airlink_dimming id="_0x44c5d" name="Light level" address_channel="_0x01">
+               <link_from_resource id="_0x45b2d" name="Følg Link" icon="_0x47" link="_0x45c2c"/>
             </airlink_dimming>
-            <light_indication id="_0x1e41d" name="The light is on"/>
-            <scenes id="_0x1e549" name="Scenes and dimming" scene_resource="_0x1e35d">
-               <scene_dimmer id="_0x1ef4c" name="Scenarie link" dimming_value="80" link="_0x1ee4b"/>
-               <scene_dimmer id="_0x1f14c" name="Scenarie link" link="_0x1f04b"/>
+            <light_indication id="_0x44d1d" name="The light is on"/>
+            <scenes id="_0x44e49" name="Scenes and dimming" scene_resource="_0x44c5d">
+               <scene_dimmer id="_0x4584c" name="Scenarie link" dimming_value="80" link="_0x4574b"/>
+               <scene_dimmer id="_0x45a4c" name="Scenarie link" link="_0x4594b"/>
             </scenes>
-            <dimmer_settings id="_0x1e66e">
-               <dimmer_setting_minimum_value id="_0x1e771" value="22" maximum="100"/>
-               <dimmer_setting_maximum_value id="_0x1e872" value="100" maximum="100"/>
-               <dimmer_setting_fade_rate_up id="_0x1e96f" value="700" minimum="200" maximum="60000"/>
-               <dimmer_setting_fade_rate_down id="_0x1ea70" value="700" minimum="200" maximum="60000"/>
-               <dimmer_setting_dimming_rate id="_0x1eb73" value="5000" minimum="2000" maximum="10000"/>
-               <dimmer_setting_load_mode id="_0x1ec74"/>
+            <dimmer_settings id="_0x44f6e">
+               <dimmer_setting_minimum_value id="_0x45071" value="22" maximum="100"/>
+               <dimmer_setting_maximum_value id="_0x45172" value="100" maximum="100"/>
+               <dimmer_setting_fade_rate_up id="_0x4526f" value="700" minimum="200" maximum="60000"/>
+               <dimmer_setting_fade_rate_down id="_0x45370" value="700" minimum="200" maximum="60000"/>
+               <dimmer_setting_dimming_rate id="_0x45473" value="5000" minimum="2000" maximum="10000"/>
+               <dimmer_setting_load_mode id="_0x45574"/>
             </dimmer_settings>
          </product_airlink>
       </group>

@@ -1,8 +1,8 @@
 # The project editor
 
 The page Project shows the whole IHC project and changes it, in the browser, on a computer or a
-phone. IHC Visual and a Windows PC are not needed for that. New in version 0.9.0. What it cannot
-do yet is [below](#not-yet).
+phone. IHC Visual and a Windows PC are not needed for that. New in version 0.9.0; the inside of
+function blocks since 0.10.0. What it cannot do yet is [below](#not-yet).
 
 ## For the user
 
@@ -26,13 +26,33 @@ links, scenes and Philips Hue connections go with it.
 | Part | What is in it |
 |---|---|
 | Products | wired, wireless, LED dimmer and sensors |
-| IHCore | our own function blocks: on and off, timed light, light with motion, dimming, light with fan, short and long press |
+| IHCore | our own function blocks: on and off, timed light, light with motion, dimming, light with fan, short and long press, clock timer, calendar, blind or awning, steps, delay, blinker, gather signals, counter; and an empty one to build your own |
 | Imported | function blocks from `.ifb` files. Choose files, or the whole folder FunctionBlocks of IHC Visual. They are kept on your controller |
 | From this project | the blocks you use already, as new and without links |
 
 The function blocks that come with IHC Visual belong to Schneider Electric, so they are not part of
 IHCore. If you have IHC Visual you can import yours. Our own blocks are written from scratch and
 have other programs, names and settings. *Dimming*, for example, is simpler than 1.2.04.
+
+**Inside a function block.** Double-click a block, or choose "Open the block" (F3). On the left are its
+inputs, outputs, settings and internal values, on the right its programs:
+
+| Part of a program | What it is |
+|---|---|
+| When | events. The program begins when one of them happens, or when the controller starts |
+| Do | actions, done in their order |
+| If … then … otherwise | actions that depend on conditions: all must be true, or at least one. Conditions can be in groups |
+| Depending on … | a choice by a value: an entry of a list, a number, a counter or a day of the week |
+
+- The + on a line adds something there. You choose what it is about, then what happens with it. Only what
+  fits is offered. Dragging a value onto a program does the same.
+- Select a line to change it. Select a value to see where it is used.
+- Internal values can be flags, timers, periods, counters, numbers, times, dates, days, levels and entries
+  of your own lists. The lists are under More → Lists of values. Outputs can also be scenes.
+- "Download as .ifb" saves a block for other projects and for IHC Visual. "Put in the library" keeps it on
+  your controller under Imported.
+- Blocks that their maker has locked can be seen but not changed. "Unlock" makes a block your own, as in
+  IHC Visual. If you only want to change a copy, duplicate the block first.
 
 **Philips Hue** devices are the last room on the left. Drag what a sensor or button measures onto the
 input of a function block, or a lamp onto an output. These connections work at once and are not part
@@ -57,7 +77,6 @@ that your change is about; everything else stays as IHC Visual wrote it.
 
 ## Not yet
 
-- The inside of function blocks: programs, own inputs and timers, and saving a block as `.ifb`.
 - A new, empty project, and the details of customer and installer.
 - Pairing a wireless product from the tree. Do that on the page IHC Wireless.
 - Lists to print, and trying a project out without real outputs.
@@ -70,6 +89,8 @@ IHC Visual is still needed for these.
 |---|---|
 | The document: reads the file, changes it, writes it back | [`internal/web/editor/vis.js`](../internal/web/editor/vis.js) |
 | The page | `project.js`, `project.css`, `texts.js` in the same folder |
+| The inside of a block | `program.js` for the page, `logic.js` for the document |
+| Events, conditions and actions of each type | `methods.js` for the page, [`internal/project/methods.go`](../internal/project/methods.go) for the check. A test compares the two |
 | Products and our own blocks | `products.js`, `blocks.js` |
 | The check before a project is stored | [`internal/project/check.go`](../internal/project/check.go) |
 | Saving and earlier versions | [`internal/app/project.go`](../internal/app/project.go) |
@@ -79,7 +100,8 @@ IHC Visual is still needed for these.
   are written anew. An unchanged project comes back identical.
 - The browser compresses the project, because the controller would need seconds for that.
 - What was already wrong in a project before a change is no reason to refuse the change.
-- Tests: `node --test internal/web/editor/vis.test.mjs` for the document, and Go tests that run every
-  own block in the logic (`internal/engine/blocks_test.go`). They use
+- Tests: `node --test internal/web/editor/*.test.mjs` for the document, and Go tests that run every
+  own block (`internal/engine/blocks_test.go`) and every event, condition and action
+  (`internal/engine/methods_test.go`) in the logic. The first use
   `internal/project/testdata/sample.xml`, made by `node internal/web/editor/sample.mjs`. Run that again
   after a change to a block or product.

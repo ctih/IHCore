@@ -3,6 +3,19 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.10.0
+
+- Function blocks can be opened and changed on the Project page: inputs, outputs, settings,
+  timers, flags, counters, times and scenes, and the programs with events, conditions and
+  actions. You choose from lists that only offer what fits.
+- Build your own function blocks from an empty one, with your own lists of values. Download a
+  block as `.ifb` for IHC Visual or another project, or put it in the library.
+- Blocks that their maker has locked can be seen, and unlocked if you want to change them.
+- Eight new function blocks: clock timer, calendar, blind or awning, steps, delay, blinker,
+  gather signals and counter.
+- The controller also checks the programs before a project is saved.
+- A right-click menu no longer closes by itself in a long list.
+
 ## 0.9.0
 
 - The Project page is now an editor for the whole IHC project, on a computer or a phone. Add

@@ -1,6 +1,7 @@
 package project
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"strconv"
@@ -46,6 +47,12 @@ func TestCheckRefuses(t *testing.T) {
 	radio := first(`(?s)<product_airlink .*</product_airlink>`)
 	last := first(`last_unique_id="[^"]*"`)
 	inputs := first(`(?s)<inputs .*?</inputs>`)
+	set := func(s, name, v string) string { // with another value of an attribute
+		return regexp.MustCompile(` `+name+`="[^"]*"`).ReplaceAllString(s, " "+name+`="`+v+`"`)
+	}
+	event, start := first(`<event [^>]*method="_0x14"`), first(`<action [^>]*method="_0xbe"`)
+	compared := first(`<condition [^>]*link2="[^>]*>`)
+	branch, light := first(`<case_action [^>]*>`), first(`<resource_output [^>]*>`)
 	for name, c := range map[string]struct{ code, old, new string }{
 		"not a project":        {BadFile, "<utcs_project version_major", "<other version_major"},
 		"cut off":              {BadFile, "</utcs_project>", ""},
@@ -71,6 +78,12 @@ func TestCheckRefuses(t *testing.T) {
 		"two on one output":    {DupAddress, first(`<dataline_output [^>]*address_dataline="_0x2"`), strings.Replace(first(`<dataline_output [^>]*address_dataline="_0x2"`), `"_0x2"`, `"_0x1"`, 1)},
 		"one wireless twice":   {DupAddress, radio, radio + again(radio)},
 		"a block without part": {BadBlock, inputs, ""},
+		"no such event":        {BadMethod, event, set(event, "method", "_0x15")},
+		"an action on another": {BadMethod, start, set(start, "link1", idOf(light))},
+		"an action on none":    {BadMethod, start, start[:strings.Index(start, " link1=")] + ` method="_0xbe"`},
+		"compared with none":   {BadMethod, compared, regexp.MustCompile(` link2="[^"]*"`).ReplaceAllString(compared, "")},
+		"compared with a lamp": {BadMethod, compared, set(compared, "link2", idOf(light))},
+		"a case of a lamp":     {BadMethod, branch, set(branch, "value", idOf(light))},
 	} {
 		if strings.Count(doc, c.old) == 0 || c.old == c.new {
 			t.Fatalf("%s: nothing to change", name)
@@ -130,6 +143,31 @@ func TestTypesOfTheEditor(t *testing.T) {
 	}
 	if n != len(idTypes) {
 		t.Errorf("%d types in the editor, %d here", n, len(idTypes))
+	}
+}
+
+// The editor offers the events, conditions and actions that are known here, no others.
+func TestMethodsOfTheEditor(t *testing.T) {
+	b, err := os.ReadFile("../web/editor/methods.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, l := range methodTable {
+		if want := fmt.Sprintf("\n  %s: ['%s', '%s', '%s'],", l.class, l.events, l.conditions, l.actions); !strings.Contains(strings.ReplaceAll(s, "\r", ""), want) {
+			t.Errorf("not in the editor: %s", want)
+		}
+	}
+	for tag, class := range methodClass {
+		if !strings.Contains(s, tag+": '"+class+"'") {
+			t.Errorf("%s is not %s in the editor", tag, class)
+		}
+	}
+	if !strings.Contains(s, "CASES = ['"+strings.Join(caseTypes, "', '")+"']") {
+		t.Error("other types for a case")
+	}
+	if n := len(regexp.MustCompile(`(?m)^  \w+: \['`).FindAllString(s, -1)); n != len(methodTable) {
+		t.Errorf("%d lines in the editor, %d here", n, len(methodTable))
 	}
 }
 

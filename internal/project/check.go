@@ -53,6 +53,8 @@ const (
 	BadAddress = "address"  // an address that does not exist
 	DupAddress = "address2" // two outputs, or two wireless products, with one address
 	BadBlock   = "block"    // a function block without one of its parts
+	BadMethod  = "method"   // an event, condition or action that its resource does not have
+	BadValue   = "value"    // a value that is not in its list of values
 )
 
 // maxProblems is where the check stops: what comes after that is of no use to anyone.
@@ -626,6 +628,7 @@ func (c *checker) links() {
 				c.add(code, e, d.name)
 			}
 		}
+		c.program(e)
 		other := partner[e.tag]
 		if other == nil {
 			continue

@@ -5,8 +5,6 @@ About **2** controllers run IHCore, on average over the last 4 days.
 | Version | Controllers |
 |---|---|
 | 0.7.0 | 1 |
-| 0.6.5 | 1 |
-| 0.6.2 | 1 |
 
 
 # Installations

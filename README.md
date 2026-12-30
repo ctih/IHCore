@@ -1,6 +1,6 @@
 # Active controllers
 
-About **3** controllers run IHCore, on average over the last 3 days.
+About **2** controllers run IHCore, on average over the last 4 days.
 
 | Version | Controllers |
 |---|---|
@@ -13,5 +13,5 @@ About **3** controllers run IHCore, on average over the last 3 days.
 
 **3** in all, 3 of them in the last 7 days.
 
-Written by a daily job, last on 29 December 2026. How it is counted, and what is not:
+Written by a daily job, last on 30 December 2026. How it is counted, and what is not:
 [docs/active.md](../main/docs/active.md).

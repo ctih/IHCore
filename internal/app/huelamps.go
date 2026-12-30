@@ -45,6 +45,11 @@ const (
 // holdAfter is how long a button is down before it dims.
 const holdAfter = 400 * time.Millisecond
 
+// levelSlack: a dimmer block takes a level that changes by itself for a change by hand, and
+// then keeps the light on for longer. So a lamp of a room that lags behind, or a rounding,
+// must not reach it.
+const levelSlack = 5
+
 // hueWire is what is connected in the engine. Only the loop uses it.
 type hueWire struct {
 	cut    []func() // takes the listeners away again
@@ -52,6 +57,8 @@ type hueWire struct {
 	levels map[int]int       // lampBlock: id of the level input, by connection
 	soon   map[int]*bool     // lampBlock: a direction to dim in after this run of the logic, by connection
 	dims   map[int]time.Time // lampBlock: it has been dimming since then, by connection
+	quiet  map[int]bool      // lampBlock: the block does not know the lamp yet since the start, by connection
+	exact  map[int]bool      // lampBlock: the next level counts even if it is almost the last one, by connection
 	taking int               // the resource that gets the state of a lamp right now; it is not sent back
 	taken  engine.Value
 }
@@ -68,7 +75,8 @@ func (a *App) wireLamps() {
 		for _, f := range w.cut {
 			f()
 		}
-		*w = hueWire{levels: map[int]int{}, soon: map[int]*bool{}, dims: map[int]time.Time{}}
+		first := w.levels == nil // since the program has started
+		*w = hueWire{levels: map[int]int{}, soon: map[int]*bool{}, dims: map[int]time.Time{}, quiet: map[int]bool{}, exact: map[int]bool{}}
 		if b == nil {
 			return
 		}
@@ -76,6 +84,7 @@ func (a *App) wireLamps() {
 			l := lamps[i]
 			l.Levels = maps.Clone(l.Levels)
 			w.lamps = append(w.lamps, &l)
+			w.quiet[l.ID] = first
 			a.wireLamp(b, &l)
 		}
 		a.takeLamps(b)
@@ -212,6 +221,7 @@ func (a *App) lampScene(b *hue.Bridge, l *hueLamp, scene int, v engine.Value) {
 		delete(w.soon, l.ID)
 		if _, dims := w.dims[l.ID]; up == nil || dims { // some blocks end dimming with a start and a stop too
 			delete(w.dims, l.ID)
+			w.exact[l.ID] = true
 			b.StopDim(l.Lamp)
 			return
 		}
@@ -330,7 +340,15 @@ func (a *App) takeLamps(b *hue.Bridge) {
 		delete(state, id)
 		w.taking, w.taken = id, v
 		if l.Mode == lampBlock {
-			eng.Request(id, v)
+			old, quiet, exact := eng.Get(id).Value(), w.quiet[l.ID], w.exact[l.ID]
+			delete(w.quiet, l.ID)
+			delete(w.exact, l.ID)
+			switch {
+			case quiet: // like the last level of an IHC dimmer after a restart
+				eng.TakeBack(id, v)
+			case exact || v == 0 || old == 0 || max(v-old, old-v) > levelSlack:
+				eng.Request(id, v)
+			}
 		} else {
 			eng.TakeBack(id, v)
 		}

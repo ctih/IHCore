@@ -114,6 +114,9 @@ A lamp followed an IHC output within about 0.1 seconds, and an output followed t
   the lamp has reached by then. The bridge's own commands for this left it with a wrong level.
 - A dimmer block gets the level when the dimming has ended, as from an IHC dimmer. Blocks
   switch by hand with a start and a stop of dimming at once; that counts as a short press.
+- These blocks take a level that changes later for a change by hand, and then keep the light on
+  for longer. So they are not told differences of up to 5 %, such as a lamp of a room that
+  lags behind, and after a restart they learn the level without running their programs.
 - The bridge is found by multicast DNS in the local network, not over the internet.
 - The connection is encrypted. The certificate that the bridge shows when it is paired is
   remembered, and another one is refused afterwards.

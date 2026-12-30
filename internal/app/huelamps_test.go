@@ -27,7 +27,8 @@ const lampHouse = `<utcs_project id1="_0x1" id2="_0x2"><groups><group id="_0x3" 
  <functionblock id="_0x50" name="Dimmer"><inputs>
   <resource_input id="_0x51" name="High"/><resource_input id="_0x52" name="Off"/><resource_input id="_0x53" name="Up"/>
   <resource_light_level id="_0x54" name="Lys niveau"/></inputs>
-  <outputs><resource_scene id="_0x55" name="Højt niveau"/><resource_scene id="_0x56" name="Lavt niveau"/><resource_scene id="_0x57" name="Sluk"/></outputs></functionblock>
+  <outputs><resource_scene id="_0x55" name="Højt niveau"/><resource_scene id="_0x56" name="Lavt niveau"/><resource_scene id="_0x57" name="Sluk"/><resource_output id="_0x58" name="By hand"/></outputs>
+  <programs><program_simple><events><event id="_0x61" link1="_0x54" method="_0x96"/></events><actions><action id="_0x62" link1="_0x58" method="_0xa"/></actions></program_simple></programs></functionblock>
 </group></groups></utcs_project>`
 
 func newLampRig(t *testing.T) *hueRig {
@@ -290,6 +291,17 @@ func TestLampBlock(t *testing.T) {
 		}
 	}
 	r.wait("app", func() bool { r.sim.Switch("la1", true, 33); return r.value(0x54) == 33 })
+	// a small difference is not a change by hand
+	time.Sleep(60 * time.Millisecond)
+	r.sim.Switch("la1", true, 36)
+	time.Sleep(60 * time.Millisecond)
+	if n := r.value(0x54); n != 33 {
+		t.Errorf("the block has %d after a small difference", n)
+	}
+	r.sim.Switch("la1", true, 50)
+	r.wait("change by hand", r.is(0x54, 50))
+	r.sim.Switch("la1", true, 33)
+	r.wait("change by hand", r.is(0x54, 33))
 
 	dir := r.a.storage
 	r.a.Stop()
@@ -298,11 +310,15 @@ func TestLampBlock(t *testing.T) {
 	r.start()
 	r.a.startHue()
 	r.wait("level after a restart", r.is(0x54, 33))
+	if r.value(0x58) != 0 {
+		t.Error("the block takes the restart for a change by hand")
+	}
 	if p := r.sim.Puts(); len(p) != 0 {
 		t.Errorf("the restart switched: %v", p)
 	}
 	r.set(0x56, engine.SceneRecall)
 	r.wait("stored level", r.lit("la1", true, math.Round(n)))
+	r.wait("program for the level", r.is(0x58, 1))
 }
 
 // What the logic wants while the bridge is away for long is not done later. The logic learns

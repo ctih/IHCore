@@ -2,7 +2,7 @@
 // on the left, its programs on the right. project.js opens it and has everything that the two
 // views share; what is changed in the document is in logic.js.
 
-import { doc, sel, inside, T, pick, F, act, say, ask, askText, choose, col, note, nameField, valueField, valueText, nameOf, place, select, item, openMenu1, svg, linkProps,
+import { doc, sel, inside, T, pick, F, act, say, ask, askText, choose, col, note, nameField, valueField, valueText, nameOf, place, select, item, openMenu1, svg, linkProps, linkSub,
   put, draw, isOpen, setOpen } from './project.js';
 import * as L from './logic.js';
 import { KINDS, methods } from './methods.js';
@@ -69,9 +69,8 @@ export function row(n, lv, exp, near, first, icon) {
   const holder = isPart(n) || ['events', 'actions', 'case_action'].includes(n.tag);
   let sub = '', right = '';
   if (L.isRes(n)) {
-    const l = doc.links(n);
-    sub = l.length ? (l[0].out ? '\u2192 ' : '\u2190 ') + esc(place(l[0].other)) + (l.length > 1 ? ` <b>+${l.length - 1}</b>` : '') : '';
-    if (n.tag !== 'resource_scene' && (!l.length || !/^(in|out)puts$/.test(n.up.tag))) right = `<span class="ad">${esc(value(n))}</span>`;
+    const l = linkSub(n); if (!exp) sub = l;
+    if (n.tag !== 'resource_scene' && (!l || !/^(in|out)puts$/.test(n.up.tag))) right = `<span class="ad">${esc(value(n))}</span>`;
   }
   if (n.tag === 'program_simple') sub = esc((doc.attr(n, 'note') || '').trim());
   if (free() && adds(n).length && n.tag !== 'program_simple') right += `<button class="pe-plus" tabindex="-1" data-plus="${n.id}" title="${escAttr(T('add'))}" aria-label="${escAttr(T('add'))}">${svg('add')}</button>`;
@@ -164,16 +163,18 @@ function lineFields(n) {
 }
 const unhtml = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
 
+// usedProps lists the places in the programs that have to do with a resource of a block.
+export const usedProps = n => `<div class="pe-col"><h4>${T('used_in')}</h4><ul class="pe-links">${L.used(doc, n).map(x => `<li><div><span>${label(x)}<small>${esc(nameOf(L.programOf(doc, x)))}</small></span><button class="sec" data-go-id="${x.id}">${T('goto')}</button></div></li>`).join('') || `<li class="pe-info">${T('not_used')}</li>`}</ul></div>`;
+
 export function props(n, head) {
   const about = (kind, title, ...c) => head(kind, title) + `<div class="pe-cols">${c.join('')}</div>`;
   if (isPart(n)) return about(T('part'), T(n.tag), col('', `<p class="pe-info">${T('about_' + n.tag)}</p>`), col('', buttons(n)));
   if (L.isRes(n)) {
-    const at = L.used(doc, n), tech = [];
+    const tech = [];
     if (n.tag === 'resource_enum') tech.push(F.pick('list', T('list'), doc.raw(n, 'typedef'), L.lists(doc).map(x => [x.id, doc.name(x) || T('unnamed')]), set(v => L.setList(doc, n, doc.get(v)))), `<div class="actions pe-adds"><button class="sec" data-act="lists">${T('edit_lists')}</button></div>`);
     if (n.tag !== 'resource_scene') tech.push(valueField(n, T(n.up.tag === 'settings' ? 'value' : 'start')));
     if (doc.def(n.tag, 'backup') && n.tag !== 'resource_timer' && n.tag !== 'resource_timertime') tech.push(F.check('backup', T('backup'), doc.attr(n, 'backup') === 'yes', v => put(n, { backup: v ? 'yes' : 'no' })));
-    return about(`${T(n.up.tag)} \u00b7 ${kindOf(n)}`, nameOf(n), col('', nameField(n), note(n)), col('', ...tech), doc.role(n) ? linkProps(n) : '',
-      `<div class="pe-col"><h4>${T('used_in')}</h4><ul class="pe-links">${at.map(x => `<li><div><span>${label(x)}<small>${esc(nameOf(L.programOf(doc, x)))}</small></span><button class="sec" data-go-id="${x.id}">${T('goto')}</button></div></li>`).join('') || `<li class="pe-info">${T('not_used')}</li>`}</ul></div>`);
+    return about(`${T(n.up.tag)} \u00b7 ${kindOf(n)}`, nameOf(n), col('', nameField(n), note(n)), col('', ...tech), doc.role(n) ? linkProps(n) : '', usedProps(n));
   }
   const title = plainLabel(n), p = L.programOf(doc, n);
   if (n.tag === 'program_simple') return about(T('program'), title, col('', nameField(n), note(n)), col('', `<p class="pe-info">${T('about_program')}</p>`));

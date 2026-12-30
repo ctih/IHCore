@@ -18,6 +18,16 @@ the right, and below them the properties of what is selected. On a phone one of 
 - **Properties**: names, notes, terminals, serial numbers, cables, start values, block settings and
   dimmer settings.
 
+**Links.** The arrow in front of an input or output unfolds its links, one line each. With "Show or hide
+all links" in the right-click menu that is done for a whole room, product or block. A double-click on such
+a line, or Enter, goes to the other end, and Del removes the link.
+
+**Large window.** Double-click a product, an input or an output, press Enter on it, or press the button with
+the two arrows in the properties: it opens in a window that fills the screen. For a product all its inputs
+and outputs are there with their links; for an input or output of a function block also where the programs
+use it. "Go to" shows the other end in the same window, and the arrow at the top left goes back. Esc closes
+the window. Renaming in the list is F2, or Rename in the menu.
+
 Undo and redo go back to the start of your work. Before something is deleted, the page tells which
 links, scenes and Philips Hue connections go with it.
 
@@ -34,8 +44,8 @@ The function blocks that come with IHC Visual belong to Schneider Electric, so t
 IHCore. If you have IHC Visual you can import yours. Our own blocks are written from scratch and
 have other programs, names and settings. *Dimming*, for example, is simpler than 1.2.04.
 
-**Inside a function block.** Double-click a block, or choose "Open the block" (F3). On the left are its
-inputs, outputs, settings and internal values, on the right its programs:
+**Inside a function block.** Double-click a block, or choose "Open the block" (Enter or F3). It fills the
+screen until you close it (Esc). On the left are its inputs, outputs, settings and internal values, on the right its programs:
 
 | Part of a program | What it is |
 |---|---|

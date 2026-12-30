@@ -14,7 +14,9 @@ export const S = {
   no_serial: ['Mangler serienummer', 'Has no serial number'], no_addr: ['Ikke tilsluttet', 'Not connected'],
   in_n: ['Indgang %n', 'Input %n'], out_n: ['Udgang %n', 'Output %n'], gone: ['findes ikke længere', 'no longer there'],
   // properties
-  pick_one: ['Vælg noget ovenfor for at se og ændre det. Højreklik giver flere muligheder.', 'Select something above to see and change it. Right-click for more.'],
+  pick_one: ['Vælg noget ovenfor for at se og ændre det. Dobbeltklik åbner det i et stort vindue, højreklik giver flere muligheder.', 'Select something above to see and change it. Double-click opens it in a large window, right-click gives more choices.'],
+  open: ['Åbn', 'Open'], open_win: ['Åbn i et stort vindue', 'Open in a large window'], ends: ['Indgange, udgange og deres links', 'Inputs, outputs and their links'],
+  link: ['Link', 'Link'], from: ['Fra', 'From'], to: ['Til', 'To'], ends_here: ['I projektet', 'In the project'], ends_there: ['Philips Hue', 'Philips Hue'], show_links: ['Vis eller skjul alle links', 'Show or hide all links'],
   actions: ['Handlinger', 'Actions'], room: ['Rum', 'Room'], block: ['Funktionsblok', 'Function block'], product: ['Produkt', 'Product'],
   input: ['Indgang', 'Input'], output: ['Udgang', 'Output'], scene: ['Scenarie', 'Scene'], setting: ['Værdi', 'Value'],
   name: ['Navn', 'Name'], note: ['Note', 'Note'], position: ['Placering', 'Place'], position_ph: ['f.eks. Ved døren', 'e.g. By the door'],

@@ -3,6 +3,18 @@
 What is new in each version. The points of a version are shown on the controller's web
 page when it is offered as an update, so write them for people who use a controller.
 
+## 0.10.1
+
+- Project page: every link has a line of its own. Unfold an input or output, among the products
+  or the function blocks, to see all it is linked to. "Show or hide all links" in the right-click
+  menu does it for a whole room, product or block.
+- Double-click, or press Enter, to open something in a window that fills the screen. A product
+  shows all its inputs and outputs with their links; "Go to" follows a link, and the arrow goes
+  back. A function block fills the screen too. Esc closes the window.
+- A double-click now works: before, it often did nothing, or hit another line because a long
+  list moved.
+- To rename something in the list, press F2 or choose Rename.
+
 ## 0.10.0
 
 - Function blocks can be opened and changed on the Project page: inputs, outputs, settings,

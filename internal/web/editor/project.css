@@ -21,7 +21,7 @@ body.pe-on #proj_io_msg:empty{display:none}
 .pe-pane:first-child{border-left:none}
 .pe-pane h3{margin:0;padding:7px 12px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;background:var(--panel2);border-bottom:1px solid var(--line)}
 .pe-tree{flex:1;overflow:auto;padding:5px 0 30px;overscroll-behavior:contain}
-.pe-row{display:flex;align-items:center;gap:7px;padding:3px 10px 3px calc(6px + (var(--lv) - 1)*18px);min-height:28px;cursor:default;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;white-space:nowrap;position:relative;content-visibility:auto;contain-intrinsic-size:auto 28px}
+.pe-row{display:flex;align-items:center;gap:7px;padding:3px 10px 3px calc(6px + (var(--lv) - 1)*18px);min-height:28px;cursor:default;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;white-space:nowrap;position:relative;content-visibility:auto;contain-intrinsic-height:22px} /* the height without the padding: if it is wrong, the list jumps with every click */
 .pe-row:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .pe-row[aria-selected=true]{background:color-mix(in srgb,var(--accent) 24%,transparent)}
 .pe-row:focus{outline:none}
@@ -31,6 +31,8 @@ body.pe-on #proj_io_msg:empty{display:none}
 .pe-row .nm{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:40px}
 .pe-row .nm:has(+.sub){flex:none;max-width:70%}
 .pe-row .sub{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.pe-row.lk{color:var(--muted);font-size:13px}
+.pe-row.lk:hover,.pe-row.lk[aria-selected=true]{color:var(--fg)}
 .pe-row .tw{width:16px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px}
 .pe-row[aria-expanded] .tw::before{content:"▸"}
 .pe-row[aria-expanded=true] .tw::before{transform:rotate(90deg)}
@@ -49,8 +51,13 @@ body.pe-on #proj_io_msg:empty{display:none}
 /* inside a function block */
 .pe-in{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 8%,transparent);flex-wrap:wrap}
 .pe-in[hidden]{display:none}
-.pe-in b{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pe-in button{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;flex:none}
+/* it is a window that fills the screen */
+.pe.in{position:fixed;inset:10px;height:auto;min-height:0;z-index:40;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
+.pe.in>.pe-in{order:-1}
+.pe-tt{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-tt small{color:var(--muted);margin-right:9px}
+.pe-in b,.pe.big .pe-ph b{font-size:16px}
 .pe-lock{display:inline-flex;align-items:center;gap:6px;color:var(--warn);font-size:13px}
 .pe.in .pe-lb{display:none}
 .pe.in .pe-main{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
@@ -86,8 +93,17 @@ body.pe-on #proj_io_msg:empty{display:none}
 /* properties */
 .pe-prop{flex:none;border-top:1px solid var(--line);max-height:min(44dvh,360px);min-height:46px;overflow:auto;padding:0 14px 12px;background:var(--panel)}
 .pe-ph{display:flex;align-items:center;gap:6px;position:sticky;top:0;background:var(--panel);padding:8px 0;z-index:1}
-.pe-ph span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pe-ph small{color:var(--muted);margin-right:9px}
+.pe-prop:focus{outline:none}
+/* the properties as a window that fills the screen */
+.pe.big>.pe-prop{display:block;position:fixed;inset:10px;max-height:none;z-index:46;border:1px solid var(--line);border-radius:12px;padding:0 20px 24px;font-size:15px;overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
+.pe.big .pe-ph{margin:0 -20px 16px;padding:10px 20px;border-bottom:1px solid var(--line)}
+.pe.big .pe-cols{gap:16px;max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+.pe.big .pe-col{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+.pe.big .pe-links button{padding:5px 12px;font-size:13px}
+.pe-h{margin:22px 0 10px;font-size:15px}
+.pe-ph+.pe-h{margin-top:0}
+.pe>.pe-say{position:fixed;z-index:47;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 40px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.pe>.pe-say:empty{display:none}
 .pe-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:4px 34px;max-width:1500px;align-items:start}
 .pe-col{min-width:0}
 .pe-col h4{margin:3px 0 7px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
@@ -140,7 +156,12 @@ body.pe-on #proj_io_msg:empty{display:none}
   .pe-say:empty{display:none}
   .pe-plus{width:40px;height:36px}
   .pe-in{padding:6px 8px;gap:7px}
-  .pe-in b{flex-basis:90px}
+  .pe-tt{flex-basis:90px}
+  .pe-in .pe-tt small{display:none}
+  .pe.in,.pe.big>.pe-prop{inset:0;border:none;border-radius:0}
+  .pe.big>.pe-prop{padding:0 14px 24px}
+  .pe.big .pe-ph{margin:0 -14px 12px;padding:8px 14px}
+  .pe.big .pe-ph small{display:block}
   .pe-in [data-act=newprogram] span{display:none}
   .pe[data-side=v] .pe-in [data-act=newprogram]{display:none}
   .pe-tabs{display:flex;border-bottom:1px solid var(--line)}
@@ -150,12 +171,12 @@ body.pe-on #proj_io_msg:empty{display:none}
   .pe-pane,.pe.lib .pe-pane{display:none;flex:1;border:none}
   .pe[data-side=p] [data-pane=p],.pe[data-side=b] [data-pane=b],.pe[data-side=l] [data-pane=l],.pe[data-side=v] [data-pane=v],.pe[data-side=g] [data-pane=g]{display:flex}
   .pe-pane h3{display:none}
-  .pe-row{min-height:40px}
+  .pe-row{contain-intrinsic-height:36px}
   .pe-row .tw{width:26px;height:36px;font-size:14px}
   .pe-part{padding-left:68px}
   .pe-prop{display:none;max-height:56dvh}
   .pe.sel .pe-prop{display:block}
-  .pe[data-side=l] .pe-prop{display:none}
+  .pe[data-side=l]:not(.big) .pe-prop{display:none}
   .pe-cols{grid-template-columns:minmax(0,1fr)}
   .pe-f input:not([type=checkbox]),.pe-f select,.pe-f textarea,.pe-q,.pe-lq{font-size:16px} /* or an iPhone zooms in */
   .pe-menu button{padding:11px 13px;font-size:16px}
